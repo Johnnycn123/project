@@ -1,0 +1,112 @@
+import copy
+import json
+import re
+import tempfile
+import unittest
+from pathlib import Path
+from urllib.parse import unquote, urlsplit
+
+from project_checks import check_dependencies, check_registry, imported_components, project_file, read_json
+
+
+ROOT = Path(__file__).resolve().parents[1]
+STATE = ROOT / "project" / "state.json"
+
+
+class ProjectContractTests(unittest.TestCase):
+    def test_current_registry_and_package_boundaries(self):
+        check_registry(ROOT, read_json(STATE))
+        check_dependencies(ROOT / "src" / "autonomy_lab", read_json(ROOT / "project" / "dependencies.json"))
+
+    def test_onboarding_documents_resolve_local_links(self):
+        docs = [ROOT / name for name in ("README.md", "AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md")]
+        docs.extend((ROOT / "docs").rglob("*.md"))
+        for doc in docs:
+            for target in re.findall(r"\[[^\]\n]+\]\(([^)\n]+)\)", doc.read_text(encoding="utf-8")):
+                link = urlsplit(target.strip("<>"))
+                if not link.scheme and link.path:
+                    with self.subTest(doc=doc.name, href=target):
+                        project_file(ROOT, str(doc.parent.relative_to(ROOT) / unquote(link.path)))
+
+    def test_registry_rejects_orphaned_tasks_and_self_review(self):
+        state = read_json(STATE)
+        # Use a fixture independent of the active ticket in future checkouts.
+        fixture = {
+            "id": "QA-1", "spec": "docs/work/QA-1.md", "status": "ready",
+            "prior_states": [], "developer": "Claude", "reviewer": "Codex", "review_record": None,
+        }
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            spec = root / fixture["spec"]
+            spec.parent.mkdir(parents=True)
+            spec.touch()
+            state.update(research_plan=fixture["spec"], context=fixture["spec"], architecture=fixture["spec"],
+                         decisions=[fixture["spec"]], tasks=[fixture], current_task="QA-1")
+            check_registry(root, state)
+            task = {**fixture, "status": "in_review",
+                    "prior_states": ["ready", "in_progress", "in_review", "changes_requested", "in_progress"]}
+            check_registry(root, {**state, "tasks": [task]})
+            with self.assertRaisesRegex(ValueError, "illegal task transition"):
+                check_registry(root, {**state, "tasks": [{**task, "prior_states": ["ready"]}]})
+            for field, value in (("status", "done"), ("reviewer", "Claude"), ("spec", "unknown.md"),
+                                 ("status", "accepted"), ("review_record", "invented.json")):
+                bad = copy.deepcopy(state)
+                bad["tasks"][0][field] = value
+                with self.subTest(field=field, value=value), self.assertRaises(ValueError):
+                    check_registry(root, bad)
+            with self.assertRaisesRegex(ValueError, "duplicate"):
+                check_registry(root, {**state, "tasks": [fixture, fixture]})
+            with self.assertRaisesRegex(ValueError, "current_task"):
+                check_registry(root, {**state, "current_task": None})
+
+    def test_acceptance_requires_an_identified_revision_and_check_results(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            task = {"id": "QA-1", "spec": "docs/work/QA-1.md", "status": "accepted",
+                    "prior_states": ["ready", "in_progress", "in_review"],
+                    "developer": "Claude", "reviewer": "Codex", "review_record": "docs/reviews/QA-1.json"}
+            spec, review = root / task["spec"], root / task["review_record"]
+            for path in (spec, review):
+                path.parent.mkdir(parents=True)
+            spec.touch()
+            state = dict(schema_version=1, research_plan=task["spec"], architecture=task["spec"],
+                         context=task["spec"], decisions=[task["spec"]], current_task=None, tasks=[task])
+            with self.assertRaisesRegex(ValueError, "missing"):
+                check_registry(root, state)
+            witness = dict(task="QA-1", reviewer="Codex", verdict="accepted", revision="a" * 40,
+                           checks=[dict(command="example verification", outcome="observed expected result")])
+            for change in ({"revision": "abc"}, {"reviewer": "Claude"}, {"task": "QA-2"},
+                           {"checks": []}, {"checks": [{"command": "verify", "outcome": " "}]}, {}):
+                review.write_text(json.dumps({**witness, **change}), encoding="utf-8")
+                with self.subTest(change=change):
+                    if change:
+                        with self.assertRaises(ValueError):
+                            check_registry(root, state)
+                    else:
+                        check_registry(root, state)
+
+    def test_project_references_cannot_escape_checkout(self):
+        with tempfile.TemporaryDirectory() as folder:
+            outer = Path(folder)
+            (outer / "elsewhere.md").touch()
+            root = outer / "project"
+            root.mkdir()
+            with self.assertRaisesRegex(ValueError, "outside"):
+                project_file(root, "../elsewhere.md")
+
+    def test_dependency_guard_understands_relative_absolute_and_local_imports(self):
+        for statement in ("from . import kernel as k", "from .kernel import Phase",
+                          "import autonomy_lab.kernel as k", "from autonomy_lab import kernel",
+                          "def f():\n    from autonomy_lab.kernel import Phase"):
+            with self.subTest(statement=statement):
+                self.assertEqual(imported_components(statement, "autonomy_lab", "test.py"), {"kernel"})
+        self.assertEqual(imported_components("from .. import kernel", "autonomy_lab.policy", "sub.py"), {"kernel"})
+        with tempfile.TemporaryDirectory() as folder:
+            package = Path(folder)
+            (package / "kernel.py").touch()
+            (package / "policy.py").write_text("from . import kernel", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "may not import"):
+                check_dependencies(package, {"kernel": [], "policy": []})
+            with self.assertRaisesRegex(ValueError, "cyclic"):
+                check_dependencies(package, {"kernel": ["policy"], "policy": ["kernel"]})
+            check_dependencies(package, {"kernel": [], "policy": ["kernel"]})
