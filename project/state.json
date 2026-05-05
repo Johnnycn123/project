@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "research_plan": "分布式自主系统研究计划.md",
+  "context": "docs/context.md",
+  "architecture": "docs/architecture.md",
+  "decisions": ["docs/decisions/0001-foundation.md"],
+  "current_task": "REF-001",
+  "tasks": [
+    {
+      "id": "REF-001",
+      "spec": "docs/work/REF-001.md",
+      "status": "ready",
+      "prior_states": [],
+      "developer": "Claude",
+      "reviewer": "Codex",
+      "review_record": null
+    }
+  ]
+}
