@@ -14,6 +14,9 @@ ROOT = Path(__file__).resolve().parents[1]
 STANDARD = TwoTickProblem(**vars(load_case((ROOT / "examples" / "two_tick.json").read_bytes())))
 E, B = QueueState.EARLY, QueueState.LATE
 FAST, PRECISE, PROGRESSIVE = Action.FAST, Action.PRECISE, Action.PROGRESSIVE
+# Hand-checkable nonstandard input: p = 1/3, prior 1, fast 1/2, precise 1/4, weights (2, 1),
+# refinement costs 1/12 in E and 1/6 in B.
+HAND_CASE = TwoTickProblem(F(1, 3), F(1), F(1, 2), F(1, 4), F(2), F(1), F(1, 12), F(1, 6))
 
 
 def dispatch_views(feedback: bool) -> dict:
@@ -30,6 +33,16 @@ def dispatch_views(feedback: bool) -> dict:
         inbox.deliver(Notice(NoticeKind.GRANT, grant_us, 0), grant_us)
         views[state] = inbox.snapshot(0)
     return views
+
+
+def both_conditions(problem: TwoTickProblem, progressive: bool):
+    return (solve(problem, NO_ADVANCE_FEEDBACK, progressive=progressive),
+            solve(problem, FREE_CURRENT_QUEUE, progressive=progressive))
+
+
+def tables(solution) -> list:
+    """Decision tables of every optimal policy, in canonical order."""
+    return [entry.policy.actions for entry in solution.optimal]
 
 
 class ConditionalLossTests(unittest.TestCase):
@@ -160,3 +173,84 @@ class PolicyEnumerationTests(unittest.TestCase):
                 solve(STANDARD, views, progressive=False)
         with self.assertRaises(TypeError):
             solve(STANDARD, NO_ADVANCE_FEEDBACK, progressive=1)
+
+
+class BoundaryTests(unittest.TestCase):
+    def test_zero_probability_state_is_still_priced_but_carries_no_weight(self):
+        late_only = replace(STANDARD, early_probability=F(0))
+        early_only = replace(STANDARD, early_probability=F(1))
+        expected = (
+            (late_only, False, F(5, 4), [(PRECISE,)], [(a, PRECISE) for a in (FAST, PRECISE)]),
+            (late_only, True, F(5, 4), [(PRECISE,), (PROGRESSIVE,)],
+             [(a, b) for a in Action for b in (PRECISE, PROGRESSIVE)]),
+            (early_only, False, F(1), [(FAST,)], [(FAST, b) for b in (FAST, PRECISE)]),
+            (early_only, True, F(1), [(FAST,), (PROGRESSIVE,)], [(a, b) for a in (FAST, PROGRESSIVE) for b in Action]),
+        )
+        for problem, progressive, value, blind_best, full_best in expected:
+            blind, full = both_conditions(problem, progressive)
+            with self.subTest(p=problem.early_probability, progressive=progressive):
+                self.assertEqual((blind.optimal_loss, full.optimal_loss), (value, value))
+                self.assertEqual((tables(blind), tables(full)), (blind_best, full_best))
+                self.assertTrue(all(len(entry.outcomes) == 2 for entry in full.policies))
+
+    def test_homogeneous_results_remove_the_flip(self):
+        same = replace(STANDARD, precise_variance=STANDARD.fast_variance)
+        late = {action: run(same, B, action) for action in Action}
+        self.assertEqual({outcome.loss for outcome in late.values()}, {F(3, 2)})
+        # Equal variances: either result gives the same loss; the later stage is reported.
+        self.assertEqual(late[PROGRESSIVE].delivered, Result.PRECISE)
+        expected = ((False, [(FAST,)], [(FAST, FAST), (FAST, PRECISE)]),
+                    (True, [(FAST,), (PROGRESSIVE,)], [(a, b) for a in (FAST, PROGRESSIVE) for b in Action]))
+        for progressive, blind_best, full_best in expected:
+            blind, full = both_conditions(same, progressive)
+            with self.subTest(progressive=progressive):
+                self.assertEqual((blind.optimal_loss, full.optimal_loss), (F(5, 4), F(5, 4)))
+                self.assertEqual((tables(blind), tables(full)), (blind_best, full_best))
+
+    def test_optimal_action_that_does_not_flip(self):
+        steady = replace(STANDARD, first_weight=F(1, 8))  # d_E = 1/16 - 1/4 < 0
+        for progressive in (False, True):
+            blind, full = both_conditions(steady, progressive)
+            with self.subTest(progressive=progressive):
+                self.assertEqual((blind.optimal_loss, full.optimal_loss), (F(3, 8), F(3, 8)))
+                self.assertEqual((blind.witness.policy.actions, full.witness.policy.actions),
+                                 ((PRECISE,), (PRECISE, PRECISE)))
+        # The grant in E still comes before refinement ends, so the progressive action delivers
+        # the fast result there: fast_E + k_E = 9/16, not precise_E + k_E = 3/8.
+        self.assertEqual((run(steady, E, PROGRESSIVE).loss, run(steady, E, PRECISE).loss), (F(9, 16), F(3, 8)))
+        self.assertEqual(tables(solve(steady, NO_ADVANCE_FEEDBACK, progressive=True)), [(PRECISE,)])
+
+    def test_tied_optimum_across_every_blind_action(self):
+        # k_E + k_B = 1/4 lifts the progressive row to the 5/4 shared by both exclusive rows.
+        tie = replace(STANDARD, early_refinement_cost=F(1, 4))
+        blind, full = both_conditions(tie, True)
+        self.assertEqual([entry.expected_loss for entry in blind.policies], [F(5, 4)] * 3)
+        self.assertEqual(tables(blind), [(FAST,), (PRECISE,), (PROGRESSIVE,)])
+        self.assertEqual(blind.witness.policy.actions, (FAST,))
+        self.assertEqual((full.optimal_loss, tables(full)), (F(9, 8), [(FAST, PRECISE), (FAST, PROGRESSIVE)]))
+
+    def test_state_specific_refinement_costs_are_not_interchangeable(self):
+        charged = replace(STANDARD, early_probability=F(1, 4), early_refinement_cost=F(1, 5))
+        swapped = replace(charged, early_refinement_cost=F(0), late_refinement_cost=F(1, 5))
+        found = []
+        for problem in (charged, swapped):
+            blind, full = both_conditions(problem, True)
+            found.append((blind.optimal_loss, full.optimal_loss, blind.witness.policy.actions))
+        self.assertEqual(found, [(F(99, 80), F(19, 16), (PROGRESSIVE,)), (F(5, 4), F(19, 16), (PRECISE,))])
+
+    def test_hand_checked_nonstandard_case_tick_by_tick(self):
+        per_tick = {  # (tick 1, tick 2, refinement cost)
+            (E, FAST): (F(1), F(1, 2), F(0)), (E, PRECISE): (F(2), F(1, 4), F(0)),
+            (E, PROGRESSIVE): (F(1), F(1, 2), F(1, 12)), (B, FAST): (F(2), F(1, 2), F(0)),
+            (B, PRECISE): (F(2), F(1, 4), F(0)), (B, PROGRESSIVE): (F(2), F(1, 4), F(1, 6)),
+        }
+        for (state, action), parts in per_tick.items():
+            outcome = run(HAND_CASE, state, action)
+            with self.subTest(state=state.value, action=action.value):
+                self.assertEqual((*outcome.tick_losses, outcome.refinement_cost), parts)
+        found = {}
+        for progressive in (False, True):
+            blind, full = both_conditions(HAND_CASE, progressive)
+            found[progressive] = (blind.optimal_loss, full.optimal_loss, tables(blind), tables(full))
+        self.assertEqual(found, {False: (F(13, 6), F(2), [(FAST,)], [(FAST, PRECISE)]),
+                                 True: (F(77, 36), F(2), [(PROGRESSIVE,)], [(FAST, PRECISE)])})
