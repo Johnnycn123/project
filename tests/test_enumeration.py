@@ -1,12 +1,16 @@
+import random
 import unittest
 from dataclasses import replace
 from fractions import Fraction as F
+from itertools import product
 from pathlib import Path
 
 from autonomy_lab.enumeration import (FREE_CURRENT_QUEUE, NO_ADVANCE_FEEDBACK, Action, QueueState, Result,
                                       TwoTickProblem, run, solve)
 from autonomy_lab.experiment import load_case
 from autonomy_lab.information import Inbox, Notice, NoticeKind
+# The analytic solver is an oracle for ReferenceCrossCheckTests only; the enumerator never imports it.
+from autonomy_lab.reference import TwoTickCase, two_tick_losses
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -43,6 +47,42 @@ def both_conditions(problem: TwoTickProblem, progressive: bool):
 def tables(solution) -> list:
     """Decision tables of every optimal policy, in canonical order."""
     return [entry.policy.actions for entry in solution.optimal]
+
+
+def cross_check_inputs() -> list:
+    """Named inputs, a grid reaching d_E < 0, = 0, > 0 and d_B = 0, and a seeded rational sample.
+
+    The sample uses only ``random.Random(20261206).random()``, whose sequence Python keeps fixed
+    across versions for an integer seed, so every interpreter checks the same 300 inputs.
+    """
+    named = [STANDARD, HAND_CASE, replace(STANDARD, early_refinement_cost=F(1, 4)),
+             replace(STANDARD, early_probability=F(1, 4), early_refinement_cost=F(1, 5)),
+             replace(STANDARD, early_probability=F(1, 4), late_refinement_cost=F(1, 5))]
+    grid = [TwoTickProblem(p, prior, fast, precise, w1, w2, k_early, k_late)
+            for p, (prior, fast, precise), (w1, w2), k_early, k_late in product(
+                (F(0), F(1, 3), F(1, 2), F(1)),
+                ((F(1), F(1), F(1)), (F(1), F(1), F(0)), (F(1), F(1, 2), F(1, 2)), (F(1), F(1, 2), F(1, 4)),
+                 (F(2), F(1, 2), F(0)), (F(1), F(0), F(0))),
+                ((F(1), F(1)), (F(1, 8), F(1)), (F(2), F(1)), (F(1), F(3))),
+                (F(0), F(1, 10), F(1)), (F(0), F(1, 10), F(1)))]
+    rng = random.Random(20261206)
+
+    def draw(low: int, high: int) -> int:
+        return low + int(rng.random() * (high - low + 1))
+
+    sample = []
+    for _ in range(300):
+        prior = F(draw(0, 20), draw(1, 6))
+        fast = prior * F(draw(0, 10), 10)
+        sample.append(TwoTickProblem(
+            F(draw(0, 12), 12), prior, fast, fast * F(draw(0, 10), 10),
+            F(draw(1, 30), draw(1, 10)), F(draw(1, 30), draw(1, 10)),
+            F(draw(0, 20), draw(1, 20)), F(draw(0, 20), draw(1, 20))))
+    return named + grid + sample
+
+
+def described(problem: TwoTickProblem) -> dict:
+    return {name: str(value) for name, value in vars(problem).items()}
 
 
 class ConditionalLossTests(unittest.TestCase):
@@ -256,3 +296,39 @@ class BoundaryTests(unittest.TestCase):
             found[progressive] = (blind.optimal_loss, full.optimal_loss, tables(blind), tables(full))
         self.assertEqual(found, {False: (F(13, 6), F(2), [(FAST,)], [(FAST, PRECISE)]),
                                  True: (F(77, 36), F(2), [(PROGRESSIVE,)], [(FAST, PRECISE)])})
+
+
+class ReferenceCrossCheckTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.enumerated = []
+        for problem in cross_check_inputs():
+            values = {}
+            for progressive in (False, True):
+                blind, full = both_conditions(problem, progressive)
+                values[progressive] = (blind.optimal_loss, full.optimal_loss)
+            cls.enumerated.append((problem, values))
+
+    def test_every_input_matches_the_analytic_reference(self):
+        self.assertEqual(len(self.enumerated), 5 + 864 + 300)
+        for problem, values in self.enumerated:
+            case = TwoTickCase(**vars(problem))
+            for progressive, found in values.items():
+                expected = two_tick_losses(case, progressive=progressive)
+                with self.subTest(progressive=progressive, **described(problem)):
+                    self.assertEqual(found, (expected.no_advance_feedback, expected.free_current_queue))
+
+    def test_closed_form_holds_with_the_positive_part_of_d_E(self):
+        # Plan section 3 gives G(h) for d_E > 0. On the whole domain, d_E enters as max(d_E, 0).
+        regimes = set()
+        for problem, values in self.enumerated:
+            p, w1, w2 = problem.early_probability, problem.first_weight, problem.second_weight
+            gain = problem.fast_variance - problem.precise_variance
+            d_early = w1 * (problem.prior_variance - problem.fast_variance) - w2 * gain
+            regimes.add((d_early > 0) - (d_early < 0))
+            exclusive = min(p * max(d_early, 0), (1 - p) * w2 * gain)
+            refine = p * problem.early_refinement_cost + (1 - p) * problem.late_refinement_cost
+            with self.subTest(**described(problem)):
+                self.assertEqual(values[False][0] - values[False][1], exclusive)
+                self.assertEqual(values[True][0] - values[True][1], min(exclusive, refine))
+        self.assertEqual(regimes, {-1, 0, 1})
