@@ -1,0 +1,32 @@
+{
+  "task": "REF-001",
+  "reviewer": "Codex",
+  "verdict": "accepted",
+  "revision": "3c0a88878dc87be4163b2dd946f2c82151db39ca",
+  "review_test_revision": "8eb2179a61ff3e167c68d90bdbbc5dc768e8ac20",
+  "pull_request": "https://github.com/Johnnycn123/project/pull/2",
+  "decision": "docs/decisions/0002-two-tick-grants.md",
+  "checks": [
+    {
+      "command": "python -B tools/verify.py",
+      "outcome": "在干净的被审提交上，Windows Python 3.10.5 和 3.12.14 分别通过全部 43 项。19 项枚举专属测试含 1169 个案例的最优值交叉核验、两态可见历史、零概率分支、精化成本和并列见证。"
+    },
+    {
+      "command": "python -B tools/verify.py",
+      "outcome": "被审提交的 GitHub Actions 运行 47678005913 中，Ubuntu / Python 3.10 与 Windows / Python 3.14 均成功。",
+      "url": "https://github.com/Johnnycn123/project/actions/runs/47678005913"
+    },
+    {
+      "command": "python -B tools/check_distribution.py",
+      "outcome": "Windows Python 3.12.14，TMPDIR 指向较短的可写路径。离线构建并在干净环境安装 wheel，已安装命令与源码入口的完整记录相同。"
+    },
+    {
+      "command": "$env:PYTHONPATH = 'src'\npython -B -m unittest discover -s tests -p test_policy_values.py -v",
+      "outcome": "Codex 附加的审查用例在 Windows Python 3.10.5 通过。用始终选精作代价基线，在 180 组参数下独立核对全部 3240 条策略的期望损失、并列最优集合及见证，覆盖早许可动作排序翻转、相等和反向三种情况。"
+    },
+    {
+      "command": "python -I -B tools/verify.py",
+      "outcome": "从 review_test_revision 导出干净快照后，Windows Python 3.10.5 和 3.12.14 分别通过 44 项检查。"
+    }
+  ]
+}
