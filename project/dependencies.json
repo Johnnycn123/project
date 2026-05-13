@@ -1,6 +1,7 @@
 {
   "__init__": [],
   "cli": ["experiment"],
+  "enumeration": [],
   "experiment": ["reference"],
   "information": [],
   "kernel": [],
