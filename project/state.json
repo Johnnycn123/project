@@ -18,8 +18,8 @@
     {
       "id": "NET-001",
       "spec": "docs/work/NET-001.md",
-      "status": "ready",
-      "prior_states": [],
+      "status": "in_progress",
+      "prior_states": ["ready"],
       "developer": "Claude",
       "reviewer": "Codex",
       "review_record": null
