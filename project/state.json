@@ -4,7 +4,7 @@
   "context": "docs/context.md",
   "architecture": "docs/architecture.md",
   "decisions": ["docs/decisions/0001-foundation.md", "docs/decisions/0002-two-tick-grants.md"],
-  "current_task": null,
+  "current_task": "NET-001",
   "tasks": [
     {
       "id": "REF-001",
@@ -14,6 +14,15 @@
       "developer": "Claude",
       "reviewer": "Codex",
       "review_record": "docs/reviews/REF-001.json"
+    },
+    {
+      "id": "NET-001",
+      "spec": "docs/work/NET-001.md",
+      "status": "ready",
+      "prior_states": [],
+      "developer": "Claude",
+      "reviewer": "Codex",
+      "review_record": null
     }
   ]
 }
