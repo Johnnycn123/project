@@ -3,7 +3,12 @@ from fractions import Fraction as F
 from itertools import product
 
 from autonomy_lab.channel import Frame, FrameKind, Physical
-from autonomy_lab.enumeration import Action, Policy
+from autonomy_lab.enumeration import (FREE_CURRENT_QUEUE, NO_ADVANCE_FEEDBACK, Action, Policy, QueueState,
+                                      TwoTickProblem)
+# The REF-001 enumerator is an independent oracle for the cross-check below; the experiment only
+# shares its action names and policy tables, never its timing or losses.
+from autonomy_lab.enumeration import run as two_tick_run
+from autonomy_lab.enumeration import solve as two_tick_solve
 from autonomy_lab.information import NoticeKind
 from autonomy_lab.paid_feedback import (Broadcast, Estimation, HiddenState, Protocol, Scenario, Sensor,
                                         decision_view, run_experiment, simulate, solve_cell)
@@ -235,6 +240,44 @@ class TrajectoryTests(StandardExperiment):
                 self.assertEqual(run.refinement_cost, expected)
                 self.assertEqual(run.loss, sum(t.loss for t in run.ticks) + expected)
         self.assertEqual({e.policy.actions for e in cell.optimal}, {(FAST, PRECISE)})
+
+
+class ReferenceCrossCheckTests(unittest.TestCase):
+    """Where the channel timing reproduces the REF-001 convention, both solvers must agree.
+
+    With calendar (5, 10) the early state's fast result reaches the first tick and every late
+    delivery reaches only the second, with or without the broadcast; silence keeps that timing at
+    (5, 8) too. Paid broadcasts at (5, 8) are checked against the late state's missed ticks.
+    """
+
+    def test_conditional_losses_and_optima_agree_with_the_two_tick_enumerator(self):
+        grid = product((F(0), F(1, 3), F(1, 2), F(1)),
+                       ((F(1), F(1, 2), F(1, 4)), (F(1), F(1, 2), F(1, 2)), (F(2), F(1), F(0))),
+                       ((F(1), F(1)), (F(1, 8), F(1)), (F(2), F(1, 3))),
+                       ((F(0), F(0)), (F(1, 12), F(1, 6)), (F(1, 4), F(0))))
+        checked = 0
+        for p, (prior, fast, precise), (w1, w2), (k_early, k_late) in grid:
+            case = scenario(p, prior, fast, precise, (w1, w2), (k_early, k_late))
+            problem = TwoTickProblem(p, prior, fast, precise, w1, w2, k_early, k_late)
+            for calendar, progressive, protocol in product(case.calendars, (False, True), Protocol):
+                cell = solve_cell(case, protocol, progressive=progressive, calendar=calendar)
+                reference_timing = calendar == (5, 10) or protocol is SILENT
+                for entry in cell.policies:
+                    for run in entry.runs:
+                        state = QueueState.EARLY if run.state == "early" else QueueState.LATE
+                        if reference_timing or state is QueueState.EARLY:
+                            expected = two_tick_run(problem, state, run.action).loss
+                        else:
+                            expected = (w1 + w2) * prior + (k_late if run.action is REFINE else 0)
+                        self.assertEqual(run.loss, expected, (case, calendar, protocol, run.state, run.action))
+                if reference_timing:
+                    views = FREE_CURRENT_QUEUE if protocol is QUEUE_BIT else NO_ADVANCE_FEEDBACK
+                    oracle = two_tick_solve(problem, views, progressive=progressive)
+                    self.assertEqual(cell.optimal_loss, oracle.optimal_loss)
+                    self.assertEqual({e.policy.actions for e in cell.optimal},
+                                     {e.policy.actions for e in oracle.optimal})
+                checked += 1
+        self.assertEqual(checked, 4 * 3 * 3 * 3 * 2 * 2 * 3)
 
 
 class ScenarioValidationTests(unittest.TestCase):
