@@ -6,5 +6,6 @@
   "experiment": ["reference"],
   "information": [],
   "kernel": [],
+  "paid_feedback": ["channel", "enumeration", "information", "kernel"],
   "reference": []
 }
