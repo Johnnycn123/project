@@ -1,0 +1,366 @@
+"""One non-preemptive, half-duplex channel shared by every direction and frame kind.
+
+The channel runs on the virtual clock of :mod:`autonomy_lab.kernel` under the NET-001 contract:
+
+* A frame with ``h`` header and ``b`` payload bytes occupies the channel for
+  ``g + ceil(8 (h + b) / R)`` microseconds, which must be positive. Control and data frames of
+  equal size pay the same airtime.
+* A submitted frame enters the single FIFO queue in the SAMPLE phase of its ready microsecond.
+  Frames that become ready together keep the order in which they were submitted.
+* When the channel is free, the DISPATCH phase starts the head of the queue. Service occupies the
+  left-closed, right-open interval ``[start, end)`` and is never preempted. The payload is fixed
+  when service starts: a feedback frame composes its symbol from the requests registered and
+  waiting at that moment, and a waiting frame may have its content replaced in place until then.
+* At ``end`` the COMPLETE phase frees the channel and the DELIVER phase hands the frame to every
+  receiver with zero propagation delay. Protocol frames reach the receiver's inbox as notices whose
+  source time is the start of service; data frames reach its delivery log. Control at the same
+  microsecond runs after DELIVER and may use the frame.
+
+Every event names the frame it concerns, so summaries can be traced back to frame identities.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+from dataclasses import dataclass, field, replace
+from enum import Enum
+
+from .information import AgentView, Inbox, Notice, NoticeKind
+from .kernel import EventLoop, Phase
+
+
+class FrameKind(str, Enum):
+    DATA = "data"
+    FEEDBACK = "feedback"
+    GRANT = "grant"
+    ACK = "ack"
+
+
+NOTICE_KINDS = {
+    FrameKind.FEEDBACK: NoticeKind.QUEUE_FEEDBACK,
+    FrameKind.GRANT: NoticeKind.GRANT,
+    FrameKind.ACK: NoticeKind.ACK,
+}
+
+
+def _count(value: object, name: str) -> int:
+    if type(value) is not int or value < 0:
+        raise ValueError(f"{name} must be a nonnegative integer")
+    return value
+
+
+def _name(value: object, what: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"{what} must be a nonempty string")
+    return value
+
+
+@dataclass(frozen=True)
+class Physical:
+    """Positive integer rate in bits per microsecond and a fixed per-frame overhead."""
+
+    rate_bits_per_us: int
+    overhead_us: int
+
+    def __post_init__(self) -> None:
+        if type(self.rate_bits_per_us) is not int or self.rate_bits_per_us <= 0:
+            raise ValueError("rate_bits_per_us must be a positive integer")
+        _count(self.overhead_us, "overhead_us")
+
+    def service_us(self, header_bytes: int, payload_bytes: int) -> int:
+        bits = 8 * (_count(header_bytes, "header_bytes") + _count(payload_bytes, "payload_bytes"))
+        duration = self.overhead_us - (-bits // self.rate_bits_per_us)
+        if duration <= 0:
+            raise ValueError("every frame must occupy the channel for a positive time")
+        return duration
+
+
+@dataclass(frozen=True)
+class Constant:
+    """A notice symbol fixed in advance, independent of the queue."""
+
+    symbol: int
+
+    def __post_init__(self) -> None:
+        _count(self.symbol, "symbol")
+
+    def compose(self, waiting: tuple[Frame, ...]) -> int:
+        return self.symbol
+
+
+@dataclass(frozen=True)
+class QueueBit:
+    """One bit set when another request is registered and waiting as this frame starts."""
+
+    def compose(self, waiting: tuple[Frame, ...]) -> int:
+        return int(bool(waiting))
+
+
+@dataclass(frozen=True)
+class Frame:
+    """A frame as submitted. Data frames carry a label; protocol frames carry a composer."""
+
+    frame_id: str
+    kind: FrameKind
+    source: str
+    receivers: tuple[str, ...]
+    ready_us: int
+    header_bytes: int
+    payload_bytes: int
+    content: object = None
+
+    def __post_init__(self) -> None:
+        _name(self.frame_id, "frame_id")
+        if not isinstance(self.kind, FrameKind):
+            raise ValueError("unknown frame kind")
+        _name(self.source, "source")
+        if (not isinstance(self.receivers, tuple) or not self.receivers
+                or len(set(self.receivers)) != len(self.receivers)):
+            raise ValueError("receivers must be a nonempty tuple of distinct nodes")
+        for receiver in self.receivers:
+            _name(receiver, "receiver")
+        if self.source in self.receivers:
+            raise ValueError("a frame cannot be addressed to its own source")
+        for name in ("ready_us", "header_bytes", "payload_bytes"):
+            _count(getattr(self, name), name)
+        _check_content(self.kind, self.content)
+
+
+def _check_content(kind: FrameKind, content: object) -> None:
+    if kind is FrameKind.DATA:
+        if content is not None:
+            _name(content, "data content")
+    elif not isinstance(content, Constant) and not (kind is FrameKind.FEEDBACK and isinstance(content, QueueBit)):
+        raise ValueError("protocol frames need a constant symbol; only feedback may carry the queue bit")
+
+
+@dataclass(frozen=True)
+class Delivery:
+    frame_id: str
+    delivered_us: int
+    content: object
+
+
+@dataclass(frozen=True)
+class ChannelEvent:
+    at_us: int
+    phase: Phase
+    event: str
+    frame_id: str
+    receiver: str | None = None
+    value: object = None
+
+
+@dataclass(frozen=True)
+class FrameRecord:
+    """A frame as submitted, the content it carried, and its timing.
+
+    ``None`` marks a step that has not happened yet. ``replacements`` lists each in-place content
+    change with its time, so ``content`` differs from ``frame.content`` only after one.
+    """
+
+    frame: Frame
+    content: object
+    registered_us: int | None
+    start_us: int | None
+    end_us: int | None
+    delivered_us: int | None
+    symbol: int | None
+    replacements: tuple[tuple[int, object], ...]
+
+
+@dataclass(frozen=True)
+class Ledger:
+    """Busy time by frame kind and idle time within ``[start_us, end_us)``."""
+
+    start_us: int
+    end_us: int
+    data_us: int
+    feedback_us: int
+    grant_us: int
+    ack_us: int
+    idle_us: int
+
+    def busy_us(self, kind: FrameKind) -> int:
+        return getattr(self, f"{FrameKind(kind).value}_us")
+
+
+@dataclass(eq=False)
+class _Entry:
+    submitted: Frame
+    frame: Frame
+    registered_us: int | None = None
+    start_us: int | None = None
+    finish_us: int | None = None
+    end_us: int | None = None
+    delivered_us: int | None = None
+    symbol: int | None = None
+    replacements: list[tuple[int, object]] = field(default_factory=list)
+
+
+class Channel:
+    """The shared medium, its FIFO queue, and what each receiver has been handed so far."""
+
+    def __init__(self, loop: EventLoop, physical: Physical) -> None:
+        if not isinstance(physical, Physical):
+            raise TypeError("physical must be a Physical")
+        self._loop = loop
+        self._physical = physical
+        self._entries: dict[str, _Entry] = {}
+        self._waiting: list[_Entry] = []
+        self._busy: _Entry | None = None
+        self._inboxes: dict[str, Inbox] = {}
+        self._data: dict[str, list[Delivery]] = {}
+        self._received: dict[str, list[str]] = {}
+        self._events: list[ChannelEvent] = []
+
+    @property
+    def events(self) -> tuple[ChannelEvent, ...]:
+        return tuple(self._events)
+
+    def submit(self, frame: Frame) -> None:
+        """Queue ``frame`` at its ready time. Submit before that microsecond's SAMPLE phase."""
+        if not isinstance(frame, Frame):
+            raise TypeError("submit requires a Frame")
+        if frame.frame_id in self._entries:
+            raise ValueError(f"duplicate frame id: {frame.frame_id}")
+        self._physical.service_us(frame.header_bytes, frame.payload_bytes)
+        entry = _Entry(frame, frame)
+        self._loop.schedule(frame.ready_us, Phase.SAMPLE, lambda: self._register(entry))
+        self._entries[frame.frame_id] = entry
+
+    def replace(self, frame_id: str, content: object) -> bool:
+        """Swap a waiting frame's content in place. Returns False once its service has started."""
+        entry = self._entries.get(frame_id)
+        if entry is None or entry.registered_us is None:
+            raise ValueError(f"frame {frame_id!r} is not registered")
+        _check_content(entry.frame.kind, content)
+        if entry.start_us is not None:
+            self._log("keep", entry, value=content)
+            return False
+        entry.frame = replace(entry.frame, content=content)
+        entry.replacements.append((self._loop.now_us, content))
+        self._log("replace", entry, value=content)
+        return True
+
+    def view(self, node: str) -> AgentView:
+        """The node's own protocol history up to now, as a policy may read it."""
+        return self._inbox(node).snapshot(self._loop.now_us)
+
+    def deliveries(self, receiver: str) -> tuple[Delivery, ...]:
+        return tuple(self._data.get(receiver, ()))
+
+    def received(self, receiver: str) -> tuple[str, ...]:
+        """Identities of every frame, data or protocol, delivered to ``receiver`` so far."""
+        return tuple(self._received.get(receiver, ()))
+
+    def records(self) -> tuple[FrameRecord, ...]:
+        return tuple(
+            FrameRecord(entry.submitted, entry.frame.content, entry.registered_us, entry.start_us,
+                        entry.end_us, entry.delivered_us, entry.symbol, tuple(entry.replacements))
+            for entry in self._entries.values()
+        )
+
+    def ledger(self, start_us: int = 0, end_us: int | None = None) -> Ledger:
+        """Account a window that has already elapsed, counting partial service up to its end."""
+        end = self._loop.now_us if end_us is None else end_us
+        if type(start_us) is not int or type(end) is not int or not 0 <= start_us <= end <= self._loop.now_us:
+            raise ValueError("the window must satisfy 0 <= start <= end <= now")
+        busy = dict.fromkeys(FrameKind, 0)
+        for entry in self._entries.values():
+            if entry.start_us is not None:
+                overlap = min(entry.finish_us, end) - max(entry.start_us, start_us)
+                busy[entry.frame.kind] += max(overlap, 0)
+        idle = end - start_us - sum(busy.values())
+        return Ledger(start_us, end, **{f"{kind.value}_us": busy[kind] for kind in FrameKind}, idle_us=idle)
+
+    def _inbox(self, node: str) -> Inbox:
+        if node not in self._inboxes:
+            self._inboxes[node] = Inbox(node)
+        return self._inboxes[node]
+
+    def _log(self, event: str, entry: _Entry, receiver: str | None = None, value: object = None) -> None:
+        self._events.append(ChannelEvent(self._loop.now_us, self._loop.phase, event,
+                                         entry.frame.frame_id, receiver, value))
+
+    def _at(self, phase: Phase, callback) -> None:
+        self._loop.schedule(self._loop.now_us, phase, callback)
+
+    def _register(self, entry: _Entry) -> None:
+        entry.registered_us = self._loop.now_us
+        self._waiting.append(entry)
+        self._log("register", entry)
+        self._at(Phase.DISPATCH, self._dispatch)
+
+    def _dispatch(self) -> None:
+        if self._busy is not None or not self._waiting:
+            return
+        entry = self._waiting.pop(0)
+        frame = entry.frame
+        if frame.kind is not FrameKind.DATA:
+            entry.symbol = frame.content.compose(tuple(waiting.frame for waiting in self._waiting))
+        entry.start_us = self._loop.now_us
+        entry.finish_us = entry.start_us + self._physical.service_us(frame.header_bytes, frame.payload_bytes)
+        self._busy = entry
+        self._log("start", entry, value=entry.symbol)
+        self._loop.schedule(entry.finish_us, Phase.COMPLETE, lambda: self._complete(entry))
+
+    def _complete(self, entry: _Entry) -> None:
+        self._busy = None
+        entry.end_us = self._loop.now_us
+        self._log("complete", entry)
+        self._at(Phase.DELIVER, lambda: self._deliver(entry))
+        self._at(Phase.DISPATCH, self._dispatch)
+
+    def _deliver(self, entry: _Entry) -> None:
+        now = self._loop.now_us
+        entry.delivered_us = now
+        frame = entry.frame
+        for receiver in frame.receivers:
+            if frame.kind is FrameKind.DATA:
+                self._data.setdefault(receiver, []).append(Delivery(frame.frame_id, now, frame.content))
+            else:
+                notice = Notice(NOTICE_KINDS[frame.kind], entry.start_us, entry.symbol)
+                self._inbox(receiver).deliver(notice, now)
+            self._received.setdefault(receiver, []).append(frame.frame_id)
+            self._log("deliver", entry, receiver=receiver)
+
+
+@dataclass(frozen=True)
+class TickSnapshot:
+    """Frame identities each receiver holds when a control step runs at ``at_us``."""
+
+    at_us: int
+    available: tuple[tuple[str, tuple[str, ...]], ...]
+
+
+@dataclass(frozen=True)
+class Trace:
+    frames: tuple[FrameRecord, ...]
+    events: tuple[ChannelEvent, ...]
+    ticks: tuple[TickSnapshot, ...]
+    ledger: Ledger
+
+
+def run_trace(physical: Physical, frames: Iterable[Frame], control_ticks_us: Iterable[int],
+              end_us: int) -> Trace:
+    """Replay fixed frames in their stable order, observe each control tick, and stop at ``end_us``."""
+    frames, ticks = tuple(frames), tuple(control_ticks_us)
+    if any(type(tick) is not int for tick in ticks) or list(ticks) != sorted(set(ticks)):
+        raise ValueError("control ticks must be strictly increasing integers")
+    if ticks and not 0 <= ticks[0] <= ticks[-1] <= end_us:
+        raise ValueError("control ticks must lie in the observation window")
+    loop = EventLoop()
+    channel = Channel(loop, physical)
+    for frame in frames:
+        channel.submit(frame)
+    receivers = sorted({receiver for frame in frames for receiver in frame.receivers})
+    snapshots: list[TickSnapshot] = []
+
+    def observe() -> None:
+        snapshots.append(TickSnapshot(loop.now_us, tuple((r, channel.received(r)) for r in receivers)))
+
+    for tick in ticks:
+        loop.schedule(tick, Phase.CONTROL, observe)
+    loop.run(end_us)
+    return Trace(channel.records(), channel.events, tuple(snapshots), channel.ledger(0, end_us))
