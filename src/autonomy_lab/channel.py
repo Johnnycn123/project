@@ -5,6 +5,9 @@ The channel runs on the virtual clock of :mod:`autonomy_lab.kernel` under the NE
 * A frame with ``h`` header and ``b`` payload bytes occupies the channel for
   ``g + ceil(8 (h + b) / R)`` microseconds, which must be positive. Control and data frames of
   equal size pay the same airtime.
+* Only the payload carries a protocol frame's symbol; header and overhead carry none. A payload of
+  ``b`` bytes holds at most ``2 ** (8 b)`` symbols, so a constant notice may have an empty payload
+  while the two-valued queue bit needs at least one byte.
 * A submitted frame enters the single FIFO queue in the SAMPLE phase of its ready microsecond.
   Frames that become ready together keep the order in which they were submitted.
 * When the channel is free, the DISPATCH phase starts the head of the queue. Service occupies the
@@ -84,6 +87,11 @@ class Constant:
     def __post_init__(self) -> None:
         _count(self.symbol, "symbol")
 
+    @property
+    def alphabet(self) -> int:
+        """How many distinct symbols the payload must be able to hold: one, known in advance."""
+        return 1
+
     def compose(self, waiting: tuple[Frame, ...]) -> int:
         return self.symbol
 
@@ -91,6 +99,11 @@ class Constant:
 @dataclass(frozen=True)
 class QueueBit:
     """One bit set when another request is registered and waiting as this frame starts."""
+
+    @property
+    def alphabet(self) -> int:
+        """How many distinct symbols the payload must be able to hold: 0 and 1."""
+        return 2
 
     def compose(self, waiting: tuple[Frame, ...]) -> int:
         return int(bool(waiting))
@@ -123,15 +136,20 @@ class Frame:
             raise ValueError("a frame cannot be addressed to its own source")
         for name in ("ready_us", "header_bytes", "payload_bytes"):
             _count(getattr(self, name), name)
-        _check_content(self.kind, self.content)
+        _check_content(self.kind, self.content, self.payload_bytes)
 
 
-def _check_content(kind: FrameKind, content: object) -> None:
+def _check_content(kind: FrameKind, content: object, payload_bytes: int) -> None:
     if kind is FrameKind.DATA:
         if content is not None:
             _name(content, "data content")
-    elif not isinstance(content, Constant) and not (kind is FrameKind.FEEDBACK and isinstance(content, QueueBit)):
+        return
+    if not isinstance(content, Constant) and not (kind is FrameKind.FEEDBACK and isinstance(content, QueueBit)):
         raise ValueError("protocol frames need a constant symbol; only feedback may carry the queue bit")
+    needed_bits = (content.alphabet - 1).bit_length()
+    if needed_bits > 8 * payload_bytes:
+        raise ValueError(f"the content needs {content.alphabet} symbols ({needed_bits} bit), "
+                         f"but {payload_bytes} payload bytes hold {8 * payload_bytes} bits")
 
 
 @dataclass(frozen=True)
@@ -225,6 +243,8 @@ class Channel:
         if frame.frame_id in self._entries:
             raise ValueError(f"duplicate frame id: {frame.frame_id}")
         self._physical.service_us(frame.header_bytes, frame.payload_bytes)
+        # Frames validate on construction; checking again keeps an altered frame out of the queue.
+        _check_content(frame.kind, frame.content, frame.payload_bytes)
         entry = _Entry(frame, frame)
         self._loop.schedule(frame.ready_us, Phase.SAMPLE, lambda: self._register(entry))
         self._entries[frame.frame_id] = entry
@@ -234,7 +254,7 @@ class Channel:
         entry = self._entries.get(frame_id)
         if entry is None or entry.registered_us is None:
             raise ValueError(f"frame {frame_id!r} is not registered")
-        _check_content(entry.frame.kind, content)
+        _check_content(entry.frame.kind, content, entry.frame.payload_bytes)
         if entry.start_us is not None:
             self._log("keep", entry, value=content)
             return False
