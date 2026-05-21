@@ -129,11 +129,12 @@ class Frame:
         if not isinstance(self.kind, FrameKind):
             raise ValueError("unknown frame kind")
         _name(self.source, "source")
-        if (not isinstance(self.receivers, tuple) or not self.receivers
-                or len(set(self.receivers)) != len(self.receivers)):
+        if not isinstance(self.receivers, tuple) or not self.receivers:
             raise ValueError("receivers must be a nonempty tuple of distinct nodes")
         for receiver in self.receivers:
             _name(receiver, "receiver")
+        if len(set(self.receivers)) != len(self.receivers):
+            raise ValueError("receivers must be a nonempty tuple of distinct nodes")
         if self.source in self.receivers:
             raise ValueError("a frame cannot be addressed to its own source")
         for name in ("ready_us", "header_bytes", "payload_bytes"):
@@ -379,6 +380,8 @@ def run_trace(physical: Physical, frames: Iterable[Frame], control_ticks_us: Ite
               end_us: int) -> Trace:
     """Replay fixed frames in their stable order, observe each control tick, and stop at ``end_us``."""
     frames, ticks = tuple(frames), tuple(control_ticks_us)
+    if type(end_us) is not int or end_us < 0:
+        raise ValueError("the observation must end at a nonnegative integer microsecond")
     if any(type(tick) is not int for tick in ticks) or list(ticks) != sorted(set(ticks)):
         raise ValueError("control ticks must be strictly increasing integers")
     if ticks and not 0 <= ticks[0] <= ticks[-1] <= end_us:
