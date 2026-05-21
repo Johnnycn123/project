@@ -1,0 +1,185 @@
+import hashlib
+import io
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+
+from autonomy_lab.replay import (dumps, find_run, load_channel_trace, load_paid_feedback, main, replay_record,
+                                 summary_text)
+from test_paid_feedback import COMPARISONS, SIX_CELLS, STANDARD
+
+
+ROOT = Path(__file__).resolve().parents[1]
+RUN = ROOT / "tools" / "run_replay.py"
+TRACE = ROOT / "examples" / "channel_ab.json"
+FEEDBACK = ROOT / "examples" / "paid_feedback.json"
+
+
+def replay(*args, cwd):
+    return subprocess.run([sys.executable, "-I", "-B", str(RUN), *map(str, args)], cwd=cwd, capture_output=True)
+
+
+def call(*args):
+    """Run the same entry point in process and return (exit status, stdout, stderr)."""
+    out, err = io.StringIO(), io.StringIO()
+    with redirect_stdout(out), redirect_stderr(err):
+        try:
+            status = main([str(arg) for arg in args])
+        except SystemExit as stop:
+            status = stop.code
+    return status, out.getvalue(), err.getvalue()
+
+
+class ReplayCommandTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.trace = replay_record(TRACE.read_bytes())
+        cls.feedback = replay_record(FEEDBACK.read_bytes())
+
+    def test_one_command_repeats_both_records_from_a_clean_directory(self):
+        with tempfile.TemporaryDirectory() as folder:
+            for case, record in ((TRACE, self.trace), (FEEDBACK, self.feedback)):
+                first, second = (replay(case, cwd=folder) for _ in range(2))
+                with self.subTest(case=case.name):
+                    self.assertEqual((first.returncode, first.stderr), (0, b""))
+                    self.assertEqual(first.stdout, second.stdout)
+                    self.assertEqual(json.loads(first.stdout), record)
+                    self.assertEqual(record["evidence_kind"], "event_replay")
+                    self.assertEqual(record["provenance"]["input_sha256"],
+                                     hashlib.sha256(case.read_bytes()).hexdigest())
+                    self.assertEqual(record["input"], json.loads(case.read_bytes()))
+            path = Path(folder) / "runs" / "paid_feedback.json"
+            self.assertEqual(replay(FEEDBACK, "--output", path, cwd=folder).returncode, 0)
+            self.assertEqual(json.loads(path.read_bytes()), self.feedback)
+            self.assertEqual(call(FEEDBACK, "--output", path), (0, f"{path}\n", ""))
+
+    def test_trace_record_reproduces_the_hand_checked_channel_traces(self):
+        variants = {variant["name"]: variant for variant in self.trace["variants"]}
+        self.assertEqual(list(variants), ["no_feedback", "feedback", "uninformative"])
+
+        def intervals(name):
+            return {f["id"]: (f["ready_us"], f["start_us"], f["end_us"], f["delivered_us"])
+                    for f in variants[name]["frames"]}
+
+        def held(name, receiver):
+            return {tick["at_us"]: tick["available"][receiver] for tick in variants[name]["control_ticks"]}
+
+        self.assertEqual(intervals("no_feedback"), {"A": (1, 1, 4, 4), "B": (2, 4, 7, 7)})
+        self.assertEqual(intervals("feedback"), {"F": (0, 0, 2, 2), "A": (1, 2, 5, 5), "B": (2, 5, 8, 8)})
+        self.assertEqual(intervals("uninformative"), intervals("feedback"))
+        self.assertEqual((held("no_feedback", "receiver_a"), held("no_feedback", "receiver_b")),
+                         ({4: ["A"], 8: ["A"]}, {4: [], 8: ["B"]}))
+        self.assertEqual((held("feedback", "receiver_a"), held("feedback", "receiver_b")),
+                         ({4: [], 8: ["A"]}, {4: [], 8: ["B"]}))
+        ledgers = {name: variant["ledger"] for name, variant in variants.items()}
+        self.assertEqual(ledgers["no_feedback"], {"window_us": [0, 8], "data": 6, "feedback": 0, "grant": 0,
+                                                  "ack": 0, "idle": 2})
+        self.assertEqual(ledgers["feedback"], {"window_us": [0, 8], "data": 6, "feedback": 2, "grant": 0,
+                                               "ack": 0, "idle": 0})
+        self.assertEqual(ledgers["uninformative"], ledgers["feedback"])
+        strip = lambda name: [{k: v for k, v in e.items() if k != "value"} for e in variants[name]["events"]]
+        self.assertEqual(strip("uninformative"), strip("feedback"))
+        self.assertEqual([f["content"] for f in variants["feedback"]["frames"] if f["id"] == "F"], ["queue_bit"])
+        self.assertEqual([f["content"] for f in variants["uninformative"]["frames"] if f["id"] == "F"], [0])
+
+    def test_feedback_record_summarises_six_cells_per_calendar(self):
+        summary = {tuple(entry["calendar_us"]): entry for entry in self.feedback["summary"]}
+        self.assertEqual(list(summary), list(SIX_CELLS))
+        for calendar, cells in SIX_CELLS.items():
+            for (progressive, protocol), value in cells.items():
+                mode = "progressive" if progressive else "exclusive"
+                self.assertEqual(summary[calendar]["cells"][mode][protocol.value]["optimal_loss"], str(value))
+            for progressive, values in COMPARISONS[calendar].items():
+                row = summary[calendar]["comparison"]["progressive" if progressive else "exclusive"]
+                self.assertEqual([row[name] for name in ("broadcast_cost", "information_gain", "net_gain",
+                                                         "optional_feedback_value")], [str(v) for v in values])
+        self.assertEqual(summary[5, 10]["cells"]["exclusive"]["queue_bit"]["witness"],
+                         {"early": "fast", "late": "precise"})
+        self.assertEqual([entry["interaction"] for entry in self.feedback["summary"]], ["0", "1/8"])
+
+    def test_each_run_id_locates_its_send_intervals_legal_actions_and_tick_losses(self):
+        for calendar in self.feedback["calendars"]:
+            for cell in calendar["cells"]:
+                witness = cell["policies"][cell["witness"]]
+                self.assertEqual(witness["expected_loss"], cell["optimal_loss"])
+                self.assertIn(cell["witness"], cell["optimal_policies"])
+                for policy in cell["policies"]:
+                    for run in policy["runs"]:
+                        self.assertIs(find_run(self.feedback, run["id"]), run)
+        run = find_run(self.feedback, "5-8/exclusive/uninformative/fast/late")
+        self.assertEqual(run["legal_actions"], ["fast", "precise"])
+        self.assertEqual({f["id"]: [f["start_us"], f["end_us"]] for f in run["frames"]},
+                         {"fb": [0, 2], "bg": [2, 8], "obs": [8, 10]})
+        self.assertEqual([(t["at_us"], t["held_variance"], t["loss"]) for t in run["ticks"]],
+                         [(5, "1", "1"), (8, "1", "1")])
+        self.assertEqual(run["view"]["receipts"],
+                         [{"kind": "queue_feedback", "received_us": 2, "source_us": 0, "symbol": 0}])
+        status, shown, _ = call(FEEDBACK, "--run", run["id"])
+        self.assertEqual((status, json.loads(shown)), (0, run))
+        status, shown, error = call(FEEDBACK, "--run", "5-8/exclusive/silent/fast/nowhere")
+        self.assertEqual((status, shown), (2, ""))
+        self.assertIn("no run", error)
+
+    def test_summary_table_reads_the_same_record(self):
+        text = summary_text(self.feedback)
+        self.assertIn("calendar (5, 8) us", text)
+        rows = [line.split() for line in text.splitlines() if line.strip().startswith(("exclusive", "progressive"))]
+        self.assertEqual(rows[0], ["exclusive", "5/4", "3/2", "3/2", "1/4", "0", "-1/4", "0"])
+        self.assertEqual(rows[3], ["progressive", "9/8", "9/8", "9/8", "0", "0", "0", "0"])
+        self.assertIn("tick 4: receiver_a=A  receiver_b=-", summary_text(self.trace))
+        self.assertEqual(call(FEEDBACK, "--summary"), (0, text + "\n", ""))
+
+    def test_rendering_is_valid_json_with_one_row_per_line(self):
+        rendered = dumps(self.feedback)
+        self.assertEqual(json.loads(rendered), self.feedback)
+        self.assertIn('{"at_us": 3, "event": "register", "frame": "obs", "phase": "SAMPLE"}', rendered)
+
+
+class InputValidationTests(unittest.TestCase):
+    def test_example_inputs_load_as_the_specified_configurations(self):
+        self.assertEqual(load_paid_feedback(FEEDBACK.read_bytes()), STANDARD)
+        physical, variants, ticks, end = load_channel_trace(TRACE.read_bytes())
+        self.assertEqual((physical.rate_bits_per_us, physical.overhead_us, ticks, end), (8, 0, (4, 8), 8))
+        self.assertEqual([[f.frame_id for f in frames] for _, frames in variants], [["A", "B"], ["F", "A", "B"],
+                                                                                    ["F", "A", "B"]])
+
+    def test_rejects_malformed_inputs_without_publishing(self):
+        trace, feedback = json.loads(TRACE.read_bytes()), json.loads(FEEDBACK.read_bytes())
+        frame = trace["frames"][0]
+        bad_inputs = [
+            {**trace, "schema_version": 2}, {**trace, "experiment": "other"}, {**trace, "extra": 1},
+            {**trace, "frames": [{**frame, "kind": "beacon"}]},
+            {**trace, "frames": [{**frame, "ready_us": 1.0}]},
+            {**trace, "frames": [{**frame, "receivers": "receiver_a"}]},
+            {**trace, "frames": [{**frame, "kind": "grant"}]},
+            {**trace, "frames": [{**frame, "kind": "grant", "content": "queue_bit"}]},
+            {**trace, "variants": [trace["variants"][0], trace["variants"][0]]},
+            {**trace, "control_ticks_us": [8, 4]},
+            {**feedback, "states": [{**feedback["states"][0], "probability": 0.5}, feedback["states"][1]]},
+            {**feedback, "states": feedback["states"][:1]},
+            {**feedback, "calendars": [[5, 8, 10]]},
+            {**feedback, "estimation": {**feedback["estimation"], "tick_weights": ["1", "-1"]}},
+            {**feedback, "sensor": {**feedback["sensor"], "fast_ready_us": 2}},
+            {**feedback, "broadcast": {**feedback["broadcast"], "filler_symbol": -1}},
+            [],
+        ]
+        for data in bad_inputs:
+            with self.subTest(data=str(data)[:80]), self.assertRaises(ValueError):
+                replay_record(json.dumps(data).encode())
+        with self.assertRaisesRegex(ValueError, "duplicate"):
+            replay_record(FEEDBACK.read_bytes().replace(b'"horizon_us": 12', b'"horizon_us": 12, "horizon_us": 13'))
+        with tempfile.TemporaryDirectory() as folder:
+            invalid, output = Path(folder) / "bad.json", Path(folder) / "record.json"
+            invalid.write_text(json.dumps({**feedback, "horizon_us": 1}), encoding="utf-8")
+            result = replay(invalid, "--output", output, cwd=folder)
+            self.assertEqual(result.returncode, 2)
+            self.assertFalse(output.exists())
+            self.assertNotIn(b"Traceback", result.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()
