@@ -9,6 +9,11 @@ Two inputs are accepted, told apart by their ``experiment`` field:
 * ``paid_feedback`` runs every cell of the sensing experiment: two action sets, three broadcast
   protocols and each control calendar. Each run has an id ``<ticks>/<mode>/<protocol>/<actions>/<state>``
   that locates its send intervals, the view and legal actions at the decision, and its tick losses.
+
+Fields named ``wire_symbol`` hold what receivers read from a protocol payload: 0 from an empty
+payload, whatever constant the sender preset, while ``content`` and ``submitted_content`` keep that
+preset for diagnosis. ``delivered_content`` is the application content a data frame handed its
+receivers, empty for an empty payload.
 """
 
 from __future__ import annotations
@@ -157,7 +162,8 @@ def _frame_record(record) -> dict:
         "ready_us": frame.ready_us, "header_bytes": frame.header_bytes, "payload_bytes": frame.payload_bytes,
         "submitted_content": _value(frame.content), "content": _value(record.content),
         "replacements": [[at_us, _value(content)] for at_us, content in record.replacements],
-        "symbol": record.symbol, "registered_us": record.registered_us, "start_us": record.start_us,
+        "wire_symbol": record.wire_symbol, "delivered_content": _value(record.delivered_content),
+        "registered_us": record.registered_us, "start_us": record.start_us,
         "end_us": record.end_us, "delivered_us": record.delivered_us,
     }
 
@@ -170,6 +176,8 @@ def _events(events) -> list[dict]:
             entry["receiver"] = event.receiver
         if event.value is not None:
             entry["value"] = _value(event.value)
+        if event.wire_symbol is not None:
+            entry["wire_symbol"] = event.wire_symbol
         rendered.append(entry)
     return rendered
 
@@ -182,7 +190,7 @@ def _ledger(ledger) -> dict:
 def _view(view) -> dict:
     return {"node": view.node, "now_us": view.now_us, "receipts": [
         {"received_us": r.received_us, "kind": r.notice.kind.value, "source_us": r.notice.source_us,
-         "symbol": r.notice.symbol} for r in view.receipts]}
+         "wire_symbol": r.notice.symbol} for r in view.receipts]}
 
 
 def channel_trace_record(raw: bytes) -> dict:
