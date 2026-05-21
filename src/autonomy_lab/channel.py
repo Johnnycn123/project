@@ -13,13 +13,15 @@ The channel runs on the virtual clock of :mod:`autonomy_lab.kernel` under the NE
 * When the channel is free, the DISPATCH phase starts the head of the queue. Service occupies the
   left-closed, right-open interval ``[start, end)`` and is never preempted. The payload is fixed
   when service starts: a feedback frame composes its symbol from the requests registered and
-  waiting at that moment, and a waiting frame may have its content replaced in place until then.
+  waiting at that moment, and a waiting frame may have its content replaced in place until then
+  by a callback running on the loop.
 * At ``end`` the COMPLETE phase frees the channel and the DELIVER phase hands the frame to every
   receiver with zero propagation delay. Protocol frames reach the receiver's inbox as notices whose
   source time is the start of service; data frames reach its delivery log. Control at the same
   microsecond runs after DELIVER and may use the frame.
 
-Every event names the frame it concerns, so summaries can be traced back to frame identities.
+Every event names the frame it concerns and the phase in which it was executed, so summaries can
+be traced back to frame identities and replayed in order.
 """
 
 from __future__ import annotations
@@ -250,7 +252,16 @@ class Channel:
         self._entries[frame.frame_id] = entry
 
     def replace(self, frame_id: str, content: object) -> bool:
-        """Swap a waiting frame's content in place. Returns False once its service has started."""
+        """Swap a waiting frame's content in place. Returns False once its service has started.
+
+        Call it from a callback running on the loop, whose phase the event records; a refined result
+        is published in the SAMPLE phase of its ready time, as in ``loop.schedule(ready_us,
+        Phase.SAMPLE, lambda: channel.replace(frame_id, content))``. While the loop is paused no
+        phase is executing, so the call is refused before anything changes.
+        """
+        if self._loop.phase is None:
+            raise RuntimeError("replace a frame from a callback on the loop, such as the SAMPLE phase "
+                               "that publishes the new content, not while the loop is paused")
         entry = self._entries.get(frame_id)
         if entry is None or entry.registered_us is None:
             raise ValueError(f"frame {frame_id!r} is not registered")
@@ -300,8 +311,10 @@ class Channel:
         return self._inboxes[node]
 
     def _log(self, event: str, entry: _Entry, receiver: str | None = None, value: object = None) -> None:
-        self._events.append(ChannelEvent(self._loop.now_us, self._loop.phase, event,
-                                         entry.frame.frame_id, receiver, value))
+        phase = self._loop.phase
+        if phase is None:
+            raise RuntimeError("channel events are recorded only inside loop callbacks")
+        self._events.append(ChannelEvent(self._loop.now_us, phase, event, entry.frame.frame_id, receiver, value))
 
     def _at(self, phase: Phase, callback) -> None:
         self._loop.schedule(self._loop.now_us, phase, callback)

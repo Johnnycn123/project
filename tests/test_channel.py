@@ -222,6 +222,50 @@ class ReplacementTests(unittest.TestCase):
                 self.assertEqual(timing(channel.records())["F"], (0, 0, 2, 2))
 
 
+class PausedReplacementTests(unittest.TestCase):
+    """A replacement records the phase that executed it, so it must run inside a loop callback."""
+
+    def setUp(self):
+        self.loop = EventLoop()
+        self.channel = Channel(self.loop, PHY)
+        self.channel.submit(data("first", "a", "b", 0, payload=5))
+        self.channel.submit(data("waiting", "c", "d", 0, payload=1, content="coarse"))
+
+    def assert_refused_without_change(self):
+        before = (self.channel.events, self.channel.records())
+        with self.assertRaisesRegex(RuntimeError, "not while the loop is paused"):
+            self.channel.replace("waiting", "precise")
+        self.assertEqual((self.channel.events, self.channel.records()), before)
+
+    def finish(self):
+        self.loop.run(8)
+        self.assertTrue(all(isinstance(event.phase, Phase) for event in self.channel.events))
+        return [(e.at_us, e.phase.name, e.event) for e in self.channel.events if e.frame_id == "waiting"]
+
+    def test_pause_at_an_empty_microsecond_refuses_replacement(self):
+        self.loop.run(2)
+        self.assert_refused_without_change()
+        self.assertEqual(self.finish(), [(0, "SAMPLE", "register"), (6, "DISPATCH", "start"),
+                                         (8, "COMPLETE", "complete"), (8, "DELIVER", "deliver")])
+        self.assertEqual(self.channel.deliveries("d")[0].content, "coarse")
+
+    def test_pause_after_that_microsecond_ran_callbacks_refuses_replacement(self):
+        self.loop.run(0)
+        self.assertEqual([(e.phase, e.event) for e in self.channel.events][-1], (Phase.DISPATCH, "start"))
+        self.assert_refused_without_change()
+        self.assertEqual(self.finish()[-1], (8, "DELIVER", "deliver"))
+
+    def test_scheduled_callbacks_replace_and_record_their_own_phase(self):
+        self.loop.run(2)
+        outcome = []
+        self.loop.schedule(2, Phase.SAMPLE, lambda: outcome.append(self.channel.replace("waiting", "fine")))
+        self.loop.schedule(3, Phase.DECIDE, lambda: outcome.append(self.channel.replace("waiting", "precise")))
+        events = self.finish()
+        self.assertEqual(outcome, [True, True])
+        self.assertEqual(events[1:3], [(2, "SAMPLE", "replace"), (3, "DECIDE", "replace")])
+        self.assertEqual([(d.frame_id, d.content) for d in self.channel.deliveries("d")], [("waiting", "precise")])
+
+
 class PayloadCapacityTests(unittest.TestCase):
     """Only the payload carries a protocol symbol: b bytes hold at most 2 ** (8 b) symbols."""
 
@@ -316,15 +360,25 @@ class ValidationTests(unittest.TestCase):
             channel.submit(A)
         with self.assertRaisesRegex(ValueError, "positive time"):
             channel.submit(data("empty", "a", "b", 3, payload=0, header=0))
-        with self.assertRaisesRegex(ValueError, "not registered"):
-            channel.replace("A", "precise")
+        errors = []
+
+        def attempt(frame_id, content):
+            try:
+                channel.replace(frame_id, content)
+            except ValueError as error:
+                errors.append(str(error))
+
+        loop.schedule(0, Phase.SAMPLE, lambda: attempt("A", "precise"))
+        loop.schedule(2, Phase.SAMPLE, lambda: attempt("A", 5))
+        loop.schedule(2, Phase.SAMPLE, lambda: attempt("missing", "precise"))
         loop.run(2)
+        self.assertEqual(len(errors), 3)
+        self.assertRegex(errors[0], "not registered")
+        self.assertRegex(errors[1], "data content")
+        self.assertRegex(errors[2], "not registered")
+        self.assertEqual([e.event for e in channel.events], ["register", "start"])
         with self.assertRaises(ValueError):
             channel.submit(data("past", "a", "b", 1))
-        with self.assertRaises(ValueError):
-            channel.replace("A", 5)
-        with self.assertRaisesRegex(ValueError, "not registered"):
-            channel.replace("missing", "precise")
         with self.assertRaises(ValueError):
             run_trace(PHY, (A,), (8, 4), 8)
         with self.assertRaises(ValueError):
