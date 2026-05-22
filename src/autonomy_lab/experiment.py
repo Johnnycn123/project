@@ -8,6 +8,7 @@ import os
 import platform
 import re
 import tempfile
+import time
 from dataclasses import fields
 from fractions import Fraction
 from pathlib import Path
@@ -88,6 +89,22 @@ def reference_record(raw: bytes) -> dict:
     }
 
 
+# While another writer's rename or read holds the destination, Windows denies access instead of
+# reporting the name as taken. The denial clears within milliseconds, so it is retried.
+_SHARING_RETRY_DELAYS = (0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5)
+
+
+def _retry_sharing(operation):
+    for delay in _SHARING_RETRY_DELAYS:
+        try:
+            return operation()
+        except PermissionError:
+            if os.name != "nt":
+                raise
+            time.sleep(delay)
+    return operation()
+
+
 def save_record(path: Path, payload: bytes) -> None:
     """Publish a complete file without replacing a different run under the same name."""
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -99,11 +116,11 @@ def save_record(path: Path, payload: bytes) -> None:
         try:
             # Windows rename refuses an existing destination. POSIX rename replaces it.
             if os.name == "nt":
-                os.rename(temp, path)
+                _retry_sharing(lambda: os.rename(temp, path))
             else:
                 os.link(temp, path)
         except FileExistsError:
-            if path.read_bytes() != payload:
+            if _retry_sharing(path.read_bytes) != payload:
                 raise ValueError(f"record already exists with different content: {path}") from None
     finally:
-        temp.unlink(missing_ok=True)
+        _retry_sharing(lambda: temp.unlink(missing_ok=True))
