@@ -231,6 +231,24 @@ class TrajectoryTests(StandardExperiment):
         self.assertEqual((fixed.registered_us, fixed.start_us, fixed.content), (3, 8, "fast"))
         self.assertEqual((changed.registered_us, changed.start_us, changed.content), (5, 8, "precise"))
 
+    def test_second_tick_sweep_locates_where_the_broadcast_turns_free(self):
+        # The late frame arrives at 8 in silence and at 10 behind the broadcast. A second tick before 8
+        # misses both, one in [8, 10) is lost only to the broadcast, and one from 10 on catches both.
+        results = run_experiment(scenario(calendars=tuple((5, second) for second in range(6, 13))))
+        for result in results:
+            second = result.calendar[1]
+            for progressive in (False, True):
+                c = result.comparison(progressive=progressive)
+                if second < 8:
+                    expected = (F(3, 2), F(3, 2), F(3, 2))
+                elif second < 10:
+                    expected = (F(9, 8) if progressive else F(5, 4), F(3, 2), F(3, 2))
+                else:
+                    expected = (F(9, 8), F(9, 8), F(9, 8)) if progressive else (F(5, 4), F(5, 4), F(9, 8))
+                with self.subTest(second=second, progressive=progressive):
+                    self.assertEqual((c.silent, c.uninformative, c.queue_bit), expected)
+                    self.assertEqual(c.information_gain, F(1, 8) if second >= 10 and not progressive else F(0))
+
     def test_refinement_cost_is_charged_to_progressive_runs_only(self):
         costly = scenario(costs=(F(1, 12), F(1, 6)), calendars=((5, 10),))
         cell = solve_cell(costly, QUEUE_BIT, progressive=True, calendar=(5, 10))
