@@ -218,6 +218,21 @@ class SecondReviewTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, r"^variants\[0\]\.insert\[0\]: symbol 256 needs 9 bits"):
             replay_record(with_ack(1, 256))
 
+    def test_a_sensing_result_without_payload_is_rejected_at_the_scenario_entry(self):
+        document = {**json.loads(FEEDBACK.read_bytes()), "calendars": [[5, 9]]}
+        (entry,) = replay_record(json.dumps(document).encode())["summary"]
+        self.assertEqual(entry["comparison"]["exclusive"]["net_gain"], "-1/4")
+        empty = {**document, "sensor": {**document["sensor"], "payload_bytes": 0}}
+        message = "sensor: payload_bytes must be at least 1: a sensing result carries an estimate"
+        with self.assertRaisesRegex(ValueError, f"^{message}$"):
+            replay_record(json.dumps(empty).encode())
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "empty_estimate.json"
+            path.write_text(json.dumps(empty), encoding="utf-8")
+            status, shown, error = call(path, "--summary")
+            self.assertEqual((status, shown), (2, ""))
+            self.assertTrue(error.rstrip().endswith(message), error)
+
 
 def json_paths(value, prefix=()):
     yield prefix
