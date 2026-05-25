@@ -1,4 +1,5 @@
 import unittest
+from dataclasses import replace
 
 from autonomy_lab.channel import Channel, Constant, Frame, FrameKind, Physical, QueueBit, run_trace
 from autonomy_lab.information import NoticeKind
@@ -16,8 +17,8 @@ A = data("A", "node_a", "receiver_a", 1)
 B = data("B", "node_b", "receiver_b", 2)
 
 
-def feedback(content, ready=0, frame_id="F"):
-    return Frame(frame_id, FrameKind.FEEDBACK, "arbiter", ("node_a", "node_b"), ready, 1, 1, content)
+def feedback(content, ready=0, frame_id="F", payload=1):
+    return Frame(frame_id, FrameKind.FEEDBACK, "arbiter", ("node_a", "node_b"), ready, 1, payload, content)
 
 
 def timing(trace_or_records):
@@ -219,6 +220,70 @@ class ReplacementTests(unittest.TestCase):
                 _, channel = run(frames, 2)
                 self.assertEqual(channel.view("node_a").receipts[0].notice.symbol, symbol)
                 self.assertEqual(timing(channel.records())["F"], (0, 0, 2, 2))
+
+
+class PayloadCapacityTests(unittest.TestCase):
+    """Only the payload carries a protocol symbol: b bytes hold at most 2 ** (8 b) symbols."""
+
+    def test_queue_bit_needs_a_payload_byte_but_a_constant_notice_may_be_empty(self):
+        with self.assertRaisesRegex(ValueError, "needs 2 symbols"):
+            feedback(QueueBit(), payload=0)
+        self.assertEqual(feedback(QueueBit(), payload=1).payload_bytes, 1)
+        with self.assertRaisesRegex(ValueError, "needs 2 symbols"):
+            replace(feedback(QueueBit()), payload_bytes=0)
+        for kind in (FrameKind.FEEDBACK, FrameKind.GRANT, FrameKind.ACK):
+            with self.subTest(kind=kind):
+                self.assertEqual(Frame("n", kind, "arbiter", ("node",), 0, 1, 0, Constant(7)).payload_bytes, 0)
+
+    def test_empty_constant_feedback_is_delivered_and_pays_its_header_airtime(self):
+        empty = feedback(Constant(0), payload=0)
+        loop, channel = run((empty, A, B), 8)
+        self.assertEqual(timing(channel.records()), {"F": (0, 0, 1, 1), "A": (1, 1, 4, 4), "B": (2, 4, 7, 7)})
+        self.assertEqual(accounts(channel.ledger(0, 8)), (6, 1, 0, 0, 1))
+        self.assertEqual([(r.received_us, r.notice.symbol) for r in channel.view("node_a").receipts], [(1, 0)])
+
+    def test_submission_refuses_an_altered_frame_before_queueing_it(self):
+        forged = feedback(QueueBit())
+        object.__setattr__(forged, "payload_bytes", 0)
+        loop = EventLoop()
+        channel = Channel(loop, PHY)
+        with self.assertRaisesRegex(ValueError, "needs 2 symbols"):
+            channel.submit(forged)
+        loop.run(4)
+        self.assertEqual((channel.records(), channel.events, channel.view("node_a").receipts), ((), (), ()))
+        channel.submit(feedback(QueueBit(), ready=4))
+        loop.run(6)
+        self.assertEqual(timing(channel.records()), {"F": (4, 4, 6, 6)})
+
+    def test_replacement_by_the_queue_bit_needs_payload_room_and_changes_nothing_otherwise(self):
+        def queued_behind_background(payload):
+            loop = EventLoop()
+            channel = Channel(loop, PHY)
+            channel.submit(data("bg", "background", "sink", 0, payload=5))
+            channel.submit(feedback(Constant(0), payload=payload))
+            outcome = []
+
+            def swap():
+                try:
+                    outcome.append(channel.replace("F", QueueBit()))
+                except ValueError as error:
+                    outcome.append(str(error))
+
+            loop.schedule(2, Phase.SAMPLE, swap)
+            loop.run(10)
+            return channel, outcome, {r.frame.frame_id: r for r in channel.records()}["F"]
+
+        channel, outcome, record = queued_behind_background(payload=0)
+        self.assertRegex(outcome[0], "needs 2 symbols")
+        self.assertEqual((record.content, record.replacements, record.symbol), (Constant(0), (), 0))
+        self.assertEqual((record.start_us, record.end_us), (6, 7))
+        self.assertEqual([(e.event, e.receiver) for e in channel.events if e.frame_id == "F"],
+                         [("register", None), ("start", None), ("complete", None), ("deliver", "node_a"),
+                          ("deliver", "node_b")])
+        channel, outcome, record = queued_behind_background(payload=1)
+        self.assertEqual(outcome, [True])
+        self.assertEqual((record.content, record.replacements, record.symbol), (QueueBit(), ((2, QueueBit()),), 0))
+        self.assertEqual((record.start_us, record.end_us), (6, 8))
 
 
 class ValidationTests(unittest.TestCase):

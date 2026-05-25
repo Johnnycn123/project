@@ -139,6 +139,36 @@ class ReplayCommandTests(unittest.TestCase):
         self.assertIn('{"at_us": 3, "event": "register", "frame": "obs", "phase": "SAMPLE"}', rendered)
 
 
+class ReviewCounterexampleTests(unittest.TestCase):
+    """Inputs from the Codex delivery review of 57cdbf7, kept as regressions."""
+
+    def test_zero_byte_broadcast_cannot_carry_the_queue_bit(self):
+        document = {**json.loads(FEEDBACK.read_bytes()), "calendars": [[5, 9]]}
+        (entry,) = replay_record(json.dumps(document).encode())["summary"]
+        self.assertEqual([entry["cells"]["exclusive"][p]["optimal_loss"] for p in ("silent", "uninformative",
+                                                                                  "queue_bit")],
+                         ["5/4", "3/2", "3/2"])
+        self.assertEqual(entry["comparison"]["exclusive"]["net_gain"], "-1/4")
+        empty = {**document, "broadcast": {**document["broadcast"], "payload_bytes": 0}}
+        with self.assertRaisesRegex(ValueError, "^broadcast: the content needs 2 symbols"):
+            replay_record(json.dumps(empty).encode())
+        with tempfile.TemporaryDirectory() as folder:
+            path, output = Path(folder) / "empty.json", Path(folder) / "record.json"
+            path.write_text(json.dumps(empty), encoding="utf-8")
+            status, shown, error = call(path, "--output", output)
+            self.assertEqual((status, shown, output.exists()), (2, "", False))
+            self.assertIn("broadcast: the content needs 2 symbols (1 bit), but 0 payload bytes hold 0 bits", error)
+
+    def test_an_empty_constant_notice_stays_a_legal_trace_input(self):
+        document = json.loads(TRACE.read_bytes())
+        filler = {**document["variants"][2]["insert"][0], "payload_bytes": 0}
+        record = replay_record(json.dumps({**document, "variants": [{"name": "empty", "insert": [filler]}]}).encode())
+        (variant,) = record["variants"]
+        self.assertEqual({f["id"]: (f["start_us"], f["end_us"]) for f in variant["frames"]},
+                         {"F": (0, 1), "A": (1, 4), "B": (4, 7)})
+        self.assertEqual(variant["ledger"]["feedback"], 1)
+
+
 class InputValidationTests(unittest.TestCase):
     def test_example_inputs_load_as_the_specified_configurations(self):
         self.assertEqual(load_paid_feedback(FEEDBACK.read_bytes()), STANDARD)
@@ -150,6 +180,8 @@ class InputValidationTests(unittest.TestCase):
     def test_rejects_malformed_inputs_without_publishing(self):
         trace, feedback = json.loads(TRACE.read_bytes()), json.loads(FEEDBACK.read_bytes())
         frame = trace["frames"][0]
+        empty_bit = {**trace, "variants": [{"name": "empty_bit", "insert": [
+            {**trace["variants"][1]["insert"][0], "payload_bytes": 0}]}]}
         bad_inputs = [
             {**trace, "schema_version": 2}, {**trace, "experiment": "other"}, {**trace, "extra": 1},
             {**trace, "frames": [{**frame, "kind": "beacon"}]},
@@ -158,6 +190,7 @@ class InputValidationTests(unittest.TestCase):
             {**trace, "frames": [{**frame, "kind": "grant"}]},
             {**trace, "frames": [{**frame, "kind": "grant", "content": "queue_bit"}]},
             {**trace, "variants": [trace["variants"][0], trace["variants"][0]]},
+            empty_bit,
             {**trace, "control_ticks_us": [8, 4]},
             {**feedback, "states": [{**feedback["states"][0], "probability": 0.5}, feedback["states"][1]]},
             {**feedback, "states": feedback["states"][:1]},
@@ -172,6 +205,8 @@ class InputValidationTests(unittest.TestCase):
                 replay_record(json.dumps(data).encode())
         with self.assertRaisesRegex(ValueError, "duplicate"):
             replay_record(FEEDBACK.read_bytes().replace(b'"horizon_us": 12', b'"horizon_us": 12, "horizon_us": 13'))
+        with self.assertRaisesRegex(ValueError, r"^variants\[0\]\.insert\[0\]: the content needs 2 symbols"):
+            replay_record(json.dumps(empty_bit).encode())
         with tempfile.TemporaryDirectory() as folder:
             invalid, output = Path(folder) / "bad.json", Path(folder) / "record.json"
             invalid.write_text(json.dumps({**feedback, "horizon_us": 1}), encoding="utf-8")
