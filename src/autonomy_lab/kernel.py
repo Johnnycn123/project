@@ -43,8 +43,8 @@ class EventLoop:
 
     @property
     def phase(self) -> Phase | None:
-        """Phase of the latest event executed at the current microsecond, or ``None`` if none has."""
-        return self._phase
+        """Phase of the callback being executed, or ``None`` while the loop is paused between runs."""
+        return self._phase if self._running else None
 
     def _check_time(self, at_us: int) -> None:
         if type(at_us) is not int or at_us < self._now_us:
