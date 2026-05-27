@@ -1,9 +1,12 @@
 {
   "__init__": [],
+  "channel": ["information", "kernel"],
   "cli": ["experiment"],
   "enumeration": [],
   "experiment": ["reference"],
   "information": [],
   "kernel": [],
-  "reference": []
+  "paid_feedback": ["channel", "enumeration", "information", "kernel"],
+  "reference": [],
+  "replay": ["channel", "experiment", "paid_feedback"]
 }

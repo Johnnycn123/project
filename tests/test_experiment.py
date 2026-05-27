@@ -1,12 +1,15 @@
 import hashlib
 import json
+import os
 import subprocess
 import sys
 import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from unittest import mock
 
+from autonomy_lab import experiment
 from autonomy_lab.experiment import load_case, save_record
 
 
@@ -68,6 +71,31 @@ class ExperimentTests(unittest.TestCase):
                     self.assertIsInstance(error, ValueError)
             self.assertEqual(winners, [path.read_bytes()])
             self.assertEqual(list(Path(folder).iterdir()), [path])
+
+    def test_windows_sharing_denials_are_retried_and_elsewhere_fail_fast(self):
+        def denied(times):
+            attempts = []
+
+            def operation():
+                attempts.append(None)
+                if len(attempts) <= times:
+                    raise PermissionError(13, "Permission denied")
+                return b"published"
+            return operation, attempts
+
+        with mock.patch.object(experiment.time, "sleep") as sleep:
+            operation, attempts = denied(2)
+            if os.name == "nt":
+                self.assertEqual(experiment._retry_sharing(operation), b"published")
+                self.assertEqual(len(attempts), 3)
+                operation, attempts = denied(len(experiment._SHARING_RETRY_DELAYS) + 1)
+                with self.assertRaises(PermissionError):
+                    experiment._retry_sharing(operation)
+                self.assertEqual(len(attempts), len(experiment._SHARING_RETRY_DELAYS) + 1)
+            else:
+                with self.assertRaises(PermissionError):
+                    experiment._retry_sharing(operation)
+                self.assertEqual((len(attempts), sleep.call_count), (1, 0))
 
     def test_rejects_unknown_duplicate_or_inexact_inputs(self):
         raw = CASE.read_bytes()

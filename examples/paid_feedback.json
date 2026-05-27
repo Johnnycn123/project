@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "experiment": "paid_feedback",
+  "physical": {"rate_bits_per_us": 8, "overhead_us": 0},
+  "states": [
+    {"name": "early", "probability": "1/2", "refinement_cost": "0", "background": []},
+    {"name": "late", "probability": "1/2", "refinement_cost": "0", "background": [
+      {"id": "bg", "kind": "data", "source": "background", "receivers": ["sink"],
+       "ready_us": 0, "header_bytes": 1, "payload_bytes": 5, "content": "background"}
+    ]}
+  ],
+  "broadcast": {"id": "fb", "source": "arbiter", "receivers": ["sensor"],
+                "ready_us": 0, "header_bytes": 1, "payload_bytes": 1, "filler_symbol": 0},
+  "sensor": {"node": "sensor", "receiver": "follower", "frame_id": "obs", "header_bytes": 1, "payload_bytes": 1,
+             "decision_us": 2, "fast_ready_us": 3, "precise_ready_us": 5},
+  "estimation": {"prior_variance": "1", "fast_variance": "1/2", "precise_variance": "1/4",
+                 "tick_weights": ["1", "1"]},
+  "calendars": [[5, 8], [5, 10]],
+  "horizon_us": 12
+}
