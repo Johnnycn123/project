@@ -100,7 +100,10 @@ def load_channel_trace(raw: bytes):
     if not variants or not all(isinstance(name, str) and name for name in names) or len(set(names)) != len(names):
         raise ValueError("variants need distinct, nonempty names")
     ticks = _list(fields["control_ticks_us"], "control_ticks_us")
-    return _physical(fields["physical"]), tuple(variants), tuple(ticks), fields["observation_end_us"]
+    end = fields["observation_end_us"]
+    if type(end) is not int or end < 0:
+        raise ValueError("observation_end_us must be a nonnegative integer")
+    return _physical(fields["physical"]), tuple(variants), tuple(ticks), end
 
 
 def load_paid_feedback(raw: bytes) -> Scenario:
@@ -263,7 +266,7 @@ RECORDS = {"channel_trace": channel_trace_record, "paid_feedback": paid_feedback
 def replay_record(raw: bytes) -> dict:
     data = read_json(raw)
     kind = data.get("experiment") if isinstance(data, dict) else None
-    if kind not in RECORDS:
+    if not isinstance(kind, str) or kind not in RECORDS:
         raise ValueError("expected an input whose experiment is " + " or ".join(sorted(RECORDS)))
     return RECORDS[kind](raw)
 
