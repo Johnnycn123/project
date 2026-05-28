@@ -1,5 +1,6 @@
 {
   "__init__": [],
+  "calibration": ["vision"],
   "channel": ["information", "kernel"],
   "cli": ["experiment"],
   "enumeration": [],
