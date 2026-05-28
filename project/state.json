@@ -3,7 +3,7 @@
   "research_plan": "分布式自主系统研究计划.md",
   "context": "docs/context.md",
   "architecture": "docs/architecture.md",
-  "decisions": ["docs/decisions/0001-foundation.md", "docs/decisions/0002-two-tick-grants.md", "docs/decisions/0003-delivery-reviews.md"],
+  "decisions": ["docs/decisions/0001-foundation.md", "docs/decisions/0002-two-tick-grants.md", "docs/decisions/0003-delivery-reviews.md", "docs/decisions/0004-wire-payload.md"],
   "current_task": "NET-001",
   "tasks": [
     {
@@ -18,8 +18,8 @@
     {
       "id": "NET-001",
       "spec": "docs/work/NET-001.md",
-      "status": "in_review",
-      "prior_states": ["ready", "in_progress", "in_review", "changes_requested", "in_progress"],
+      "status": "changes_requested",
+      "prior_states": ["ready", "in_progress", "in_review", "changes_requested", "in_progress", "in_review"],
       "developer": "Claude",
       "reviewer": "Codex",
       "review_record": null
