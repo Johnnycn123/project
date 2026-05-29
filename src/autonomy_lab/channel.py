@@ -291,6 +291,7 @@ class Channel:
         self._data: dict[str, list[Delivery]] = {}
         self._received: dict[str, list[str]] = {}
         self._events: list[ChannelEvent] = []
+        self._observers: list = []
 
     @property
     def events(self) -> tuple[ChannelEvent, ...]:
@@ -331,6 +332,26 @@ class Channel:
         entry.replacements.append((self._loop.now_us, content))
         self._log("replace", entry, value=content)
         return True
+
+    def observe(self, callback) -> None:
+        """Call ``callback(event)`` as each event is recorded, inside the callback that executes it.
+
+        Observers act for the parties named in the event: a receiver reacting to a delivery, or a
+        source to its own transmission. Reacting to a start must not submit a frame for the same
+        microsecond, whose SAMPLE phase has passed.
+        """
+        if not callable(callback):
+            raise TypeError("observers must be callable")
+        self._observers.append(callback)
+
+    def waiting(self) -> tuple[Frame, ...]:
+        """Frames registered and not yet started, in service order. Reference-only: it is the queue
+        state that a free full-queue oracle would read, beyond any node's legal history."""
+        return tuple(entry.frame for entry in self._waiting)
+
+    def in_service(self) -> tuple[Frame, int] | None:
+        """The frame on the air and its finishing time, if any. Reference-only like ``waiting``."""
+        return None if self._busy is None else (self._busy.frame, self._busy.finish_us)
 
     def view(self, node: str) -> AgentView:
         """The node's own protocol history up to now, as a policy may read it."""
@@ -381,8 +402,10 @@ class Channel:
         phase = self._loop.phase
         if phase is None:
             raise RuntimeError("channel events are recorded only inside loop callbacks")
-        self._events.append(ChannelEvent(self._loop.now_us, phase, event, entry.frame.frame_id, receiver, value,
-                                         wire_symbol))
+        logged = ChannelEvent(self._loop.now_us, phase, event, entry.frame.frame_id, receiver, value, wire_symbol)
+        self._events.append(logged)
+        for observer in self._observers:
+            observer(logged)
 
     def _at(self, phase: Phase, callback) -> None:
         self._loop.schedule(self._loop.now_us, phase, callback)

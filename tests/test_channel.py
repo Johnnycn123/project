@@ -478,6 +478,33 @@ class ExchangeTests(unittest.TestCase):
             loop.run(2)
 
 
+class ObserverTests(unittest.TestCase):
+    def test_observers_see_each_event_as_it_executes_and_may_react_to_deliveries(self):
+        loop = EventLoop()
+        channel = Channel(loop, PHY)
+        seen, queued = [], []
+
+        def react(event):
+            seen.append((event.at_us, event.phase.name, event.event, event.frame_id))
+            if event.event == "deliver" and event.frame_id == "A":
+                queued.append((channel.waiting(), channel.in_service()))
+                channel.submit(data("reply", "receiver_a", "node_a", loop.now_us, payload=1))
+
+        channel.observe(react)
+        channel.submit(A)
+        channel.submit(B)
+        loop.run(12)
+        self.assertEqual(seen[:3], [(1, "SAMPLE", "register", "A"), (1, "DISPATCH", "start", "A"),
+                                    (2, "SAMPLE", "register", "B")])
+        self.assertIn((4, "SAMPLE", "register", "reply"), seen)
+        # When A was delivered, B waited and nothing was on the air.
+        self.assertEqual([[f.frame_id for f in waiting] for waiting, _ in queued], [["B"]])
+        self.assertEqual([busy for _, busy in queued], [None])
+        self.assertEqual(timing(channel.records())["reply"], (4, 7, 9, 9))
+        with self.assertRaises(TypeError):
+            channel.observe("not callable")
+
+
 class ValidationTests(unittest.TestCase):
     def test_rejects_invalid_physical_parameters(self):
         for rate, overhead in ((0, 0), (-8, 0), (True, 0), (8.0, 0), (8, -1), (8, 0.5)):
