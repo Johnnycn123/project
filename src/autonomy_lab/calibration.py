@@ -128,13 +128,14 @@ def profile_document(records: list[dict], bins: Iterable[tuple[str, vision.Condi
 
 @dataclass(frozen=True)
 class Service:
-    """One recorded frame as replayed: per-path virtual service time, error and failure, and size."""
+    """One recorded frame as replayed: per path its virtual service time, whether it declared a
+    result, that result's error (possibly gross, as the node cannot tell) and its message size."""
 
     record: int
     bin: str
     service_us: dict
+    ok: dict
     error_mm: dict
-    failed: dict
     payload_bytes: dict
 
 
@@ -148,6 +149,7 @@ class ServiceProfile:
         self.bins = {b["name"]: vision.Conditions(b["gain"], b["contrast"], b["blur_px"], b["noise"])
                      for b in document["bins"]}
         self._records: dict[str, list[dict]] = {name: [] for name in self.bins}
+        self._variances: dict[tuple, float] = {}
         for record in document["records"]:
             self._records[record["bin"]].append(record)
         if not all(self._records.values()):
@@ -169,10 +171,34 @@ class ServiceProfile:
         return Service(
             record["frame"], bin_name,
             {p: max(1, math.ceil(record[p]["ns"] / 1000)) for p in paths},
+            {p: record[p]["ok"] for p in paths},
             {p: record[p]["error_mm"] for p in paths},
-            {p: record[p]["gross"] for p in paths},
             {p: vision.message_bytes(p) for p in paths},
         )
+
+    def error_variance(self, path: str, bin_name: str | None = None, floor_mm: float = 0.01) -> float:
+        """Mean squared error of the path's declared results that are not gross, in one bin or over all,
+        at least ``floor_mm`` squared so that a few exact records do not claim certainty."""
+        key = (path, bin_name, floor_mm)
+        if key not in self._variances:
+            groups = [self._records[bin_name]] if bin_name is not None else list(self._records.values())
+            errors = [r[path]["error_mm"] for records in groups for r in records
+                      if r[path]["ok"] and not r[path]["gross"]]
+            self._variances[key] = (max(sum(e * e for e in errors) / len(errors), floor_mm * floor_mm) if errors
+                                    else self.error_variance(path, None, floor_mm))
+        return self._variances[key]
+
+    def bin_index(self, bin_name: str) -> int:
+        """The bin's position in the profile, as a sender reports it in a message's quality class."""
+        return list(self.bins).index(bin_name)
+
+    def bin_name(self, index: int) -> str:
+        return list(self.bins)[index]
+
+    def median_service_us(self, path: str) -> int:
+        """Median virtual service time over all bins: the public figure an arbiter may plan with."""
+        times = sorted(max(1, math.ceil(r[path]["ns"] / 1000)) for records in self._records.values() for r in records)
+        return times[len(times) // 2]
 
 
 def quantiles(values: Sequence[float], points: Sequence[float] = (0.1, 0.5, 0.9)) -> list[float]:

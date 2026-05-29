@@ -217,22 +217,28 @@ def refine(frame: Frame, coarse: Coarse | None, prior_mm: float) -> Estimate:
     return Estimate("refine", _unwrap(_mean_phase(phases), prior_mm), len(phases))
 
 
-def encode(path: str, frame_id: int, sample_us: int, estimate: Estimate) -> bytes:
-    """The message a node sends for ``estimate``; a failed estimate has none."""
+def encode(path: str, frame_id: int, sample_us: int, estimate: Estimate, quality: int = 0) -> bytes:
+    """The message a node sends for ``estimate``; a failed estimate has none.
+
+    The last byte carries the path in its two low bits and a sender-side quality class, such as the
+    image's condition bin, in the six high bits.
+    """
     if not estimate.ok:
         raise ValueError("a failed estimate has no message")
+    if type(quality) is not int or not 0 <= quality < 64:
+        raise ValueError("quality is a class in [0, 64)")
     units = round(estimate.position_mm * UNITS_PER_MM[path])
-    return struct.pack(FORMATS[path], frame_id, sample_us, units, PATH_CODES[path])
+    return struct.pack(FORMATS[path], frame_id, sample_us, units, PATH_CODES[path] | quality << 2)
 
 
-def decode(payload: bytes) -> tuple[str, int, int, float]:
-    """Inverse of ``encode``: path, frame id, sample time and position in millimetres."""
+def decode(payload: bytes) -> tuple[str, int, int, float, int]:
+    """Inverse of ``encode``: path, frame id, sample time, position in millimetres and quality."""
     layout = {struct.calcsize(FORMATS["fast"]): FORMATS["fast"], struct.calcsize(FORMATS["precise"]): FORMATS["precise"]}
     if len(payload) not in layout:
         raise ValueError("unknown message length")
     frame_id, sample_us, units, code = struct.unpack(layout[len(payload)], payload)
-    path = {value: name for name, value in PATH_CODES.items()}[code]
-    return path, frame_id, sample_us, units / UNITS_PER_MM[path]
+    path = {value: name for name, value in PATH_CODES.items()}[code & 3]
+    return path, frame_id, sample_us, units / UNITS_PER_MM[path], code >> 2
 
 
 def message_bytes(path: str) -> int:
