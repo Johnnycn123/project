@@ -10,6 +10,7 @@ class NoticeKind(str, Enum):
     GRANT = "grant"
     ACK = "ack"
     QUEUE_FEEDBACK = "queue_feedback"
+    REQUEST = "request"
 
 
 @dataclass(frozen=True)
