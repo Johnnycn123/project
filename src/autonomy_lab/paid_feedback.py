@@ -260,7 +260,9 @@ def _execute(scenario: Scenario, state: HiddenState, protocol: Protocol, policy,
                           lambda: channel.replace(sensor.frame_id, "precise"))
 
     def control(at_us: int, weight: Fraction) -> None:
-        held = [d for d in channel.deliveries(sensor.receiver) if d.frame_id == sensor.frame_id]
+        # An empty delivery tells the receiver a frame arrived but carries no estimate to hold.
+        held = [d for d in channel.deliveries(sensor.receiver)
+                if d.frame_id == sensor.frame_id and d.content is not None]
         variance = min((estimation.variance(d.content) for d in held), default=estimation.prior_variance)
         ticks.append(TickLoss(at_us, weight, channel.received(sensor.receiver), variance, weight * variance))
 

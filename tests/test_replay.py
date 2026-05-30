@@ -117,7 +117,7 @@ class ReplayCommandTests(unittest.TestCase):
         self.assertEqual([(t["at_us"], t["held_variance"], t["loss"]) for t in run["ticks"]],
                          [(5, "1", "1"), (8, "1", "1")])
         self.assertEqual(run["view"]["receipts"],
-                         [{"kind": "queue_feedback", "received_us": 2, "source_us": 0, "symbol": 0}])
+                         [{"kind": "queue_feedback", "received_us": 2, "source_us": 0, "wire_symbol": 0}])
         status, shown, _ = call(FEEDBACK, "--run", run["id"])
         self.assertEqual((status, json.loads(shown)), (0, run))
         status, shown, error = call(FEEDBACK, "--run", "5-8/exclusive/silent/fast/nowhere")
@@ -150,14 +150,15 @@ class ReviewCounterexampleTests(unittest.TestCase):
                          ["5/4", "3/2", "3/2"])
         self.assertEqual(entry["comparison"]["exclusive"]["net_gain"], "-1/4")
         empty = {**document, "broadcast": {**document["broadcast"], "payload_bytes": 0}}
-        with self.assertRaisesRegex(ValueError, "^broadcast: the content needs 2 symbols"):
+        with self.assertRaisesRegex(ValueError, "^broadcast: content with 2 possible symbols needs a payload byte"):
             replay_record(json.dumps(empty).encode())
         with tempfile.TemporaryDirectory() as folder:
             path, output = Path(folder) / "empty.json", Path(folder) / "record.json"
             path.write_text(json.dumps(empty), encoding="utf-8")
             status, shown, error = call(path, "--output", output)
             self.assertEqual((status, shown, output.exists()), (2, "", False))
-            self.assertIn("broadcast: the content needs 2 symbols (1 bit), but 0 payload bytes hold 0 bits", error)
+            self.assertIn("broadcast: content with 2 possible symbols needs a payload byte; "
+                          "an empty payload delivers only the symbol 0", error)
 
     def test_an_empty_constant_notice_stays_a_legal_trace_input(self):
         document = json.loads(TRACE.read_bytes())
@@ -167,6 +168,55 @@ class ReviewCounterexampleTests(unittest.TestCase):
         self.assertEqual({f["id"]: (f["start_us"], f["end_us"]) for f in variant["frames"]},
                          {"F": (0, 1), "A": (1, 4), "B": (4, 7)})
         self.assertEqual(variant["ledger"]["feedback"], 1)
+
+
+class SecondReviewTests(unittest.TestCase):
+    """The acceptance table of the second NET-001 delivery review, ruled by decision 0004."""
+
+    @staticmethod
+    def silent_exclusive_with_notices(early, late):
+        document = json.loads(FEEDBACK.read_bytes())
+        document["calendars"] = [[5, 10]]
+        for state, symbol in zip(document["states"], (early, late)):
+            state["background"].insert(0, {"id": "notice", "kind": "ack", "source": "arbiter",
+                                           "receivers": ["sensor"], "ready_us": 0, "header_bytes": 1,
+                                           "payload_bytes": 0, "content": symbol})
+        (calendar,) = replay_record(json.dumps(document).encode())["calendars"]
+        return next(c for c in calendar["cells"] if (c["mode"], c["protocol"]) == ("exclusive", "silent"))
+
+    def test_an_empty_ack_preset_cannot_separate_the_hidden_states(self):
+        same, different = self.silent_exclusive_with_notices(7, 7), self.silent_exclusive_with_notices(7, 8)
+        self.assertEqual(same["information_sets"], different["information_sets"])
+        for cell in (same, different):
+            self.assertEqual((len(cell["information_sets"]), cell["optimal_loss"]), (1, "5/4"))
+            self.assertEqual(cell["information_sets"][0]["view"]["receipts"],
+                             [{"kind": "ack", "received_us": 1, "source_us": 0, "wire_symbol": 0}])
+        for state, preset in (("early", 7), ("late", 8)):
+            run = next(r for r in different["policies"][0]["runs"] if r["state"] == state)
+            notice = next(f for f in run["frames"] if f["id"] == "notice")
+            with self.subTest(state=state):
+                self.assertEqual((notice["kind"], notice["start_us"], notice["end_us"], notice["delivered_us"]),
+                                 ("ack", 0, 1, 1))
+                self.assertEqual((notice["content"], notice["wire_symbol"], run["ledger"]["ack"]), (preset, 0, 1))
+
+    def test_protocol_symbols_must_fit_the_payload_in_inputs_and_records(self):
+        document = json.loads(TRACE.read_bytes())
+
+        def with_ack(payload, symbol):
+            ack = {"id": "K", "kind": "ack", "source": "receiver_a", "receivers": ["node_a"], "ready_us": 0,
+                   "header_bytes": 1, "payload_bytes": payload, "content": symbol}
+            return json.dumps({**document, "variants": [{"name": "ack", "insert": [ack]}]}).encode()
+
+        for payload, symbol in ((1, 255), (2, 256), (0, 256)):
+            (variant,) = replay_record(with_ack(payload, symbol))["variants"]
+            frame = next(f for f in variant["frames"] if f["id"] == "K")
+            start = next(e for e in variant["events"] if (e["frame"], e["event"]) == ("K", "start"))
+            delivered = symbol if payload else 0
+            with self.subTest(payload=payload, symbol=symbol):
+                self.assertEqual((frame["content"], frame["wire_symbol"], start["wire_symbol"]),
+                                 (symbol, delivered, delivered))
+        with self.assertRaisesRegex(ValueError, r"^variants\[0\]\.insert\[0\]: symbol 256 needs 9 bits"):
+            replay_record(with_ack(1, 256))
 
 
 def json_paths(value, prefix=()):
@@ -266,7 +316,7 @@ class InputValidationTests(unittest.TestCase):
                 replay_record(json.dumps(data).encode())
         with self.assertRaisesRegex(ValueError, "duplicate"):
             replay_record(FEEDBACK.read_bytes().replace(b'"horizon_us": 12', b'"horizon_us": 12, "horizon_us": 13'))
-        with self.assertRaisesRegex(ValueError, r"^variants\[0\]\.insert\[0\]: the content needs 2 symbols"):
+        with self.assertRaisesRegex(ValueError, r"^variants\[0\]\.insert\[0\]: content with 2 possible symbols needs a payload byte"):
             replay_record(json.dumps(empty_bit).encode())
         for end in ("8", None, [8]):
             with self.subTest(end=end), self.assertRaisesRegex(ValueError, "^observation_end_us must be"):

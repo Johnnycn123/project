@@ -236,7 +236,7 @@ class TrajectoryTests(StandardExperiment):
                                           for r in run.frames]
                     self.assertEqual(timing(informed), timing(blind))
                     self.assertEqual(informed.ledger, blind.ledger)
-                    symbols = [r.symbol for r in informed.frames if r.frame.frame_id == "fb"]
+                    symbols = [r.wire_symbol for r in informed.frames if r.frame.frame_id == "fb"]
                     self.assertEqual(symbols, [int(informed.state == "late")])
         # Acting on the bit changes the data queue: the late frame now joins at 5 with the precise result.
         fixed = sensing_frame(self.runs((5, 10), False, QUEUE_BIT, (FAST, FAST))["late"])

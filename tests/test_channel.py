@@ -1,7 +1,8 @@
 import unittest
 from dataclasses import replace
 
-from autonomy_lab.channel import Channel, Constant, Frame, FrameKind, Physical, QueueBit, run_trace
+from autonomy_lab.channel import (Channel, Constant, Frame, FrameKind, Physical, QueueBit, application_content,
+                                  run_trace, wire_symbol)
 from autonomy_lab.information import NoticeKind
 from autonomy_lab.kernel import EventLoop, Phase
 
@@ -74,7 +75,7 @@ class HandTraceTests(unittest.TestCase):
                 self.assertEqual(filler.ledger, informative.ledger)
                 strip = lambda trace: [(e.at_us, e.phase, e.event, e.frame_id, e.receiver) for e in trace.events]
                 self.assertEqual(strip(filler), strip(informative))
-                self.assertEqual([e.value for e in filler.events if e.event == "start" and e.frame_id == "F"],
+                self.assertEqual([e.wire_symbol for e in filler.events if e.event == "start" and e.frame_id == "F"],
                                  [symbol])
 
     def test_feedback_reaches_each_addressed_inbox_with_its_start_as_source_time(self):
@@ -266,14 +267,95 @@ class PausedReplacementTests(unittest.TestCase):
         self.assertEqual([(d.frame_id, d.content) for d in self.channel.deliveries("d")], [("waiting", "precise")])
 
 
+class WirePayloadTests(unittest.TestCase):
+    """Decision 0004: receivers read only what the payload can carry."""
+
+    def test_empty_payload_notices_arrive_and_pay_airtime_but_read_zero_whatever_the_preset(self):
+        frames = tuple(Frame(f"n{i}", kind, "arbiter", ("node",), 0, 1, 0, Constant(7))
+                       for i, kind in enumerate((FrameKind.ACK, FrameKind.GRANT, FrameKind.FEEDBACK)))
+        loop, channel = run(frames, 4)
+        self.assertEqual(timing(channel.records()), {"n0": (0, 0, 1, 1), "n1": (0, 1, 2, 2), "n2": (0, 2, 3, 3)})
+        self.assertEqual(accounts(channel.ledger(0, 4)), (0, 1, 1, 1, 1))
+        self.assertEqual([(r.received_us, r.notice.kind, r.notice.symbol) for r in channel.view("node").receipts],
+                         [(1, NoticeKind.ACK, 0), (2, NoticeKind.GRANT, 0), (3, NoticeKind.QUEUE_FEEDBACK, 0)])
+        self.assertEqual({(r.content, r.wire_symbol) for r in channel.records()}, {(Constant(7), 0)})
+        self.assertEqual({e.wire_symbol for e in channel.events if e.event == "start"}, {0})
+
+    def test_queued_empty_feedback_reads_zero_whichever_preset_replaces_it(self):
+        def replaced_by(symbol):
+            loop = EventLoop()
+            channel = Channel(loop, PHY)
+            channel.submit(data("head", "other", "sink", 0, payload=5))
+            channel.submit(Frame("fb", FrameKind.FEEDBACK, "arbiter", ("sensor",), 0, 1, 0, Constant(0)))
+            loop.schedule(2, Phase.SAMPLE, lambda: channel.replace("fb", Constant(symbol)))
+            loop.run(8)
+            return channel, {r.frame.frame_id: r for r in channel.records()}["fb"]
+
+        (kept, kept_record), (changed, changed_record) = replaced_by(0), replaced_by(1)
+        self.assertEqual(kept.view("sensor"), changed.view("sensor"))
+        self.assertEqual([(r.received_us, r.notice.source_us, r.notice.symbol) for r in changed.view("sensor").receipts],
+                         [(7, 6, 0)])
+        self.assertEqual((kept_record.wire_symbol, changed_record.wire_symbol), (0, 0))
+        self.assertEqual((changed_record.content, changed_record.replacements), (Constant(1), ((2, Constant(1)),)))
+        wire = lambda channel: [(e.at_us, e.event, e.wire_symbol) for e in channel.events if e.frame_id == "fb"
+                                and e.event != "replace"]
+        self.assertEqual(wire(kept), wire(changed))
+
+    def test_one_payload_byte_carries_255_but_not_256(self):
+        def round_trip(payload, symbol):
+            loop, channel = run((Frame("ack", FrameKind.ACK, "receiver", ("sender",), 0, 1, payload,
+                                       Constant(symbol)),), 4)
+            return [r.notice.symbol for r in channel.view("sender").receipts]
+
+        self.assertEqual(round_trip(1, 255), [255])
+        self.assertEqual(round_trip(2, 256), [256])
+        with self.assertRaisesRegex(ValueError, "symbol 256 needs 9 bits, but 1 payload byte"):
+            round_trip(1, 256)
+        self.assertEqual((wire_symbol(255, 1), wire_symbol(256, 2), wire_symbol(256, 0)), (255, 256, 0))
+        with self.assertRaises(ValueError):
+            wire_symbol(256, 1)
+        loop = EventLoop()
+        channel = Channel(loop, PHY)
+        channel.submit(data("head", "other", "sink", 0, payload=5))
+        channel.submit(Frame("ack", FrameKind.ACK, "receiver", ("sender",), 0, 1, 1, Constant(0)))
+        errors = []
+
+        def widen(symbol):
+            try:
+                channel.replace("ack", Constant(symbol))
+            except ValueError as error:
+                errors.append(str(error))
+
+        loop.schedule(2, Phase.SAMPLE, lambda: widen(256))
+        loop.schedule(3, Phase.SAMPLE, lambda: widen(255))
+        loop.run(10)
+        self.assertEqual(len(errors), 1)
+        self.assertRegex(errors[0], "symbol 256 needs 9 bits")
+        self.assertEqual([r.notice.symbol for r in channel.view("sender").receipts], [255])
+        self.assertEqual([at for at, _ in {r.frame.frame_id: r for r in channel.records()}["ack"].replacements], [3])
+
+    def test_empty_data_frame_arrives_and_is_charged_but_hands_over_no_content(self):
+        loop, channel = run((data("empty", "sensor", "follower", 0, payload=0, content="precise"),
+                             data("full", "sensor", "follower", 1, payload=1, content="precise")), 4)
+        self.assertEqual(timing(channel.records()), {"empty": (0, 0, 1, 1), "full": (1, 1, 3, 3)})
+        self.assertEqual(accounts(channel.ledger(0, 4)), (3, 0, 0, 0, 1))
+        self.assertEqual([(d.frame_id, d.delivered_us, d.content) for d in channel.deliveries("follower")],
+                         [("empty", 1, None), ("full", 3, "precise")])
+        self.assertEqual(channel.received("follower"), ("empty", "full"))
+        records = {r.frame.frame_id: r for r in channel.records()}
+        self.assertEqual((records["empty"].content, records["empty"].delivered_content), ("precise", None))
+        self.assertEqual(records["full"].delivered_content, "precise")
+        self.assertEqual(application_content(records["empty"].frame), None)
+
+
 class PayloadCapacityTests(unittest.TestCase):
-    """Only the payload carries a protocol symbol: b bytes hold at most 2 ** (8 b) symbols."""
+    """The dynamic queue bit needs a payload byte; a constant notice may have an empty payload."""
 
     def test_queue_bit_needs_a_payload_byte_but_a_constant_notice_may_be_empty(self):
-        with self.assertRaisesRegex(ValueError, "needs 2 symbols"):
+        with self.assertRaisesRegex(ValueError, "needs a payload byte"):
             feedback(QueueBit(), payload=0)
         self.assertEqual(feedback(QueueBit(), payload=1).payload_bytes, 1)
-        with self.assertRaisesRegex(ValueError, "needs 2 symbols"):
+        with self.assertRaisesRegex(ValueError, "needs a payload byte"):
             replace(feedback(QueueBit()), payload_bytes=0)
         for kind in (FrameKind.FEEDBACK, FrameKind.GRANT, FrameKind.ACK):
             with self.subTest(kind=kind):
@@ -291,7 +373,7 @@ class PayloadCapacityTests(unittest.TestCase):
         object.__setattr__(forged, "payload_bytes", 0)
         loop = EventLoop()
         channel = Channel(loop, PHY)
-        with self.assertRaisesRegex(ValueError, "needs 2 symbols"):
+        with self.assertRaisesRegex(ValueError, "needs a payload byte"):
             channel.submit(forged)
         loop.run(4)
         self.assertEqual((channel.records(), channel.events, channel.view("node_a").receipts), ((), (), ()))
@@ -318,15 +400,15 @@ class PayloadCapacityTests(unittest.TestCase):
             return channel, outcome, {r.frame.frame_id: r for r in channel.records()}["F"]
 
         channel, outcome, record = queued_behind_background(payload=0)
-        self.assertRegex(outcome[0], "needs 2 symbols")
-        self.assertEqual((record.content, record.replacements, record.symbol), (Constant(0), (), 0))
+        self.assertRegex(outcome[0], "needs a payload byte")
+        self.assertEqual((record.content, record.replacements, record.wire_symbol), (Constant(0), (), 0))
         self.assertEqual((record.start_us, record.end_us), (6, 7))
         self.assertEqual([(e.event, e.receiver) for e in channel.events if e.frame_id == "F"],
                          [("register", None), ("start", None), ("complete", None), ("deliver", "node_a"),
                           ("deliver", "node_b")])
         channel, outcome, record = queued_behind_background(payload=1)
         self.assertEqual(outcome, [True])
-        self.assertEqual((record.content, record.replacements, record.symbol), (QueueBit(), ((2, QueueBit()),), 0))
+        self.assertEqual((record.content, record.replacements, record.wire_symbol), (QueueBit(), ((2, QueueBit()),), 0))
         self.assertEqual((record.start_us, record.end_us), (6, 8))
 
 

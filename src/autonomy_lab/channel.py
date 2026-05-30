@@ -5,9 +5,12 @@ The channel runs on the virtual clock of :mod:`autonomy_lab.kernel` under the NE
 * A frame with ``h`` header and ``b`` payload bytes occupies the channel for
   ``g + ceil(8 (h + b) / R)`` microseconds, which must be positive. Control and data frames of
   equal size pay the same airtime.
-* Only the payload carries a protocol frame's symbol; header and overhead carry none. A payload of
-  ``b`` bytes holds at most ``2 ** (8 b)`` symbols, so a constant notice may have an empty payload
-  while the two-valued queue bit needs at least one byte.
+* Receivers read content from the payload alone; header, overhead and the sender's own records carry
+  none (decision 0004). An empty payload has one encoding, so a protocol frame without payload
+  delivers the wire symbol 0 whatever constant its sender preset, and an empty data frame delivers
+  no application content while its label stays in the frame record. A payload of ``b`` bytes carries
+  a symbol as its unsigned value, which must fit in ``8 b`` bits: one byte carries 255 but not 256.
+  The two-valued queue bit therefore needs at least one payload byte.
 * A submitted frame enters the single FIFO queue in the SAMPLE phase of its ready microsecond.
   Frames that become ready together keep the order in which they were submitted.
 * When the channel is free, the DISPATCH phase starts the head of the queue. Service occupies the
@@ -82,7 +85,11 @@ class Physical:
 
 @dataclass(frozen=True)
 class Constant:
-    """A notice symbol fixed in advance, independent of the queue."""
+    """A notice symbol the sender presets, independent of the queue.
+
+    It reaches receivers only through the payload: from an empty payload they read 0 whatever the
+    preset is, and the preset stays in the sender's records.
+    """
 
     symbol: int
 
@@ -91,8 +98,13 @@ class Constant:
 
     @property
     def alphabet(self) -> int:
-        """How many distinct symbols the payload must be able to hold: one, known in advance."""
+        """How many different symbols this content can emit: one, known in advance."""
         return 1
+
+    @property
+    def largest(self) -> int:
+        """The largest symbol this content can emit."""
+        return self.symbol
 
     def compose(self, waiting: tuple[Frame, ...]) -> int:
         return self.symbol
@@ -104,8 +116,12 @@ class QueueBit:
 
     @property
     def alphabet(self) -> int:
-        """How many distinct symbols the payload must be able to hold: 0 and 1."""
+        """How many different symbols this content can emit: 0 and 1."""
         return 2
+
+    @property
+    def largest(self) -> int:
+        return 1
 
     def compose(self, waiting: tuple[Frame, ...]) -> int:
         return int(bool(waiting))
@@ -149,14 +165,34 @@ def _check_content(kind: FrameKind, content: object, payload_bytes: int) -> None
         return
     if not isinstance(content, Constant) and not (kind is FrameKind.FEEDBACK and isinstance(content, QueueBit)):
         raise ValueError("protocol frames need a constant symbol; only feedback may carry the queue bit")
-    needed_bits = (content.alphabet - 1).bit_length()
-    if needed_bits > 8 * payload_bytes:
-        raise ValueError(f"the content needs {content.alphabet} symbols ({needed_bits} bit), "
-                         f"but {payload_bytes} payload bytes hold {8 * payload_bytes} bits")
+    if payload_bytes == 0:
+        if content.alphabet > 1:
+            raise ValueError(f"content with {content.alphabet} possible symbols needs a payload byte; "
+                             "an empty payload delivers only the symbol 0")
+        return
+    if content.largest.bit_length() > 8 * payload_bytes:
+        raise ValueError(f"symbol {content.largest} needs {content.largest.bit_length()} bits, "
+                         f"but {payload_bytes} payload byte(s) hold {8 * payload_bytes}")
+
+
+def wire_symbol(symbol: int, payload_bytes: int) -> int:
+    """The unsigned value receivers read from a protocol payload: 0 from an empty one."""
+    if _count(payload_bytes, "payload_bytes") == 0:
+        return 0
+    if _count(symbol, "symbol").bit_length() > 8 * payload_bytes:
+        raise ValueError(f"symbol {symbol} does not fit in {payload_bytes} payload byte(s)")
+    return symbol
+
+
+def application_content(frame: Frame) -> object:
+    """What a data frame hands its receivers: its label, or nothing from an empty payload."""
+    return frame.content if frame.payload_bytes else None
 
 
 @dataclass(frozen=True)
 class Delivery:
+    """A data frame as its receiver got it; ``content`` is ``None`` when the payload was empty."""
+
     frame_id: str
     delivered_us: int
     content: object
@@ -164,20 +200,26 @@ class Delivery:
 
 @dataclass(frozen=True)
 class ChannelEvent:
+    """One executed step. ``wire_symbol`` marks what a protocol frame put on the wire as it started;
+    ``value`` holds the sender-side content named by a replacement."""
+
     at_us: int
     phase: Phase
     event: str
     frame_id: str
     receiver: str | None = None
     value: object = None
+    wire_symbol: int | None = None
 
 
 @dataclass(frozen=True)
 class FrameRecord:
-    """A frame as submitted, the content it carried, and its timing.
+    """A frame as submitted, the content it carried, what receivers got, and its timing.
 
-    ``None`` marks a step that has not happened yet. ``replacements`` lists each in-place content
-    change with its time, so ``content`` differs from ``frame.content`` only after one.
+    ``frame.content`` and ``content`` keep the sender's preset or label, for diagnosis;
+    ``replacements`` lists each in-place change with its time, so the two differ only after one.
+    ``wire_symbol`` is the value a protocol frame's receivers read and ``delivered_content`` what a
+    data frame handed them, empty for an empty payload. ``None`` marks a step not yet taken.
     """
 
     frame: Frame
@@ -186,7 +228,8 @@ class FrameRecord:
     start_us: int | None
     end_us: int | None
     delivered_us: int | None
-    symbol: int | None
+    wire_symbol: int | None
+    delivered_content: object
     replacements: tuple[tuple[int, object], ...]
 
 
@@ -215,7 +258,8 @@ class _Entry:
     finish_us: int | None = None
     end_us: int | None = None
     delivered_us: int | None = None
-    symbol: int | None = None
+    wire_symbol: int | None = None
+    delivered_content: object = None
     replacements: list[tuple[int, object]] = field(default_factory=list)
 
 
@@ -289,7 +333,8 @@ class Channel:
     def records(self) -> tuple[FrameRecord, ...]:
         return tuple(
             FrameRecord(entry.submitted, entry.frame.content, entry.registered_us, entry.start_us,
-                        entry.end_us, entry.delivered_us, entry.symbol, tuple(entry.replacements))
+                        entry.end_us, entry.delivered_us, entry.wire_symbol, entry.delivered_content,
+                        tuple(entry.replacements))
             for entry in self._entries.values()
         )
 
@@ -311,11 +356,13 @@ class Channel:
             self._inboxes[node] = Inbox(node)
         return self._inboxes[node]
 
-    def _log(self, event: str, entry: _Entry, receiver: str | None = None, value: object = None) -> None:
+    def _log(self, event: str, entry: _Entry, receiver: str | None = None, value: object = None,
+             wire_symbol: int | None = None) -> None:
         phase = self._loop.phase
         if phase is None:
             raise RuntimeError("channel events are recorded only inside loop callbacks")
-        self._events.append(ChannelEvent(self._loop.now_us, phase, event, entry.frame.frame_id, receiver, value))
+        self._events.append(ChannelEvent(self._loop.now_us, phase, event, entry.frame.frame_id, receiver, value,
+                                         wire_symbol))
 
     def _at(self, phase: Phase, callback) -> None:
         self._loop.schedule(self._loop.now_us, phase, callback)
@@ -332,11 +379,12 @@ class Channel:
         entry = self._waiting.pop(0)
         frame = entry.frame
         if frame.kind is not FrameKind.DATA:
-            entry.symbol = frame.content.compose(tuple(waiting.frame for waiting in self._waiting))
+            composed = frame.content.compose(tuple(waiting.frame for waiting in self._waiting))
+            entry.wire_symbol = wire_symbol(composed, frame.payload_bytes)
         entry.start_us = self._loop.now_us
         entry.finish_us = entry.start_us + self._physical.service_us(frame.header_bytes, frame.payload_bytes)
         self._busy = entry
-        self._log("start", entry, value=entry.symbol)
+        self._log("start", entry, wire_symbol=entry.wire_symbol)
         self._loop.schedule(entry.finish_us, Phase.COMPLETE, lambda: self._complete(entry))
 
     def _complete(self, entry: _Entry) -> None:
@@ -350,11 +398,13 @@ class Channel:
         now = self._loop.now_us
         entry.delivered_us = now
         frame = entry.frame
+        if frame.kind is FrameKind.DATA:
+            entry.delivered_content = application_content(frame)
         for receiver in frame.receivers:
             if frame.kind is FrameKind.DATA:
-                self._data.setdefault(receiver, []).append(Delivery(frame.frame_id, now, frame.content))
+                self._data.setdefault(receiver, []).append(Delivery(frame.frame_id, now, entry.delivered_content))
             else:
-                notice = Notice(NOTICE_KINDS[frame.kind], entry.start_us, entry.symbol)
+                notice = Notice(NOTICE_KINDS[frame.kind], entry.start_us, entry.wire_symbol)
                 self._inbox(receiver).deliver(notice, now)
             self._received.setdefault(receiver, []).append(frame.frame_id)
             self._log("deliver", entry, receiver=receiver)
