@@ -323,6 +323,8 @@ class ScenarioValidationTests(unittest.TestCase):
             lambda: scenario(fast=F(2)),
             lambda: scenario(costs=(F(-1), F(0))),
             lambda: Broadcast("fb", "arbiter", ("sensor",), 0, 1, 0, 0),
+            lambda: Broadcast("fb", "arbiter", ("sensor",), 0, 1, 1, 256),
+            lambda: Sensor("sensor", "follower", "obs", 1, 0, 2, 3, 5),
             lambda: Sensor("sensor", "follower", "obs", 1, 1, 3, 3, 5),
             lambda: Sensor("sensor", "follower", "obs", 1, 1, 2, 5, 3),
             lambda: HiddenState("late", F(1, 2), list(background), F(0)),

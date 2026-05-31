@@ -13,7 +13,8 @@ Every value here comes from executing the scenario on :mod:`autonomy_lab.channel
 * ``fast`` queues the coarse result and ``precise`` the refined one, each when it is ready.
   ``progressive`` queues the coarse result and, when the refined result is ready, replaces it in
   place unless its service has started. Results are published in the SAMPLE phase, before dispatch,
-  and the frame is sent once.
+  and the frame is sent once. An estimate needs a payload, so the sensing frame has at least one
+  payload byte, an abstract nonempty result until calibration measures real sizes.
 * The receiver holds the prior until the sensing frame arrives and its variance afterwards. A control
   tick costs its weight times the held variance; a progressive action adds the state's refinement
   cost. Expected losses weight each state's realised loss by the state's probability.
@@ -113,6 +114,9 @@ class Sensor:
 
     def __post_init__(self) -> None:
         self.result(Action.FAST)
+        if self.payload_bytes < 1:
+            # Decision 0004: a delivered result updates the receiver's estimate, so it needs content.
+            raise ValueError("payload_bytes must be at least 1: a sensing result carries an estimate")
         for name in ("decision_us", "fast_ready_us", "precise_ready_us"):
             _count(getattr(self, name), name)
         if not self.decision_us < self.fast_ready_us <= self.precise_ready_us:
