@@ -5,6 +5,7 @@
   "cli": ["experiment"],
   "enumeration": [],
   "experiment": ["reference"],
+  "fleet": ["calibration", "channel", "enumeration", "kernel", "vision"],
   "information": [],
   "kernel": [],
   "paid_feedback": ["channel", "enumeration", "information", "kernel"],
