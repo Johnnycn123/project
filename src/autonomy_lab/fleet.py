@@ -856,11 +856,19 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
         for leader in leaders:
             for frame_id, context in leader.frames.items():
                 trace_rows.append({"group": leader.group, "frame": frame_id, **_frame_row(context)})
+        def frame_entry(record):
+            content = record.content
+            path = vision.decode(content)[0] if isinstance(content, bytes) else None
+            return {"id": record.frame.frame_id, "kind": record.frame.kind.value, "source": record.frame.source,
+                    "receivers": list(record.frame.receivers), "registered_us": record.registered_us,
+                    "start_us": record.start_us, "end_us": record.end_us, "delivered_us": record.delivered_us,
+                    "wire_symbol": record.wire_symbol, "path": path}
+
         trace_document = {"rows": trace_rows, "transactions": [
             {"id": tid, "station": t.station, "frame": t.frame, "request_ready_us": t.request_ready_us,
              "request_start_us": t.request_start_us, "grant_us": t.grant_us, "data_start_us": t.data_start_us,
              "data_end_us": t.data_end_us, "ack_us": t.ack_us, "payload": t.payload}
-            for tid, t in transactions.items()]}
+            for tid, t in transactions.items()], "frames": [frame_entry(r) for r in channel.records()]}
     else:
         trace_document = None
     return EpisodeResult(method.name, scenario.condition, scenario.episode, sum(group_costs) / len(group_costs),

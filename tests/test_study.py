@@ -98,3 +98,52 @@ class DesignTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ArtefactTests(unittest.TestCase):
+    def results(self):
+        records = []
+        for episode in range(4):
+            for arm in study.ARMS:
+                records.append({"condition": "bursty", "episode": episode, "arm": arm, "cost": 1.0 + 0.01 * episode,
+                                "metrics": {"rms_position_mm": 1.0, "rms_speed_mm_s": 1.0, "rms_control_mm_s2": 1.0,
+                                            "mean_age_us": 1.0, "worst_group_cost": 1.0, "group_failures": 0},
+                                "counts": {k: 0 for k in ("missed_ticks", "refine_dropped", "superseded",
+                                                          "skipped_cpu", "precise", "progressive", "fast")},
+                                "ledger": {"feedback": 0, "window_us": [0, 1000]}})
+        protocol = {"metric": {"delta_J": 0.05},
+                    "primary": {"allowed_off": {"bursty": {"exclusive": "r0_silent", "progressive": "r1_silent"}}}}
+        return study.analyze(records, protocol)
+
+    def test_figures_are_well_formed_svg_with_a_hover_title_per_mark(self):
+        import xml.etree.ElementTree as ElementTree
+        from autonomy_lab import svgplot
+
+        for figure, marks in ((study.contrast_figure(self.results()), len(study.CONTRAST_ROWS)),
+                              (study.cost_figure(self.results()), 4)):
+            root = ElementTree.fromstring(figure)
+            self.assertEqual(root.tag, "{http://www.w3.org/2000/svg}svg")
+            titles = root.findall(".//{http://www.w3.org/2000/svg}title")
+            self.assertGreaterEqual(len(titles), marks + 1)
+        self.assertEqual(svgplot.nice_ticks(-0.05, 0.05, 4), [-0.05, -0.025, 0.0, 0.025, 0.05])
+        self.assertEqual(svgplot.nice_ticks(0, 9, 3), [0, 5])
+
+    def test_the_trace_window_follows_the_frame_delivered_latest_in_the_second_arm(self):
+        def trace(delays):
+            rows = [{"group": 0, "frame": k, "sample_us": 10_000 * k + 1_000, "action": "precise",
+                     "published": [(10_000 * k + 2_000, "precise")],
+                     "delivered": [10_000 * k + 3_000 + delays.get(k, 0), "precise"]} for k in range(5)]
+            rows += [{"group": 0, "tick": k, "t_us": 10_000 * k, "e_p": 0.1 * k} for k in range(8)]
+            frames = [{"id": f"t{k}.data", "kind": "data", "source": "leader0", "receivers": ["follower0"],
+                       "start_us": 10_000 * k + 2_500 + delays.get(k, 0), "end_us": 10_000 * k + 3_000 + delays.get(k, 0),
+                       "delivered_us": 10_000 * k + 3_000, "wire_symbol": None, "path": "precise"} for k in range(5)]
+            return {"rows": rows, "frames": frames, "transactions": []}
+
+        traces = {"r0_silent": {"cost": 1.0, "trace": trace({})},
+                  "r0_filler": {"cost": 1.1, "trace": trace({2: 700, 3: 200})}}
+        extract = study.trace_window(traces)
+        self.assertEqual((extract["frame"], extract["delivery_gap_us"]), (2, 700))
+        self.assertEqual(extract["window_us"], [21_000 - 5_000, 23_700 + 20_000])
+        for arm in traces:
+            self.assertEqual([r["frame"] for r in extract["arms"][arm]["sensing_frames"]], [2, 3, 4])
+        self.assertIn("<svg", study.trace_figure({"condition": "bursty", "episode": 0, **extract}, "trace"))
