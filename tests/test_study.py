@@ -147,3 +147,30 @@ class ArtefactTests(unittest.TestCase):
         for arm in traces:
             self.assertEqual([r["frame"] for r in extract["arms"][arm]["sensing_frames"]], [2, 3, 4])
         self.assertIn("<svg", study.trace_figure({"condition": "bursty", "episode": 0, **extract}, "trace"))
+
+
+class ProtocolDocumentTests(unittest.TestCase):
+    def test_the_protocol_document_renders_every_arm_condition_and_input(self):
+        arms = {c: {arm: study.candidates(arm)[0].describe() for arm in study.ARMS} for c in study.CONDITIONS}
+        protocol = {
+            "frozen_at_utc": "2026-12-07T00:00:00Z", "conditions": study.CONDITIONS, "arms": arms,
+            "base_config": __import__("dataclasses").asdict(study.BASE),
+            "primary": {"allowed_off": {c: {"exclusive": "r0_silent", "progressive": "r1_silent"}
+                                        for c in study.CONDITIONS}},
+            "metric": {"tol_position_mm": 10.0, "tol_speed_mm_s": 20.0, "control_ref_mm_s2": 500.0,
+                       "warmup_ticks": 50, "delta_J": 0.05, "delta_J_basis": "basis."},
+            "interval": "t", "episodes_per_condition": 30, "episodes_basis": "pilot.",
+            "failures": {"group_failure": "a", "episode_failure": "b", "timeout": "c"},
+            "namespaces": {"tuning": "t", "pilot": "p", "heldout": "h"}, "seed_derivation": "sha",
+            "inputs": {"profile_version": "v", "profile_sha256": "x", "tuning_sha256": "y", "pilot_sha256": "z"},
+            "resources": {"workers": 8, "memory_limit_mb": 4096, "pilot_per_episode_arm_wall_s": 1.0,
+                          "pilot_peak_worker_memory_mb": 90.0},
+            "fidelity": {"batch": "replay", "validation": "image"},
+        }
+        text = study.protocol_markdown(protocol, "studies/study_001/protocol.json")
+        for condition in study.CONDITIONS:
+            # One row per arm, plus the allowed-off choice row.
+            self.assertEqual(text.count(f"| {condition} | r"), len(study.ARMS) + 1)
+        self.assertIn("always precise; dark images always precise", text)
+        self.assertIn("follow the recommendation; always precise", text)
+        self.assertIn("30 个独立留出回合", text)
