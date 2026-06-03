@@ -18,7 +18,7 @@
 | `fleet` | 多车闭环：引导车感知、请求—许可—数据—确认交换、跟随车融合与控制 | 同一 FIFO 信道上各组与背景站点逐帧计费；节点只按本地视图决策；跟随车按采样时刻在时间窗内融合、同帧一次、带新息门限；返回闭环代价、逐资源账目、计数和可选逐事件轨迹。免费全队列参考臂是唯一读取队列的臂。 |
 | `stats` | 学生 t 分布与回合级配对区间 | 纯 Python 的 t 分位数、均值与配对差区间、目标半宽所需回合数。 |
 | `svgplot` | 报告用静态 SVG 图 | 共用横轴的点与区间分面图、带控制拍与误差曲线的事件时间线，标记带悬停说明，深浅色由系统设置选择。 |
-| `study` | STUDY-001 的校准、调参、冻结、留出、分析与作图命令 | `tools/run_study.py` 的各子命令按阶段生成证据；留出运行要求协议已提交且未改动，并记录冻结提交。 |
+| `study` | STUDY-001 的校准、调参、冻结、留出、分析与作图命令 | `tools/run_study.py` 的各子命令按阶段生成证据。冻结协议记录各工况配置、计划回合和包源码摘要；留出运行要求协议、轮廓和代码已提交且源码摘要与协议一致，按协议配置执行，失败回合连同错误保留。分析先核对协议与源码指纹、清单以及每个计划的（工况、方法、回合）恰好出现一次且命名空间、运行编号、方法和配置一致，否则不写结果；失败回合使该工况的所有配对对照剔除该回合并标为不完整。 |
 
 包内依赖为 `cli → experiment → reference`、`channel → information, kernel`、`paid_feedback → channel, enumeration, information, kernel` 、`replay → channel, experiment, paid_feedback`、`calibration → vision`、`fleet → calibration, channel, enumeration, kernel, vision` 和 `study → calibration, enumeration, fleet, stats, svgplot`。`paid_feedback` 只沿用 `enumeration` 的动作名与视图查表策略，损失由信道执行得出。`kernel`、`information`、`reference` 与 `enumeration` 可独立测试。每个包内模块所属的顶层组件和允许的直接导入由[依赖清单](../project/dependencies.json)确定，离线验证解析包内静态导入。依赖检查和节点视图用例共同保护信息边界。Python 回调可以捕获外部状态，审查新增策略时须检查实际构造和调用处。
 
