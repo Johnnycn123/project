@@ -27,6 +27,23 @@ class EventLoopTests(unittest.TestCase):
         loop.run(7)
         self.assertEqual((loop.now_us, trace), (7, [4, 6]))
 
+    def test_phase_names_only_the_callback_being_executed(self):
+        loop = EventLoop()
+        seen = []
+        self.assertIsNone(loop.phase)
+        for phase in (Phase.CONTROL, Phase.DELIVER):
+            loop.schedule(2, phase, lambda: seen.append((loop.now_us, loop.phase)))
+        loop.run(2)
+        self.assertEqual(seen, [(2, Phase.DELIVER), (2, Phase.CONTROL)])
+        # Paused at a microsecond whose callbacks already ran: nothing is executing.
+        self.assertIsNone(loop.phase)
+        with self.assertRaises(ValueError):
+            loop.schedule(2, Phase.SAMPLE, lambda: None)
+        loop.schedule(2, Phase.DISPATCH, lambda: seen.append((loop.now_us, loop.phase)))
+        loop.run(3)
+        self.assertEqual(seen[-1], (2, Phase.DISPATCH))
+        self.assertIsNone(loop.phase)
+
     def test_generated_event_joins_end_of_current_phase(self):
         loop = EventLoop()
         trace = []
