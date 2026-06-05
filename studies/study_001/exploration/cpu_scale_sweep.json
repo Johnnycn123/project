@@ -1,0 +1,163 @@
+{
+ "condition": "poisson",
+ "episodes": 4,
+ "exploratory": true,
+ "namespace": "calibration",
+ "summary": {
+  "1.0": {
+   "always": {
+    "always_fast": 5.414040200903628,
+    "always_precise": 1.3853986832358063,
+    "always_progressive": 1.703375936421731
+   },
+   "exclusive": {
+    "best_fixed": "always_precise",
+    "best_oracle_threshold_us": 0,
+    "free_queue_value": {
+     "high": 0.0,
+     "level": 0.95,
+     "low": 0.0,
+     "mean": 0.0,
+     "n": 4,
+     "sd": 0.0
+    }
+   },
+   "progressive": {
+    "best_fixed": "always_precise",
+    "best_oracle_threshold_us": 0,
+    "free_queue_value": {
+     "high": 0.0,
+     "level": 0.95,
+     "low": 0.0,
+     "mean": 0.0,
+     "n": 4,
+     "sd": 0.0
+    }
+   }
+  },
+  "16.0": {
+   "always": {
+    "always_fast": 5.533534928783664,
+    "always_precise": 2.4213274199570867,
+    "always_progressive": 5.325739726454238
+   },
+   "exclusive": {
+    "best_fixed": "always_precise",
+    "best_oracle_threshold_us": 0,
+    "free_queue_value": {
+     "high": 0.0,
+     "level": 0.95,
+     "low": 0.0,
+     "mean": 0.0,
+     "n": 4,
+     "sd": 0.0
+    }
+   },
+   "progressive": {
+    "best_fixed": "always_precise",
+    "best_oracle_threshold_us": 0,
+    "free_queue_value": {
+     "high": 0.0,
+     "level": 0.95,
+     "low": 0.0,
+     "mean": 0.0,
+     "n": 4,
+     "sd": 0.0
+    }
+   }
+  },
+  "32.0": {
+   "always": {
+    "always_fast": 5.62030720737609,
+    "always_precise": 4.03102036246807,
+    "always_progressive": 5.913222786074475
+   },
+   "exclusive": {
+    "best_fixed": "always_precise",
+    "best_oracle_threshold_us": 0,
+    "free_queue_value": {
+     "high": 0.0,
+     "level": 0.95,
+     "low": 0.0,
+     "mean": 0.0,
+     "n": 4,
+     "sd": 0.0
+    }
+   },
+   "progressive": {
+    "best_fixed": "always_precise",
+    "best_oracle_threshold_us": 0,
+    "free_queue_value": {
+     "high": 0.0,
+     "level": 0.95,
+     "low": 0.0,
+     "mean": 0.0,
+     "n": 4,
+     "sd": 0.0
+    }
+   }
+  },
+  "4.0": {
+   "always": {
+    "always_fast": 5.400213881970124,
+    "always_precise": 1.5140927332665381,
+    "always_progressive": 4.14686458133913
+   },
+   "exclusive": {
+    "best_fixed": "always_precise",
+    "best_oracle_threshold_us": 0,
+    "free_queue_value": {
+     "high": 0.0,
+     "level": 0.95,
+     "low": 0.0,
+     "mean": 0.0,
+     "n": 4,
+     "sd": 0.0
+    }
+   },
+   "progressive": {
+    "best_fixed": "always_precise",
+    "best_oracle_threshold_us": 0,
+    "free_queue_value": {
+     "high": 0.0,
+     "level": 0.95,
+     "low": 0.0,
+     "mean": 0.0,
+     "n": 4,
+     "sd": 0.0
+    }
+   }
+  },
+  "8.0": {
+   "always": {
+    "always_fast": 5.43089286274496,
+    "always_precise": 1.6719588863344899,
+    "always_progressive": 4.719005091917182
+   },
+   "exclusive": {
+    "best_fixed": "always_precise",
+    "best_oracle_threshold_us": 0,
+    "free_queue_value": {
+     "high": 0.0,
+     "level": 0.95,
+     "low": 0.0,
+     "mean": 0.0,
+     "n": 4,
+     "sd": 0.0
+    }
+   },
+   "progressive": {
+    "best_fixed": "always_precise",
+    "best_oracle_threshold_us": 0,
+    "free_queue_value": {
+     "high": 0.0,
+     "level": 0.95,
+     "low": 0.0,
+     "mean": 0.0,
+     "n": 4,
+     "sd": 0.0
+    }
+   }
+  }
+ }
+}
