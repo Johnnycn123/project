@@ -183,8 +183,12 @@ def _events(events) -> list[dict]:
 
 
 def _ledger(ledger) -> dict:
-    return {"window_us": [ledger.start_us, ledger.end_us], "data": ledger.data_us, "feedback": ledger.feedback_us,
-            "grant": ledger.grant_us, "ack": ledger.ack_us, "idle": ledger.idle_us}
+    accounts = {"window_us": [ledger.start_us, ledger.end_us], "data": ledger.data_us,
+                "feedback": ledger.feedback_us, "grant": ledger.grant_us, "ack": ledger.ack_us, "idle": ledger.idle_us}
+    # Request frames came after NET-001; listing them only when present keeps its records unchanged.
+    if ledger.request_us:
+        accounts["request"] = ledger.request_us
+    return accounts
 
 
 def _view(view) -> dict:
@@ -312,8 +316,10 @@ def summary_text(record: Mapping) -> str:
     if record["experiment"] == "channel_trace":
         for variant in record["variants"]:
             ledger = variant["ledger"]
+            # Request airtime is listed only when present, so traces without requests read as before.
+            keys = ("data", "feedback", "grant", "ack") + (("request",) if "request" in ledger else ()) + ("idle",)
             lines.append(f"{variant['name']}: busy in [{ledger['window_us'][0]}, {ledger['window_us'][1]}) us  "
-                         + "  ".join(f"{key} {ledger[key]}" for key in ("data", "feedback", "grant", "ack", "idle")))
+                         + "  ".join(f"{key} {ledger[key]}" for key in keys))
             for frame in variant["frames"]:
                 lines.append(f"  {frame['id']:<6} {frame['kind']:<8} ready {frame['ready_us']}  "
                              f"service [{frame['start_us']}, {frame['end_us']})  delivered {frame['delivered_us']}")
