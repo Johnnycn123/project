@@ -1070,6 +1070,98 @@ def command_figures(args: argparse.Namespace) -> int:
     return 0
 
 
+VERDICTS_ZH = {"meaningful gain": "有意义收益", "meaningful loss": "有意义损失",
+               "equivalent within delta_J": "±δ_J 内等效", "gain below or near delta_J": "收益不足 δ_J",
+               "loss below or near delta_J": "损失不足 δ_J", "undetermined": "未定", "incomplete": "不完整"}
+CONTRASTS_ZH = (
+    ("V_exclusive", "V（互斥）：静默 − 量化"), ("V_progressive", "V（渐进）：静默 − 量化"),
+    ("interaction", "交互差 I"),
+    ("broadcast_cost_exclusive", "广播代价（互斥）：无信息帧 − 静默"),
+    ("broadcast_cost_progressive", "广播代价（渐进）"),
+    ("content_gain_exclusive", "内容收益（互斥）：无信息帧 − 量化"),
+    ("content_gain_progressive", "内容收益（渐进）"),
+    ("task_minus_quantized_exclusive", "任务编码 − 量化（互斥）"),
+    ("task_minus_quantized_progressive", "任务编码 − 量化（渐进）"),
+    ("free_queue_value_exclusive", "免费队列价值（互斥）：静默 − 全队列"),
+    ("free_queue_value_progressive", "免费队列价值（渐进）"),
+    ("refinement_effect_silent", "精化效应（静默）：r0 − r1"),
+)
+
+
+def _half(interval: dict) -> float:
+    return (interval["high"] - interval["low"]) / 2
+
+
+def results_tables(results: dict) -> str:
+    """The report's tables as Markdown, rendered from results.json alone."""
+    conditions = [c for c, entry in results["conditions"].items()]
+    lines = ["**四格闭环代价 J**（均值 ± 95% t 区间半宽，越低越好）", "",
+             "| 工况 | 完整/计划回合 | 互斥·静默 | 互斥·量化 | 渐进·静默 | 渐进·量化 |", "| --- | ---: | ---: | ---: | ---: | ---: |"]
+    for condition in conditions:
+        entry = results["conditions"][condition]
+        counts = f"{entry['complete_episodes']}/{entry['planned_episodes']}"
+        if entry["arms"] is None:
+            lines.append(f"| {condition} | {counts} | 不完整 | 不完整 | 不完整 | 不完整 |")
+            continue
+        cells = [f"{entry['arms'][arm]['mean']:.4f} ± {_half(entry['arms'][arm]):.4f}"
+                 for arm in ("r0_silent", "r0_quantized", "r1_silent", "r1_quantized")]
+        lines.append(f"| {condition} | {counts} | " + " | ".join(cells) + " |")
+    lines += ["", "**主比较**（回合级配对差的均值与 95% t 区间；正值有利于量化反馈；δ_J = "
+              f"{results['delta_J']}）", "",
+              "| 工况 | V（互斥） | V（渐进） | 交互差 I |", "| --- | --- | --- | --- |"]
+    for condition in conditions:
+        entry = results["conditions"][condition]
+        if entry["contrasts"] is None:
+            lines.append(f"| {condition} | 不完整 | 不完整 | 不完整 |")
+            continue
+        cells = []
+        for name in ("V_exclusive", "V_progressive", "interaction"):
+            c = entry["contrasts"][name]
+            cells.append(f"{c['mean']:+.4f} [{c['low']:+.4f}, {c['high']:+.4f}] {VERDICTS_ZH[entry['verdicts'][name]]}")
+        lines.append(f"| {condition} | " + " | ".join(cells) + " |")
+    lines += ["", "**对照与参考**（配对差均值 ± 95% t 区间半宽；正值有利于减号后的臂）", "",
+              "| 对照 | " + " | ".join(conditions) + " |", "| --- |" + " ---: |" * len(conditions)]
+    for name, label in CONTRASTS_ZH[3:]:
+        cells = []
+        for condition in conditions:
+            c = (results["conditions"][condition]["contrasts"] or {}).get(name)
+            cells.append("不完整" if c is None else f"{c['mean']:+.4f} ± {_half(c):.4f}")
+        lines.append(f"| {label} | " + " | ".join(cells) + " |")
+    lines += ["", "**可关闭反馈时的设计期选择**（静默 − 所选臂；所选臂即静默时差值恒为 0）", "",
+              "| 工况 | 互斥：所选臂 | 互斥：差值 | 渐进：所选臂 | 渐进：差值 |", "| --- | --- | ---: | --- | ---: |"]
+    for condition in conditions:
+        off = results["conditions"][condition]["allowed_off"]
+        if off is None:
+            lines.append(f"| {condition} | 不完整 | | 不完整 | |")
+            continue
+        cells = []
+        for mode in ("exclusive", "progressive"):
+            cells += [off[mode]["chosen"], f"{off[mode]['mean']:+.4f} ± {_half(off[mode]):.4f}"]
+        lines.append(f"| {condition} | " + " | ".join(cells) + " |")
+    lines += ["", "**次要指标**（各回合均值；互斥格）", "",
+              "| 工况 | 臂 | 间距 RMS mm | 速度 RMS mm/s | 控制 RMS mm/s² | 平均测量龄 µs | 反馈占空 | 组失败 | CPU 跳帧 |",
+              "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"]
+    for condition in conditions:
+        means = results["conditions"][condition]["secondary_means"]
+        if means is None:
+            continue
+        for arm in ("r0_silent", "r0_filler", "r0_quantized", "r0_oracle"):
+            m = means[arm]
+            lines.append(f"| {condition} | {arm} | {m['rms_position_mm']:.3f} | {m['rms_speed_mm_s']:.2f} | "
+                         f"{m['rms_control_mm_s2']:.1f} | {m['mean_age_us']:.0f} | {m['feedback_share']:.4f} | "
+                         f"{m['group_failures']:.2f} | {m['skipped_cpu']:.2f} |")
+    return "\n".join(lines) + "\n"
+
+
+def command_tables(args: argparse.Namespace) -> int:
+    text = results_tables(read_json(Path(args.results)))
+    if args.out:
+        Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.out).write_text(text, encoding="utf-8", newline="\n")
+    print(text, end="")
+    return 0
+
+
 def _run_scaled(task: tuple) -> dict:
     condition, scale, episode, method = task
     config = replace(config_for(condition), cpu_scale=scale)
@@ -1209,6 +1301,10 @@ def main(argv: list[str] | None = None) -> int:
     figures.add_argument("--trace", default=str(STUDY_DIR / "trace" / "trace.json"))
     figures.add_argument("--out", default=str(Path("docs") / "reports" / "figures"))
     figures.set_defaults(run=command_figures)
+    tables = commands.add_parser("tables", help="render the report's tables as Markdown from results.json")
+    tables.add_argument("--results", default=str(STUDY_DIR / "results.json"))
+    tables.add_argument("--out", default=str(STUDY_DIR / "tables.md"))
+    tables.set_defaults(run=command_tables)
     args = parser.parse_args(argv)
     try:
         return args.run(args)

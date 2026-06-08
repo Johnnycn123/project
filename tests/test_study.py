@@ -468,6 +468,20 @@ class ArtefactTests(unittest.TestCase):
         self.assertEqual(svgplot.nice_ticks(-0.05, 0.05, 4), [-0.05, -0.025, 0.0, 0.025, 0.05])
         self.assertEqual(svgplot.nice_ticks(0, 9, 3), [0, 5])
 
+    def test_the_tables_render_every_condition_contrast_and_denominator(self):
+        results = self.results()
+        text = study.results_tables(results)
+        self.assertIn("| bursty | 4/4 | 1.0150 ± ", text)
+        self.assertIn("±δ_J 内等效", text)
+        for _, label in study.CONTRASTS_ZH[3:]:
+            self.assertIn(f"| {label} | +0.0000 ± 0.0000 |", text)
+        self.assertIn("| bursty | r0_quantized | 1.000 |", text)
+        protocol = synthetic_protocol(2, conditions=("poisson",))
+        document = synthetic_episodes(protocol, "p")
+        find(document, "poisson", "r0_task", 1).update(status="failed", error="x")
+        text = study.results_tables(study.analyze(document["records"], protocol))
+        self.assertIn("| poisson | 1/2 | 不完整 |", text)
+
     def test_the_trace_window_follows_the_frame_delivered_latest_in_the_second_arm(self):
         def trace(delays):
             rows = [{"group": 0, "frame": k, "sample_us": 10_000 * k + 1_000, "action": "precise",
