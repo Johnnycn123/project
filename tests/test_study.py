@@ -360,6 +360,12 @@ class ExecutionTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "1 pilot runs failed; first poisson/r0_silent/episode 3"):
             study.require_ok([record], "pilot")
 
+    def test_peak_memory_is_measured_in_megabytes(self):
+        peak = study._peak_memory_mb()
+        self.assertIsInstance(peak, float)
+        self.assertGreater(peak, 5.0)
+        self.assertLess(peak, 64 * 1024)
+
     def test_the_outcomes_digest_ignores_run_bookkeeping_and_order_but_not_results(self):
         records = synthetic_episodes(synthetic_protocol(2), "p")["records"]
         first = study.outcomes_digest(records)
@@ -395,6 +401,9 @@ class ExecutionTests(unittest.TestCase):
             (directory / "b.py").write_bytes(b"")
             self.assertNotEqual(study.source_digest(directory), first)
         self.assertRegex(study.source_digest(), "^[0-9a-f]{64}$")
+        study.unchanged(study.source_digest())
+        with self.assertRaisesRegex(ValueError, "changed while the runs were executing"):
+            study.unchanged("0" * 64)
 
     def test_held_out_runs_use_the_frozen_configuration_and_pass_the_check(self):
         profile = ROOT / study.PROFILE_PATH
