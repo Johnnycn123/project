@@ -12,6 +12,7 @@
   "reference": [],
   "replay": ["channel", "experiment", "paid_feedback"],
   "stats": [],
-  "study": ["calibration", "enumeration", "fleet", "stats"],
+  "study": ["calibration", "enumeration", "fleet", "stats", "svgplot"],
+  "svgplot": [],
   "vision": []
 }
