@@ -1,8 +1,57 @@
+import contextlib
+import copy
+import io
+import json
 import math
+import tempfile
 import unittest
+from dataclasses import replace
+from pathlib import Path
 
 from autonomy_lab import stats
 from autonomy_lab import study
+
+ROOT = Path(study.__file__).resolve().parents[2]
+COUNT_KEYS = ("missed_ticks", "refine_dropped", "superseded", "skipped_cpu", "precise", "progressive", "fast")
+
+
+def synthetic_protocol(episodes=4, conditions=("poisson",), **base_changes):
+    """The fields of a frozen protocol that the plan, the analysis and the held-out command read."""
+    return {
+        "base_config": study.config_to_dict(replace(study.BASE, **base_changes)),
+        "conditions": {c: study.CONDITIONS[c] for c in conditions},
+        "arms": {c: {arm: study.candidates(arm)[0].describe() for arm in study.ARMS} for c in conditions},
+        "primary": {"allowed_off": {c: {"exclusive": "r0_silent", "progressive": "r1_silent"} for c in conditions}},
+        "metric": {"delta_J": 0.05},
+        "episodes_per_condition": episodes,
+        "heldout": {"namespace": "heldout", "first_episode": 0, "fidelity": "replay"},
+        "inputs": {"source_sha256": "c0de" * 16},
+    }
+
+
+def synthetic_episodes(protocol, protocol_sha256, cost=lambda condition, arm, episode: 1.0, feedback=10):
+    """Stored episodes exactly as the plan wants them, with the given costs."""
+    records = []
+    for (condition, arm, episode), (method, config) in study.planned_runs(protocol).items():
+        records.append({"condition": condition, "namespace": "heldout", "episode": episode, "arm": arm,
+                        "status": "ok", "run_id": "run-1", "method_sha256": method, "config_sha256": config,
+                        "cost": cost(condition, arm, episode), "group_costs": [1.0, 1.0, 1.0],
+                        "metrics": {"rms_position_mm": 1.0, "rms_speed_mm_s": 1.0, "rms_control_mm_s2": 1.0,
+                                    "mean_age_us": 1.0, "worst_group_cost": 1.0, "group_failures": 0},
+                        "counts": {k: 0 for k in COUNT_KEYS},
+                        "ledger": {"feedback": feedback, "window_us": [0, 1000]}})
+    return {"protocol_sha256": protocol_sha256, "source_sha256": protocol["inputs"]["source_sha256"],
+            "run_id": "run-1", "namespace": "heldout", "episodes": study.planned_episodes(protocol),
+            "records": records}
+
+
+def review_cost(condition, arm, episode):
+    """The evidence review's counterexample: every J is 1 except r0_silent in the fourth episode."""
+    return 5.0 if (arm, episode) == ("r0_silent", 3) else 1.0
+
+
+def find(document, condition, arm, episode):
+    return next(r for r in document["records"] if (r["condition"], r["arm"], r["episode"]) == (condition, arm, episode))
 
 
 class StatisticsTests(unittest.TestCase):
@@ -60,32 +109,48 @@ class DesignTests(unittest.TestCase):
                 self.assertEqual(config.cpu_scale, spec.get("cpu_scale", 1.0))
                 self.assertEqual((config.groups, config.ticks, config.period_us),
                                  (base.groups, base.ticks, base.period_us))
+                self.assertEqual(replace(config.traffic, kind=base.traffic.kind, load=base.traffic.load),
+                                 base.traffic)
 
-    def test_contrasts_are_paired_by_episode(self):
+    def test_contrasts_are_paired_by_episode_and_need_every_planned_run(self):
         arms = {arm: {e: 1.0 for e in range(3)} for arm in study.ARMS}
         arms["r0_silent"] = {0: 2.0, 1: 3.0, 2: 4.0}
         arms["r0_quantized"] = {0: 1.5, 1: 2.0, 2: 4.5}
-        arms["r1_silent"] = {0: 1.0, 1: 1.0, 2: 1.0, 3: 9.0}
-        result = study.differences({"poisson": arms})["poisson"]
+        result = study.differences({"poisson": arms}, [0, 1, 2])["poisson"]
         self.assertEqual(result["episodes"], [0, 1, 2])
         self.assertEqual(result["contrasts"]["V_exclusive"], [0.5, 1.0, -0.5])
         self.assertEqual(result["contrasts"]["V_progressive"], [0.0, 0.0, 0.0])
         self.assertEqual(result["contrasts"]["interaction"], [0.5, 1.0, -0.5])
         self.assertEqual(result["contrasts"]["refinement_effect_silent"], [1.0, 2.0, 3.0])
+        for change in ("extra episode", "missing episode", "missing arm"):
+            broken = copy.deepcopy(arms)
+            if change == "extra episode":
+                broken["r1_silent"][3] = 9.0
+            elif change == "missing episode":
+                del broken["r0_filler"][2]
+            else:
+                del broken["r1_oracle"]
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                study.differences({"poisson": broken}, [0, 1, 2])
+
+    def test_repeated_or_failed_runs_never_enter_the_cost_table(self):
+        document = synthetic_episodes(synthetic_protocol(2), "p")
+        records = document["records"]
+        self.assertEqual(study.costs_by(records)["poisson"]["r0_silent"], {0: 1.0, 1: 1.0})
+        with self.assertRaisesRegex(ValueError, "more than once"):
+            study.costs_by(records + [dict(records[0], cost=7.0)])
+        failed = dict(records[0], status="failed", error="ValueError: boom")
+        with self.assertRaisesRegex(ValueError, "failed"):
+            study.costs_by([failed])
 
     def test_analysis_recomputes_means_and_verdicts_from_episode_records(self):
-        records = []
-        for episode in range(6):
-            for arm in study.ARMS:
-                cost = 1.0 + 0.001 * episode + (0.2 if arm == "r0_silent" else 0.0) + (0.01 if "filler" in arm else 0)
-                records.append({"condition": "poisson", "episode": episode, "arm": arm, "cost": cost,
-                                "metrics": {"rms_position_mm": 1.0, "rms_speed_mm_s": 1.0, "rms_control_mm_s2": 1.0,
-                                            "mean_age_us": 1.0, "worst_group_cost": 1.0, "group_failures": 0},
-                                "counts": {k: 0 for k in ("missed_ticks", "refine_dropped", "superseded",
-                                                          "skipped_cpu", "precise", "progressive", "fast")},
-                                "ledger": {"feedback": 10, "window_us": [0, 1000]}})
-        protocol = {"metric": {"delta_J": 0.05},
-                    "primary": {"allowed_off": {"poisson": {"exclusive": "r0_quantized", "progressive": "r1_silent"}}}}
+        protocol = synthetic_protocol(6)
+        protocol["primary"]["allowed_off"]["poisson"]["exclusive"] = "r0_quantized"
+
+        def cost(condition, arm, episode):
+            return 1.0 + 0.001 * episode + (0.2 if arm == "r0_silent" else 0.0) + (0.01 if "filler" in arm else 0)
+
+        records = synthetic_episodes(protocol, "p", cost)["records"]
         result = study.analyze(records, protocol)["conditions"]["poisson"]
         self.assertAlmostEqual(result["contrasts"]["V_exclusive"]["mean"], 0.2)
         self.assertEqual(result["verdicts"]["V_exclusive"], "meaningful gain")
@@ -94,25 +159,291 @@ class DesignTests(unittest.TestCase):
         self.assertAlmostEqual(result["allowed_off"]["exclusive"]["mean"], 0.2)
         self.assertEqual(result["allowed_off"]["progressive"]["chosen"], "r1_silent")
         self.assertAlmostEqual(result["secondary_means"]["r0_silent"]["feedback_share"], 0.01)
+        self.assertEqual((result["planned_episodes"], result["complete_episodes"], result["status"]),
+                         (6, 6, "complete"))
 
 
-if __name__ == "__main__":
-    unittest.main()
+class IntegrityTests(unittest.TestCase):
+    """The evidence review's counterexample and its neighbours: one condition, four planned episodes."""
+
+    def setUp(self):
+        self.protocol = synthetic_protocol(4)
+        self.sha = "ab" * 32
+        self.document = synthetic_episodes(self.protocol, self.sha, review_cost)
+
+    def check(self, document=None):
+        return study.check_episodes(self.protocol, self.sha, self.document if document is None else document)
+
+    def assertRefused(self, pattern, document=None):
+        with self.assertRaisesRegex(study.IntegrityError, pattern):
+            self.check(document)
+
+    def test_the_complete_counterexample_keeps_four_episodes_and_an_open_verdict(self):
+        self.assertEqual(self.check(), [])
+        result = study.analyze(self.document["records"], self.protocol)["conditions"]["poisson"]
+        self.assertEqual((result["episodes"], result["complete_episodes"], result["status"]), (4, 4, "complete"))
+        self.assertAlmostEqual(result["contrasts"]["V_exclusive"]["mean"], 1.0)
+        self.assertEqual(result["verdicts"]["V_exclusive"], "undetermined")
+
+    def test_a_missing_control_row_is_refused_instead_of_dropping_the_episode(self):
+        self.document["records"].remove(find(self.document, "poisson", "r0_filler", 3))
+        self.assertRefused(r"1 planned runs are missing, first \[\('poisson', 'r0_filler', 3\)\]")
+        # The analysis itself, called without the check, refuses the shrunken pairing as well.
+        with self.assertRaisesRegex(ValueError, "r0_filler: episodes \\[3\\]"):
+            study.analyze(self.document["records"], self.protocol)
+
+    def test_another_protocol_or_code_fingerprint_is_refused(self):
+        self.document["protocol_sha256"] = "0" * 64
+        self.assertRefused("name protocol 0{64}, not " + self.sha)
+        self.document["protocol_sha256"] = self.sha
+        self.document["source_sha256"] = "1" * 64
+        self.assertRefused("ran code 1{64}, not the frozen")
+
+    def test_repeated_and_unplanned_runs_are_refused(self):
+        record = find(self.document, "poisson", "r0_silent", 3)
+        cases = {
+            "appears twice": dict(record, cost=1.0),
+            "not a planned run": dict(record, episode=4),
+            r"\('light', 'r0_silent', 3\) is not a planned run": dict(record, condition="light"),
+            r"\('poisson', 'r2_magic', 3\) is not a planned run": dict(record, arm="r2_magic"),
+        }
+        for pattern, extra in cases.items():
+            document = copy.deepcopy(self.document)
+            document["records"].append(extra)
+            with self.subTest(pattern=pattern):
+                self.assertRefused(pattern, document)
+
+    def test_runs_from_another_namespace_run_method_or_configuration_are_refused(self):
+        other_method = study.digest(study.candidates("r0_silent")[1].describe())
+        other_config = study.digest(study.config_to_dict(study.config_for("bursty")))
+        for field, value in (("namespace", "calibration"), ("run_id", "run-2"), ("method_sha256", other_method),
+                             ("config_sha256", other_config)):
+            document = copy.deepcopy(self.document)
+            find(document, "poisson", "r1_task", 2)[field] = value
+            with self.subTest(field=field):
+                self.assertRefused(f"run \\('poisson', 'r1_task', 2\\) has {field}", document)
+
+    def test_a_success_without_a_finite_cost_is_refused(self):
+        for value in (float("nan"), float("inf"), None, True):
+            document = copy.deepcopy(self.document)
+            find(document, "poisson", "r0_oracle", 0)["cost"] = value
+            with self.subTest(cost=value):
+                self.assertRefused("succeeded without a finite J", document)
+        document = copy.deepcopy(self.document)
+        find(document, "poisson", "r0_oracle", 0)["status"] = "skipped"
+        self.assertRefused("has status 'skipped'", document)
+
+    def test_a_failed_run_is_kept_and_marks_its_condition_incomplete(self):
+        record = find(self.document, "poisson", "r0_filler", 3)
+        for key in ("cost", "group_costs", "metrics", "counts", "ledger"):
+            del record[key]
+        record.update(status="failed", error="ValueError: boom")
+        failed = self.check()
+        self.assertEqual([(r["arm"], r["episode"]) for r in failed], [("r0_filler", 3)])
+        result = study.analyze(self.document["records"], self.protocol)["conditions"]["poisson"]
+        self.assertEqual((result["planned_episodes"], result["complete_episodes"], result["excluded_episodes"]),
+                         (4, 3, [3]))
+        self.assertEqual(result["failed_runs"], [{"arm": "r0_filler", "episode": 3, "error": "ValueError: boom"}])
+        self.assertEqual(result["status"], "incomplete")
+        # The interval over the complete episodes is shown, but no verdict can be read from it.
+        self.assertEqual(result["contrasts"]["V_exclusive"]["n"], 3)
+        self.assertEqual(set(result["verdicts"].values()), {"incomplete"})
+
+    def test_too_few_complete_episodes_leave_no_interval_and_no_figure_panel(self):
+        protocol = synthetic_protocol(2, conditions=("poisson", "bursty"))
+        document = synthetic_episodes(protocol, self.sha)
+        find(document, "bursty", "r1_quantized", 0).update(status="failed", error="RuntimeError: x")
+        results = study.analyze(document["records"], protocol)
+        self.assertEqual(results["conditions"]["bursty"]["status"], "incomplete")
+        self.assertIsNone(results["conditions"]["bursty"]["contrasts"])
+        self.assertEqual(results["conditions"]["poisson"]["status"], "complete")
+        for figure in (study.contrast_figure(results), study.cost_figure(results)):
+            self.assertIn("poisson", figure)
+            self.assertNotIn("bursty", figure)
+
+    def test_a_protocol_without_the_plan_fields_is_refused(self):
+        del self.protocol["heldout"]
+        self.assertRefused("lacks a field the plan needs")
+
+
+class AnalyzeCommandTests(unittest.TestCase):
+    """The analyze command: integrity problems exit with status 2 and write no result file."""
+
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.root = Path(self.directory.name)
+        self.protocol_path, self.episodes_path = self.root / "protocol.json", self.root / "episodes.json"
+        self.out = self.root / "results.json"
+        self.protocol = synthetic_protocol(4)
+        study.write_json(self.protocol_path, self.protocol)
+        self.document = synthetic_episodes(self.protocol, study.sha256_file(self.protocol_path), review_cost)
+
+    def tearDown(self):
+        self.directory.cleanup()
+
+    def store(self, document, manifest=True):
+        study.write_json(self.episodes_path, document, records_key="records")
+        if manifest:
+            study.write_json(self.root / "manifest.json", {
+                "episodes_sha256": study.sha256_file(self.episodes_path), "run_id": document["run_id"],
+                "protocol_sha256": study.sha256_file(self.protocol_path)})
+
+    def analyze(self, *extra):
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+            try:
+                code = study.main(["analyze", "--protocol", str(self.protocol_path), "--episodes",
+                                   str(self.episodes_path), "--out", str(self.out), *extra])
+            except SystemExit as exit_:
+                code = exit_.code
+        return code, stdout.getvalue(), stderr.getvalue()
+
+    def test_complete_episodes_give_results_with_denominators_and_fingerprints(self):
+        self.store(self.document)
+        code, stdout, _ = self.analyze()
+        self.assertEqual(code, 0)
+        results = study.read_json(self.out)
+        entry = results["conditions"]["poisson"]
+        self.assertEqual((entry["planned_episodes"], entry["complete_episodes"]), (4, 4))
+        self.assertAlmostEqual(entry["contrasts"]["V_exclusive"]["mean"], 1.0)
+        self.assertEqual(entry["verdicts"]["V_exclusive"], "undetermined")
+        self.assertEqual(results["protocol_sha256"], study.sha256_file(self.protocol_path))
+        self.assertEqual(results["episodes_sha256"], study.sha256_file(self.episodes_path))
+        self.assertTrue(results["manifest_checked"])
+        self.assertIn("poisson    4/4", stdout)
+
+    def test_the_review_counterexamples_exit_without_a_result_file(self):
+        missing = copy.deepcopy(self.document)
+        missing["records"].remove(find(missing, "poisson", "r0_filler", 3))
+        zeros = dict(copy.deepcopy(self.document), protocol_sha256="0" * 64)
+        repeated = copy.deepcopy(self.document)
+        repeated["records"].append(dict(find(repeated, "poisson", "r0_silent", 3)))
+        for name, document, message in (("missing filler row", missing, "planned runs are missing"),
+                                        ("zero protocol digest", zeros, "name protocol 0{64}"),
+                                        ("repeated run", repeated, "appears twice")):
+            with self.subTest(name):
+                self.store(document)
+                code, _, stderr = self.analyze()
+                self.assertEqual(code, 2)
+                self.assertRegex(stderr, message)
+                self.assertFalse(self.out.exists())
+
+    def test_the_manifest_binds_the_episodes_file(self):
+        self.store(self.document)
+        self.episodes_path.write_text(self.episodes_path.read_text(encoding="utf-8") + " ", encoding="utf-8")
+        code, _, stderr = self.analyze()
+        self.assertEqual(code, 2)
+        self.assertIn("not the one its manifest records", stderr)
+        (self.root / "manifest.json").unlink()
+        code, _, stderr = self.analyze()
+        self.assertEqual(code, 2)
+        self.assertIn("no manifest", stderr)
+        self.assertFalse(self.out.exists())
+        code, _, _ = self.analyze("--no-manifest")
+        self.assertEqual(code, 0)
+        self.assertFalse(study.read_json(self.out)["manifest_checked"])
+
+
+class ExecutionTests(unittest.TestCase):
+    def test_a_run_that_raises_is_kept_as_a_failed_run_with_its_identity(self):
+        method = study.candidates("r0_silent")[0].describe()
+        method["policy"]["low"] = "sideways"
+        record = study._run(study.task(study.config_for("poisson"), "poisson", "heldout", 3, method,
+                                       extra={"run_id": "r"}))
+        self.assertEqual(record["status"], "failed")
+        self.assertIn("ValueError", record["error"])
+        self.assertNotIn("cost", record)
+        self.assertEqual((record["condition"], record["namespace"], record["episode"], record["arm"], record["run_id"]),
+                         ("poisson", "heldout", 3, "r0_silent", "r"))
+        self.assertEqual(record["method_sha256"], study.digest(method))
+        self.assertEqual(record["config_sha256"], study.digest(study.config_to_dict(study.config_for("poisson"))))
+        with self.assertRaisesRegex(ValueError, "1 pilot runs failed; first poisson/r0_silent/episode 3"):
+            study.require_ok([record], "pilot")
+
+    def test_the_outcomes_digest_ignores_run_bookkeeping_and_order_but_not_results(self):
+        records = synthetic_episodes(synthetic_protocol(2), "p")["records"]
+        first = study.outcomes_digest(records)
+        shuffled = [dict(r, wall_s=9.0, peak_memory_mb=1.0, run_id="other") for r in reversed(records)]
+        self.assertEqual(study.outcomes_digest(shuffled), first)
+        shuffled[0]["cost"] += 1e-12
+        self.assertNotEqual(study.outcomes_digest(shuffled), first)
+
+    def test_the_frozen_configuration_is_read_from_the_protocol(self):
+        protocol = synthetic_protocol(conditions=tuple(study.CONDITIONS))
+        for condition in study.CONDITIONS:
+            config = study.config_from(protocol, condition)
+            with self.subTest(condition=condition):
+                self.assertEqual(config, study.config_for(condition))
+                self.assertEqual(study.config_from_dict(json.loads(json.dumps(study.config_to_dict(config)))), config)
+        short = synthetic_protocol(ticks=30, warmup_ticks=5)
+        self.assertEqual(study.config_from(short, "poisson").ticks, 30)
+        self.assertEqual(study.config_for("poisson").ticks, study.BASE.ticks)
+        short["base_config"]["unknown_knob"] = 1
+        with self.assertRaisesRegex(ValueError, "does not fit"):
+            study.config_from(short, "poisson")
+
+    def test_the_source_digest_follows_names_and_content_but_not_line_ends(self):
+        with tempfile.TemporaryDirectory() as name:
+            directory = Path(name)
+            (directory / "a.py").write_bytes(b"x = 1\ny = 2\n")
+            first = study.source_digest(directory)
+            (directory / "a.py").write_bytes(b"x = 1\r\ny = 2\r\n")
+            self.assertEqual(study.source_digest(directory), first)
+            (directory / "a.py").write_bytes(b"x = 1\ny = 3\n")
+            self.assertNotEqual(study.source_digest(directory), first)
+            (directory / "a.py").write_bytes(b"x = 1\ny = 2\n")
+            (directory / "b.py").write_bytes(b"")
+            self.assertNotEqual(study.source_digest(directory), first)
+        self.assertRegex(study.source_digest(), "^[0-9a-f]{64}$")
+
+    def test_held_out_runs_use_the_frozen_configuration_and_pass_the_check(self):
+        profile = ROOT / study.PROFILE_PATH
+        protocol = synthetic_protocol(2, ticks=30, warmup_ticks=5)
+        protocol["inputs"].update(source_sha256=study.source_digest(), profile_sha256=study.sha256_file(profile),
+                                  profile_version="test")
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            study.write_json(root / "protocol.json", protocol)
+            arguments = ["--protocol", str(root / "protocol.json")]
+            with contextlib.redirect_stdout(io.StringIO()):
+                code = study.main(["heldout", *arguments, "--out", str(root / "heldout"), "--profile", str(profile),
+                                   "--workers", "1", "--allow-uncommitted"])
+            self.assertEqual(code, 0)
+            document = study.read_json(root / "heldout" / "episodes.json")
+            manifest = study.read_json(root / "heldout" / "manifest.json")
+            self.assertEqual((manifest["runs"], manifest["failed_runs"]), (2 * len(study.ARMS), 0))
+            self.assertEqual(manifest["episodes_sha256"], study.sha256_file(root / "heldout" / "episodes.json"))
+            short = study.digest(study.config_to_dict(study.config_from(protocol, "poisson")))
+            self.assertEqual({r["config_sha256"] for r in document["records"]}, {short})
+            self.assertEqual(study.check_episodes(protocol, study.sha256_file(root / "protocol.json"), document), [])
+            with contextlib.redirect_stdout(io.StringIO()):
+                code = study.main(["analyze", *arguments, "--episodes", str(root / "heldout" / "episodes.json"),
+                                   "--out", str(root / "results.json")])
+            self.assertEqual(code, 0)
+            results = study.read_json(root / "results.json")
+            self.assertEqual(results["conditions"]["poisson"]["complete_episodes"], 2)
+            self.assertEqual(results["outcomes_sha256"], manifest["outcomes_sha256"])
+            # A rerun of the same protocol and code reproduces the outcomes exactly, though not the file bytes.
+            with contextlib.redirect_stdout(io.StringIO()):
+                study.main(["heldout", *arguments, "--out", str(root / "rerun"), "--profile", str(profile),
+                            "--workers", "1", "--allow-uncommitted"])
+            rerun = study.read_json(root / "rerun" / "manifest.json")
+            self.assertEqual(rerun["outcomes_sha256"], manifest["outcomes_sha256"])
+            self.assertNotEqual(rerun["run_id"], manifest["run_id"])
+            # Code that is not the frozen code may not run held-out episodes.
+            protocol["inputs"]["source_sha256"] = "f" * 64
+            study.write_json(root / "protocol.json", protocol)
+            with contextlib.redirect_stderr(io.StringIO()) as stderr, self.assertRaises(SystemExit) as stop:
+                study.main(["heldout", *arguments, "--out", str(root / "again"), "--profile", str(profile),
+                            "--workers", "1", "--allow-uncommitted"])
+            self.assertEqual(stop.exception.code, 2)
+            self.assertIn("code differs from the code the protocol froze", stderr.getvalue())
 
 
 class ArtefactTests(unittest.TestCase):
     def results(self):
-        records = []
-        for episode in range(4):
-            for arm in study.ARMS:
-                records.append({"condition": "bursty", "episode": episode, "arm": arm, "cost": 1.0 + 0.01 * episode,
-                                "metrics": {"rms_position_mm": 1.0, "rms_speed_mm_s": 1.0, "rms_control_mm_s2": 1.0,
-                                            "mean_age_us": 1.0, "worst_group_cost": 1.0, "group_failures": 0},
-                                "counts": {k: 0 for k in ("missed_ticks", "refine_dropped", "superseded",
-                                                          "skipped_cpu", "precise", "progressive", "fast")},
-                                "ledger": {"feedback": 0, "window_us": [0, 1000]}})
-        protocol = {"metric": {"delta_J": 0.05},
-                    "primary": {"allowed_off": {"bursty": {"exclusive": "r0_silent", "progressive": "r1_silent"}}}}
+        protocol = synthetic_protocol(4, conditions=("bursty",))
+        records = synthetic_episodes(protocol, "p", lambda c, arm, episode: 1.0 + 0.01 * episode, feedback=0)["records"]
         return study.analyze(records, protocol)
 
     def test_figures_are_well_formed_svg_with_a_hover_title_per_mark(self):
@@ -154,15 +485,17 @@ class ProtocolDocumentTests(unittest.TestCase):
         arms = {c: {arm: study.candidates(arm)[0].describe() for arm in study.ARMS} for c in study.CONDITIONS}
         protocol = {
             "frozen_at_utc": "2026-12-07T00:00:00Z", "conditions": study.CONDITIONS, "arms": arms,
-            "base_config": __import__("dataclasses").asdict(study.BASE),
+            "base_config": study.config_to_dict(study.BASE),
             "primary": {"allowed_off": {c: {"exclusive": "r0_silent", "progressive": "r1_silent"}
                                         for c in study.CONDITIONS}},
             "metric": {"tol_position_mm": 10.0, "tol_speed_mm_s": 20.0, "control_ref_mm_s2": 500.0,
                        "warmup_ticks": 50, "delta_J": 0.05, "delta_J_basis": "basis."},
             "interval": "t", "episodes_per_condition": 30, "episodes_basis": "pilot.",
-            "failures": {"group_failure": "a", "episode_failure": "b", "timeout": "c"},
+            "failures": {"group_failure": "a", "episode_failure": "b", "timeout": "c"}, "integrity": "checked",
+            "heldout": {"namespace": "heldout", "first_episode": 0, "fidelity": "replay"},
             "namespaces": {"tuning": "t", "pilot": "p", "heldout": "h"}, "seed_derivation": "sha",
-            "inputs": {"profile_version": "v", "profile_sha256": "x", "tuning_sha256": "y", "pilot_sha256": "z"},
+            "inputs": {"profile_version": "v", "profile_sha256": "x", "tuning_sha256": "y", "pilot_sha256": "z",
+                       "source_sha256": "s", "source_commit": "abc"},
             "resources": {"workers": 8, "memory_limit_mb": 4096, "pilot_per_episode_arm_wall_s": 1.0,
                           "pilot_peak_worker_memory_mb": 90.0},
             "fidelity": {"batch": "replay", "validation": "image"},
@@ -174,3 +507,9 @@ class ProtocolDocumentTests(unittest.TestCase):
         self.assertIn("always precise; dark images always precise", text)
         self.assertIn("follow the recommendation; always precise", text)
         self.assertIn("30 个独立留出回合", text)
+        self.assertIn("完整性：checked。", text)
+        self.assertIn("第 0 至 29 回合", text)
+
+
+if __name__ == "__main__":
+    unittest.main()
