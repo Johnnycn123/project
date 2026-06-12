@@ -1,0 +1,1169 @@
+{
+ "arms": {
+  "bursty": {
+   "r0_filler": {
+    "feedback": "uninformative",
+    "margin_us": 0,
+    "name": "r0_filler",
+    "oracle": false,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "history",
+     "low": "fast",
+     "threshold": 0
+    },
+    "progressive": false,
+    "thresholds_us": []
+   },
+   "r0_oracle": {
+    "feedback": "silent",
+    "margin_us": 0,
+    "name": "r0_oracle",
+    "oracle": true,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "oracle",
+     "low": "fast",
+     "threshold": 0
+    },
+    "progressive": false,
+    "thresholds_us": []
+   },
+   "r0_quantized": {
+    "feedback": "quantized",
+    "margin_us": 0,
+    "name": "r0_quantized",
+    "oracle": false,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "quantized",
+     "low": "fast",
+     "threshold": 0
+    },
+    "progressive": false,
+    "thresholds_us": [
+     250,
+     1000,
+     4000
+    ]
+   },
+   "r0_silent": {
+    "feedback": "silent",
+    "margin_us": 0,
+    "name": "r0_silent",
+    "oracle": false,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "history",
+     "low": "fast",
+     "threshold": 0
+    },
+    "progressive": false,
+    "thresholds_us": []
+   },
+   "r0_task": {
+    "feedback": "task",
+    "margin_us": -1000000000,
+    "name": "r0_task",
+    "oracle": false,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "coder",
+     "low": "fast",
+     "threshold": 0.0
+    },
+    "progressive": false,
+    "thresholds_us": []
+   },
+   "r1_filler": {
+    "feedback": "uninformative",
+    "margin_us": 0,
+    "name": "r1_filler",
+    "oracle": false,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "history",
+     "low": "progressive",
+     "threshold": 0
+    },
+    "progressive": true,
+    "thresholds_us": []
+   },
+   "r1_oracle": {
+    "feedback": "silent",
+    "margin_us": 0,
+    "name": "r1_oracle",
+    "oracle": true,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "oracle",
+     "low": "progressive",
+     "threshold": 0
+    },
+    "progressive": true,
+    "thresholds_us": []
+   },
+   "r1_quantized": {
+    "feedback": "quantized",
+    "margin_us": 0,
+    "name": "r1_quantized",
+    "oracle": false,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "quantized",
+     "low": "progressive",
+     "threshold": 0
+    },
+    "progressive": true,
+    "thresholds_us": [
+     250,
+     1000,
+     4000
+    ]
+   },
+   "r1_silent": {
+    "feedback": "silent",
+    "margin_us": 0,
+    "name": "r1_silent",
+    "oracle": false,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "history",
+     "low": "progressive",
+     "threshold": 0
+    },
+    "progressive": true,
+    "thresholds_us": []
+   },
+   "r1_task": {
+    "feedback": "task",
+    "margin_us": -1000000000,
+    "name": "r1_task",
+    "oracle": false,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "coder",
+     "low": "progressive",
+     "threshold": 0.0
+    },
+    "progressive": true,
+    "thresholds_us": []
+   }
+  },
+  "light": {
+   "r0_filler": {
+    "feedback": "uninformative",
+    "margin_us": 0,
+    "name": "r0_filler",
+    "oracle": false,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "history",
+     "low": "fast",
+     "threshold": 0
+    },
+    "progressive": false,
+    "thresholds_us": []
+   },
+   "r0_oracle": {
+    "feedback": "silent",
+    "margin_us": 0,
+    "name": "r0_oracle",
+    "oracle": true,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "oracle",
+     "low": "fast",
+     "threshold": 0
+    },
+    "progressive": false,
+    "thresholds_us": []
+   },
+   "r0_quantized": {
+    "feedback": "quantized",
+    "margin_us": 0,
+    "name": "r0_quantized",
+    "oracle": false,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "quantized",
+     "low": "fast",
+     "threshold": 0
+    },
+    "progressive": false,
+    "thresholds_us": [
+     250,
+     1000,
+     4000
+    ]
+   },
+   "r0_silent": {
+    "feedback": "silent",
+    "margin_us": 0,
+    "name": "r0_silent",
+    "oracle": false,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "history",
+     "low": "fast",
+     "threshold": 0
+    },
+    "progressive": false,
+    "thresholds_us": []
+   },
+   "r0_task": {
+    "feedback": "task",
+    "margin_us": -1000000000,
+    "name": "r0_task",
+    "oracle": false,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "coder",
+     "low": "fast",
+     "threshold": 0.0
+    },
+    "progressive": false,
+    "thresholds_us": []
+   },
+   "r1_filler": {
+    "feedback": "uninformative",
+    "margin_us": 0,
+    "name": "r1_filler",
+    "oracle": false,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "history",
+     "low": "progressive",
+     "threshold": 0
+    },
+    "progressive": true,
+    "thresholds_us": []
+   },
+   "r1_oracle": {
+    "feedback": "silent",
+    "margin_us": 0,
+    "name": "r1_oracle",
+    "oracle": true,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "oracle",
+     "low": "progressive",
+     "threshold": 0
+    },
+    "progressive": true,
+    "thresholds_us": []
+   },
+   "r1_quantized": {
+    "feedback": "quantized",
+    "margin_us": 0,
+    "name": "r1_quantized",
+    "oracle": false,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "quantized",
+     "low": "progressive",
+     "threshold": 0
+    },
+    "progressive": true,
+    "thresholds_us": [
+     250,
+     1000,
+     4000
+    ]
+   },
+   "r1_silent": {
+    "feedback": "silent",
+    "margin_us": 0,
+    "name": "r1_silent",
+    "oracle": false,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "history",
+     "low": "progressive",
+     "threshold": 0
+    },
+    "progressive": true,
+    "thresholds_us": []
+   },
+   "r1_task": {
+    "feedback": "task",
+    "margin_us": -1000000000,
+    "name": "r1_task",
+    "oracle": false,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "coder",
+     "low": "progressive",
+     "threshold": 0.0
+    },
+    "progressive": true,
+    "thresholds_us": []
+   }
+  },
+  "periodic": {
+   "r0_filler": {
+    "feedback": "uninformative",
+    "margin_us": 0,
+    "name": "r0_filler",
+    "oracle": false,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "history",
+     "low": "fast",
+     "threshold": 0
+    },
+    "progressive": false,
+    "thresholds_us": []
+   },
+   "r0_oracle": {
+    "feedback": "silent",
+    "margin_us": 0,
+    "name": "r0_oracle",
+    "oracle": true,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "oracle",
+     "low": "fast",
+     "threshold": 0
+    },
+    "progressive": false,
+    "thresholds_us": []
+   },
+   "r0_quantized": {
+    "feedback": "quantized",
+    "margin_us": 0,
+    "name": "r0_quantized",
+    "oracle": false,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "quantized",
+     "low": "fast",
+     "threshold": 0
+    },
+    "progressive": false,
+    "thresholds_us": [
+     250,
+     1000,
+     4000
+    ]
+   },
+   "r0_silent": {
+    "feedback": "silent",
+    "margin_us": 0,
+    "name": "r0_silent",
+    "oracle": false,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "history",
+     "low": "fast",
+     "threshold": 0
+    },
+    "progressive": false,
+    "thresholds_us": []
+   },
+   "r0_task": {
+    "feedback": "task",
+    "margin_us": -1000000000,
+    "name": "r0_task",
+    "oracle": false,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "coder",
+     "low": "fast",
+     "threshold": 0.0
+    },
+    "progressive": false,
+    "thresholds_us": []
+   },
+   "r1_filler": {
+    "feedback": "uninformative",
+    "margin_us": 0,
+    "name": "r1_filler",
+    "oracle": false,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "history",
+     "low": "progressive",
+     "threshold": 0
+    },
+    "progressive": true,
+    "thresholds_us": []
+   },
+   "r1_oracle": {
+    "feedback": "silent",
+    "margin_us": 0,
+    "name": "r1_oracle",
+    "oracle": true,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "oracle",
+     "low": "progressive",
+     "threshold": 0
+    },
+    "progressive": true,
+    "thresholds_us": []
+   },
+   "r1_quantized": {
+    "feedback": "quantized",
+    "margin_us": 0,
+    "name": "r1_quantized",
+    "oracle": false,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "quantized",
+     "low": "progressive",
+     "threshold": 0
+    },
+    "progressive": true,
+    "thresholds_us": [
+     250,
+     1000,
+     4000
+    ]
+   },
+   "r1_silent": {
+    "feedback": "silent",
+    "margin_us": 0,
+    "name": "r1_silent",
+    "oracle": false,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "history",
+     "low": "progressive",
+     "threshold": 0
+    },
+    "progressive": true,
+    "thresholds_us": []
+   },
+   "r1_task": {
+    "feedback": "task",
+    "margin_us": -1000000000,
+    "name": "r1_task",
+    "oracle": false,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "coder",
+     "low": "progressive",
+     "threshold": 0.0
+    },
+    "progressive": true,
+    "thresholds_us": []
+   }
+  },
+  "poisson": {
+   "r0_filler": {
+    "feedback": "uninformative",
+    "margin_us": 0,
+    "name": "r0_filler",
+    "oracle": false,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "history",
+     "low": "fast",
+     "threshold": 0
+    },
+    "progressive": false,
+    "thresholds_us": []
+   },
+   "r0_oracle": {
+    "feedback": "silent",
+    "margin_us": 0,
+    "name": "r0_oracle",
+    "oracle": true,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "oracle",
+     "low": "fast",
+     "threshold": 0
+    },
+    "progressive": false,
+    "thresholds_us": []
+   },
+   "r0_quantized": {
+    "feedback": "quantized",
+    "margin_us": 0,
+    "name": "r0_quantized",
+    "oracle": false,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "quantized",
+     "low": "fast",
+     "threshold": 0
+    },
+    "progressive": false,
+    "thresholds_us": [
+     250,
+     1000,
+     4000
+    ]
+   },
+   "r0_silent": {
+    "feedback": "silent",
+    "margin_us": 0,
+    "name": "r0_silent",
+    "oracle": false,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "history",
+     "low": "fast",
+     "threshold": 0
+    },
+    "progressive": false,
+    "thresholds_us": []
+   },
+   "r0_task": {
+    "feedback": "task",
+    "margin_us": -1000000000,
+    "name": "r0_task",
+    "oracle": false,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "coder",
+     "low": "fast",
+     "threshold": 0.0
+    },
+    "progressive": false,
+    "thresholds_us": []
+   },
+   "r1_filler": {
+    "feedback": "uninformative",
+    "margin_us": 0,
+    "name": "r1_filler",
+    "oracle": false,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "history",
+     "low": "progressive",
+     "threshold": 0
+    },
+    "progressive": true,
+    "thresholds_us": []
+   },
+   "r1_oracle": {
+    "feedback": "silent",
+    "margin_us": 0,
+    "name": "r1_oracle",
+    "oracle": true,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "oracle",
+     "low": "progressive",
+     "threshold": 0
+    },
+    "progressive": true,
+    "thresholds_us": []
+   },
+   "r1_quantized": {
+    "feedback": "quantized",
+    "margin_us": 0,
+    "name": "r1_quantized",
+    "oracle": false,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "quantized",
+     "low": "progressive",
+     "threshold": 0
+    },
+    "progressive": true,
+    "thresholds_us": [
+     250,
+     1000,
+     4000
+    ]
+   },
+   "r1_silent": {
+    "feedback": "silent",
+    "margin_us": 0,
+    "name": "r1_silent",
+    "oracle": false,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "history",
+     "low": "progressive",
+     "threshold": 0
+    },
+    "progressive": true,
+    "thresholds_us": []
+   },
+   "r1_task": {
+    "feedback": "task",
+    "margin_us": -1000000000,
+    "name": "r1_task",
+    "oracle": false,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "coder",
+     "low": "progressive",
+     "threshold": 0.0
+    },
+    "progressive": true,
+    "thresholds_us": []
+   }
+  },
+  "saturated": {
+   "r0_filler": {
+    "feedback": "uninformative",
+    "margin_us": 0,
+    "name": "r0_filler",
+    "oracle": false,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "history",
+     "low": "fast",
+     "threshold": 0
+    },
+    "progressive": false,
+    "thresholds_us": []
+   },
+   "r0_oracle": {
+    "feedback": "silent",
+    "margin_us": 0,
+    "name": "r0_oracle",
+    "oracle": true,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "oracle",
+     "low": "fast",
+     "threshold": 0
+    },
+    "progressive": false,
+    "thresholds_us": []
+   },
+   "r0_quantized": {
+    "feedback": "quantized",
+    "margin_us": 0,
+    "name": "r0_quantized",
+    "oracle": false,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "quantized",
+     "low": "fast",
+     "threshold": 0
+    },
+    "progressive": false,
+    "thresholds_us": [
+     250,
+     1000,
+     4000
+    ]
+   },
+   "r0_silent": {
+    "feedback": "silent",
+    "margin_us": 0,
+    "name": "r0_silent",
+    "oracle": false,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "history",
+     "low": "fast",
+     "threshold": 0
+    },
+    "progressive": false,
+    "thresholds_us": []
+   },
+   "r0_task": {
+    "feedback": "task",
+    "margin_us": -1000000000,
+    "name": "r0_task",
+    "oracle": false,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "coder",
+     "low": "fast",
+     "threshold": 0.0
+    },
+    "progressive": false,
+    "thresholds_us": []
+   },
+   "r1_filler": {
+    "feedback": "uninformative",
+    "margin_us": 0,
+    "name": "r1_filler",
+    "oracle": false,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "history",
+     "low": "progressive",
+     "threshold": 0
+    },
+    "progressive": true,
+    "thresholds_us": []
+   },
+   "r1_oracle": {
+    "feedback": "silent",
+    "margin_us": 0,
+    "name": "r1_oracle",
+    "oracle": true,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "oracle",
+     "low": "progressive",
+     "threshold": 0
+    },
+    "progressive": true,
+    "thresholds_us": []
+   },
+   "r1_quantized": {
+    "feedback": "quantized",
+    "margin_us": 0,
+    "name": "r1_quantized",
+    "oracle": false,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "quantized",
+     "low": "progressive",
+     "threshold": 0
+    },
+    "progressive": true,
+    "thresholds_us": [
+     250,
+     1000,
+     4000
+    ]
+   },
+   "r1_silent": {
+    "feedback": "silent",
+    "margin_us": 0,
+    "name": "r1_silent",
+    "oracle": false,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "history",
+     "low": "progressive",
+     "threshold": 0
+    },
+    "progressive": true,
+    "thresholds_us": []
+   },
+   "r1_task": {
+    "feedback": "task",
+    "margin_us": -1000000000,
+    "name": "r1_task",
+    "oracle": false,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "coder",
+     "low": "progressive",
+     "threshold": 0.0
+    },
+    "progressive": true,
+    "thresholds_us": []
+   }
+  },
+  "slow_cpu": {
+   "r0_filler": {
+    "feedback": "uninformative",
+    "margin_us": 0,
+    "name": "r0_filler",
+    "oracle": false,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "history",
+     "low": "fast",
+     "threshold": 0
+    },
+    "progressive": false,
+    "thresholds_us": []
+   },
+   "r0_oracle": {
+    "feedback": "silent",
+    "margin_us": 0,
+    "name": "r0_oracle",
+    "oracle": true,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "oracle",
+     "low": "fast",
+     "threshold": 0
+    },
+    "progressive": false,
+    "thresholds_us": []
+   },
+   "r0_quantized": {
+    "feedback": "quantized",
+    "margin_us": 0,
+    "name": "r0_quantized",
+    "oracle": false,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "quantized",
+     "low": "fast",
+     "threshold": 0
+    },
+    "progressive": false,
+    "thresholds_us": [
+     250,
+     1000,
+     4000
+    ]
+   },
+   "r0_silent": {
+    "feedback": "silent",
+    "margin_us": 0,
+    "name": "r0_silent",
+    "oracle": false,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "history",
+     "low": "fast",
+     "threshold": 0
+    },
+    "progressive": false,
+    "thresholds_us": []
+   },
+   "r0_task": {
+    "feedback": "task",
+    "margin_us": -1000000000,
+    "name": "r0_task",
+    "oracle": false,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "coder",
+     "low": "fast",
+     "threshold": 0.0
+    },
+    "progressive": false,
+    "thresholds_us": []
+   },
+   "r1_filler": {
+    "feedback": "uninformative",
+    "margin_us": 0,
+    "name": "r1_filler",
+    "oracle": false,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "history",
+     "low": "progressive",
+     "threshold": 0
+    },
+    "progressive": true,
+    "thresholds_us": []
+   },
+   "r1_oracle": {
+    "feedback": "silent",
+    "margin_us": 0,
+    "name": "r1_oracle",
+    "oracle": true,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "oracle",
+     "low": "progressive",
+     "threshold": 0
+    },
+    "progressive": true,
+    "thresholds_us": []
+   },
+   "r1_quantized": {
+    "feedback": "quantized",
+    "margin_us": 0,
+    "name": "r1_quantized",
+    "oracle": false,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "quantized",
+     "low": "progressive",
+     "threshold": 0
+    },
+    "progressive": true,
+    "thresholds_us": [
+     250,
+     1000,
+     4000
+    ]
+   },
+   "r1_silent": {
+    "feedback": "silent",
+    "margin_us": 0,
+    "name": "r1_silent",
+    "oracle": false,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "history",
+     "low": "progressive",
+     "threshold": 0
+    },
+    "progressive": true,
+    "thresholds_us": []
+   },
+   "r1_task": {
+    "feedback": "task",
+    "margin_us": -1000000000,
+    "name": "r1_task",
+    "oracle": false,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "coder",
+     "low": "progressive",
+     "threshold": 0.0
+    },
+    "progressive": true,
+    "thresholds_us": []
+   }
+  }
+ },
+ "base_config": {
+  "control_max_mm_s2": 3000.0,
+  "control_ref_mm_s2": 500.0,
+  "cpu_scale": 1.0,
+  "defocus_px": 0.5,
+  "disturbance_mm_s2": 400.0,
+  "disturbance_rho": 0.95,
+  "exposure_s": 0.002,
+  "feedback_bytes": 1,
+  "feedback_lead_us": 1000,
+  "gap_mm": 1500.0,
+  "gate_sigmas": 5.0,
+  "groups": 3,
+  "header_bytes": 10,
+  "light_mix": [
+   [
+    "dark",
+    0.15
+   ],
+   [
+    "dim",
+    0.25
+   ],
+   [
+    "normal",
+    0.4
+   ],
+   [
+    "bright",
+    0.2
+   ]
+  ],
+  "noisy_share": 0.5,
+  "overhead_us": 40,
+  "period_us": 10000,
+  "rate_bits_per_us": 1,
+  "request_bytes": 1,
+  "speed_mm_s": 500.0,
+  "takt_gains": [
+   1.0,
+   2.0
+  ],
+  "ticks": 400,
+  "tol_position_mm": 10.0,
+  "tol_speed_mm_s": 20.0,
+  "traffic": {
+   "kind": "poisson",
+   "load": 0.35,
+   "off_ms": 75.0,
+   "on_ms": 25.0,
+   "payload_max": 300,
+   "payload_min": 100,
+   "stations": 4
+  },
+  "warmup_ticks": 50,
+  "window_us": 300000,
+  "zone_mm": [
+   400.0,
+   1200.0
+  ]
+ },
+ "conditions": {
+  "bursty": {
+   "traffic": {
+    "kind": "bursty",
+    "load": 0.35
+   }
+  },
+  "light": {
+   "traffic": {
+    "kind": "poisson",
+    "load": 0.1
+   }
+  },
+  "periodic": {
+   "traffic": {
+    "kind": "periodic",
+    "load": 0.35
+   }
+  },
+  "poisson": {
+   "traffic": {
+    "kind": "poisson",
+    "load": 0.35
+   }
+  },
+  "saturated": {
+   "traffic": {
+    "kind": "poisson",
+    "load": 0.65
+   }
+  },
+  "slow_cpu": {
+   "cpu_scale": 8.0,
+   "traffic": {
+    "kind": "poisson",
+    "load": 0.35
+   }
+  }
+ },
+ "episodes_basis": "per condition, the smallest n whose t interval half-width is at most delta_J/2 at the pilot's largest standard deviation among V_exclusive, V_progressive and the interaction; at least 30, at most 1000 by the local budget",
+ "episodes_per_condition": {
+  "bursty": 450,
+  "light": 30,
+  "periodic": 30,
+  "poisson": 30,
+  "saturated": 30,
+  "slow_cpu": 30
+ },
+ "failures": {
+  "episode_failure": "an exception or a non-finite J in a run: the run is stored as failed with its error, its episode leaves every paired contrast of that condition, the planned, complete and failed counts are reported, and every verdict of that condition reads incomplete",
+  "group_failure": "|e_p| > 3 tol_p at any tick after warm-up, counted and kept in J",
+  "timeout": "none: every episode runs its fixed horizon"
+ },
+ "fidelity": {
+  "batch": "replay",
+  "validation": "image fidelity on the first episodes of each condition"
+ },
+ "frozen_at_utc": "2026-12-07T00:44:52Z",
+ "heldout": {
+  "fidelity": "replay",
+  "first_episode": 0,
+  "namespace": "heldout"
+ },
+ "inputs": {
+  "pilot_sha256": "da46f07c15da5c5b899d20f7a90c120b5540484535cdcbafaaa5d293db6e0adc",
+  "profile_sha256": "c7c7112756413b8f8b8274fa24317cc4dabd1b7adfd03431084aba673abd70b7",
+  "profile_version": "1a3390eace8b548a",
+  "source_commit": "6233f9c658ab7f22927ba5a55aa8e26187ada489",
+  "source_sha256": "1790801a11eed8a535b5d9fa5a1a50af20c1047026dc72a02be412ff11ee887d",
+  "tuning_sha256": "8e80da7d38ddc271bf1555935f4cef0985c8656333833a0bbbdbcd67ad93c3ce"
+ },
+ "integrity": "analysis stops without output when the episodes name another protocol or code digest, when a planned (condition, arm, episode) run is missing, repeated or joined by an unplanned one, or when a run's namespace, run id, method or configuration differs from this plan",
+ "interval": "two-sided 95% Student t interval of episode-level paired differences",
+ "metric": {
+  "control_ref_mm_s2": 500.0,
+  "delta_J": 0.05,
+  "delta_J_basis": "About 0.7 mm of RMS gap error or 0.6 mm/s of RMS speed error at the pilot's operating point, against tolerances of 10 mm and 20 mm/s; an engineering reference, not a validated requirement.",
+  "name": "J",
+  "stage_cost": "(e_p/tol_p)^2 + (e_v/tol_v)^2 + (u/u_ref)^2, averaged over groups and ticks after warm-up",
+  "tol_position_mm": 10.0,
+  "tol_speed_mm_s": 20.0,
+  "warmup_ticks": 50
+ },
+ "namespaces": {
+  "heldout": "heldout episodes 0..n-1",
+  "pilot": "calibration episodes 1000+",
+  "tuning": "calibration episodes 0-7"
+ },
+ "primary": {
+  "allowed_off": {
+   "bursty": {
+    "exclusive": "r0_silent",
+    "progressive": "r1_silent"
+   },
+   "light": {
+    "exclusive": "r0_silent",
+    "progressive": "r1_silent"
+   },
+   "periodic": {
+    "exclusive": "r0_silent",
+    "progressive": "r1_silent"
+   },
+   "poisson": {
+    "exclusive": "r0_silent",
+    "progressive": "r1_silent"
+   },
+   "saturated": {
+    "exclusive": "r0_silent",
+    "progressive": "r1_silent"
+   },
+   "slow_cpu": {
+    "exclusive": "r0_silent",
+    "progressive": "r1_silent"
+   }
+  },
+  "cells": {
+   "exclusive": [
+    "r0_silent",
+    "r0_quantized"
+   ],
+   "progressive": [
+    "r1_silent",
+    "r1_quantized"
+   ]
+  },
+  "contrasts": [
+   "V_exclusive",
+   "V_progressive",
+   "interaction"
+  ],
+  "feedback_design": "quantized remaining registered airtime, 2 bits"
+ },
+ "question": "Does paid queue feedback lower the closed-loop cost J of a shared-channel fleet, with and without same-frame progressive refinement?",
+ "resources": {
+  "heldout_runs": 6000,
+  "heldout_wall_estimate_s": 918.6750337500087,
+  "memory_limit_mb": 4096,
+  "pilot_peak_worker_memory_mb": 59.24609375,
+  "pilot_per_episode_arm_wall_s": 1.2249000450000116,
+  "workers": 8
+ },
+ "schema_version": 1,
+ "seed_derivation": "SHA-256 of 'namespace/condition/episode/stream/...'; first 8 bytes as the seed",
+ "study": "STUDY-001"
+}
