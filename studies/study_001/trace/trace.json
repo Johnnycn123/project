@@ -1,0 +1,2303 @@
+{
+ "arms": {
+  "r0_quantized": {
+   "control": [
+    {
+     "e_p": 2.3524213923942625,
+     "e_v": 33.76534724216668,
+     "estimate_mm": 2086.256766876017,
+     "group": 0,
+     "latest_sample_us": 91666,
+     "t_us": 170000,
+     "tick": 17,
+     "u": 47.40102299255444
+    },
+    {
+     "e_p": 2.701914725170127,
+     "e_v": 36.1333193129791,
+     "estimate_mm": 2093.234122861227,
+     "group": 0,
+     "latest_sample_us": 171666,
+     "t_us": 180000,
+     "tick": 18,
+     "u": 767.8280387470227
+    },
+    {
+     "e_p": 3.0347386484759227,
+     "e_v": 30.431465348105462,
+     "estimate_mm": 2098.6146458316066,
+     "group": 0,
+     "latest_sample_us": 171666,
+     "t_us": 190000,
+     "tick": 19,
+     "u": 595.5978797680124
+    },
+    {
+     "e_p": 3.314406872903419,
+     "e_v": 25.502179537482675,
+     "estimate_mm": 2104.283335092305,
+     "group": 0,
+     "latest_sample_us": 191666,
+     "t_us": 200000,
+     "tick": 20,
+     "u": 792.7936668889632
+    },
+    {
+     "e_p": 3.526103334518666,
+     "e_v": 16.837112785561544,
+     "estimate_mm": 2109.768116069641,
+     "group": 0,
+     "latest_sample_us": 201666,
+     "t_us": 210000,
+     "tick": 21,
+     "u": 569.5061818092286
+    },
+    {
+     "e_p": 3.6624745138342405,
+     "e_v": 10.437123077547085,
+     "estimate_mm": 2115.2719857343895,
+     "group": 0,
+     "latest_sample_us": 211666,
+     "t_us": 220000,
+     "tick": 22,
+     "u": 451.9284074215548
+    }
+   ],
+   "cost": 1.1653778458010282,
+   "frames": [
+    {
+     "delivered_us": 178913,
+     "end_us": 178913,
+     "id": "fb0.13",
+     "kind": "feedback",
+     "path": null,
+     "receivers": [
+      "leader0"
+     ],
+     "registered_us": 130666,
+     "source": "arbiter",
+     "start_us": 178785,
+     "wire_symbol": 3
+    },
+    {
+     "delivered_us": 179761,
+     "end_us": 179761,
+     "id": "fb0.14",
+     "kind": "feedback",
+     "path": null,
+     "receivers": [
+      "leader0"
+     ],
+     "registered_us": 140666,
+     "source": "arbiter",
+     "start_us": 179633,
+     "wire_symbol": 3
+    },
+    {
+     "delivered_us": 180145,
+     "end_us": 180145,
+     "id": "fb0.15",
+     "kind": "feedback",
+     "path": null,
+     "receivers": [
+      "leader0"
+     ],
+     "registered_us": 150666,
+     "source": "arbiter",
+     "start_us": 180017,
+     "wire_symbol": 3
+    },
+    {
+     "delivered_us": 180529,
+     "end_us": 180529,
+     "id": "fb0.16",
+     "kind": "feedback",
+     "path": null,
+     "receivers": [
+      "leader0"
+     ],
+     "registered_us": 160666,
+     "source": "arbiter",
+     "start_us": 180401,
+     "wire_symbol": 3
+    },
+    {
+     "delivered_us": 187665,
+     "end_us": 187665,
+     "id": "fb0.17",
+     "kind": "feedback",
+     "path": null,
+     "receivers": [
+      "leader0"
+     ],
+     "registered_us": 170666,
+     "source": "arbiter",
+     "start_us": 187537,
+     "wire_symbol": 2
+    },
+    {
+     "delivered_us": 189217,
+     "end_us": 189217,
+     "id": "fb0.18",
+     "kind": "feedback",
+     "path": null,
+     "receivers": [
+      "leader0"
+     ],
+     "registered_us": 180666,
+     "source": "arbiter",
+     "start_us": 189089,
+     "wire_symbol": 1
+    },
+    {
+     "delivered_us": 191249,
+     "end_us": 191249,
+     "id": "fb0.19",
+     "kind": "feedback",
+     "path": null,
+     "receivers": [
+      "leader0"
+     ],
+     "registered_us": 190666,
+     "source": "arbiter",
+     "start_us": 191121,
+     "wire_symbol": 0
+    },
+    {
+     "delivered_us": 200794,
+     "end_us": 200794,
+     "id": "fb0.20",
+     "kind": "feedback",
+     "path": null,
+     "receivers": [
+      "leader0"
+     ],
+     "registered_us": 200666,
+     "source": "arbiter",
+     "start_us": 200666,
+     "wire_symbol": 0
+    },
+    {
+     "delivered_us": 179041,
+     "end_us": 179041,
+     "id": "fb1.13",
+     "kind": "feedback",
+     "path": null,
+     "receivers": [
+      "leader1"
+     ],
+     "registered_us": 134000,
+     "source": "arbiter",
+     "start_us": 178913,
+     "wire_symbol": 3
+    },
+    {
+     "delivered_us": 179889,
+     "end_us": 179889,
+     "id": "fb1.14",
+     "kind": "feedback",
+     "path": null,
+     "receivers": [
+      "leader1"
+     ],
+     "registered_us": 144000,
+     "source": "arbiter",
+     "start_us": 179761,
+     "wire_symbol": 3
+    },
+    {
+     "delivered_us": 180273,
+     "end_us": 180273,
+     "id": "fb1.15",
+     "kind": "feedback",
+     "path": null,
+     "receivers": [
+      "leader1"
+     ],
+     "registered_us": 154000,
+     "source": "arbiter",
+     "start_us": 180145,
+     "wire_symbol": 3
+    },
+    {
+     "delivered_us": 180657,
+     "end_us": 180657,
+     "id": "fb1.16",
+     "kind": "feedback",
+     "path": null,
+     "receivers": [
+      "leader1"
+     ],
+     "registered_us": 164000,
+     "source": "arbiter",
+     "start_us": 180529,
+     "wire_symbol": 3
+    },
+    {
+     "delivered_us": 188961,
+     "end_us": 188961,
+     "id": "fb1.17",
+     "kind": "feedback",
+     "path": null,
+     "receivers": [
+      "leader1"
+     ],
+     "registered_us": 174000,
+     "source": "arbiter",
+     "start_us": 188833,
+     "wire_symbol": 1
+    },
+    {
+     "delivered_us": 189937,
+     "end_us": 189937,
+     "id": "fb1.18",
+     "kind": "feedback",
+     "path": null,
+     "receivers": [
+      "leader1"
+     ],
+     "registered_us": 184000,
+     "source": "arbiter",
+     "start_us": 189809,
+     "wire_symbol": 1
+    },
+    {
+     "delivered_us": 194128,
+     "end_us": 194128,
+     "id": "fb1.19",
+     "kind": "feedback",
+     "path": null,
+     "receivers": [
+      "leader1"
+     ],
+     "registered_us": 194000,
+     "source": "arbiter",
+     "start_us": 194000,
+     "wire_symbol": 0
+    },
+    {
+     "delivered_us": 204128,
+     "end_us": 204128,
+     "id": "fb1.20",
+     "kind": "feedback",
+     "path": null,
+     "receivers": [
+      "leader1"
+     ],
+     "registered_us": 204000,
+     "source": "arbiter",
+     "start_us": 204000,
+     "wire_symbol": 0
+    },
+    {
+     "delivered_us": 179633,
+     "end_us": 179633,
+     "id": "fb2.13",
+     "kind": "feedback",
+     "path": null,
+     "receivers": [
+      "leader2"
+     ],
+     "registered_us": 137333,
+     "source": "arbiter",
+     "start_us": 179505,
+     "wire_symbol": 3
+    },
+    {
+     "delivered_us": 180017,
+     "end_us": 180017,
+     "id": "fb2.14",
+     "kind": "feedback",
+     "path": null,
+     "receivers": [
+      "leader2"
+     ],
+     "registered_us": 147333,
+     "source": "arbiter",
+     "start_us": 179889,
+     "wire_symbol": 3
+    },
+    {
+     "delivered_us": 180401,
+     "end_us": 180401,
+     "id": "fb2.15",
+     "kind": "feedback",
+     "path": null,
+     "receivers": [
+      "leader2"
+     ],
+     "registered_us": 157333,
+     "source": "arbiter",
+     "start_us": 180273,
+     "wire_symbol": 3
+    },
+    {
+     "delivered_us": 180785,
+     "end_us": 180785,
+     "id": "fb2.16",
+     "kind": "feedback",
+     "path": null,
+     "receivers": [
+      "leader2"
+     ],
+     "registered_us": 167333,
+     "source": "arbiter",
+     "start_us": 180657,
+     "wire_symbol": 3
+    },
+    {
+     "delivered_us": 189089,
+     "end_us": 189089,
+     "id": "fb2.17",
+     "kind": "feedback",
+     "path": null,
+     "receivers": [
+      "leader2"
+     ],
+     "registered_us": 177333,
+     "source": "arbiter",
+     "start_us": 188961,
+     "wire_symbol": 1
+    },
+    {
+     "delivered_us": 190193,
+     "end_us": 190193,
+     "id": "fb2.18",
+     "kind": "feedback",
+     "path": null,
+     "receivers": [
+      "leader2"
+     ],
+     "registered_us": 187333,
+     "source": "arbiter",
+     "start_us": 190065,
+     "wire_symbol": 1
+    },
+    {
+     "delivered_us": 197461,
+     "end_us": 197461,
+     "id": "fb2.19",
+     "kind": "feedback",
+     "path": null,
+     "receivers": [
+      "leader2"
+     ],
+     "registered_us": 197333,
+     "source": "arbiter",
+     "start_us": 197333,
+     "wire_symbol": 0
+    },
+    {
+     "delivered_us": 207461,
+     "end_us": 207461,
+     "id": "fb2.20",
+     "kind": "feedback",
+     "path": null,
+     "receivers": [
+      "leader2"
+     ],
+     "registered_us": 207333,
+     "source": "arbiter",
+     "start_us": 207333,
+     "wire_symbol": 0
+    },
+    {
+     "delivered_us": 176785,
+     "end_us": 176785,
+     "id": "t91.ack",
+     "kind": "ack",
+     "path": null,
+     "receivers": [
+      "bg2"
+     ],
+     "registered_us": 127617,
+     "source": "sink",
+     "start_us": 176665,
+     "wire_symbol": 0
+    },
+    {
+     "delivered_us": 176905,
+     "end_us": 176905,
+     "id": "t92.grant",
+     "kind": "grant",
+     "path": null,
+     "receivers": [
+      "bg3"
+     ],
+     "registered_us": 130169,
+     "source": "arbiter",
+     "start_us": 176785,
+     "wire_symbol": 0
+    },
+    {
+     "delivered_us": 178665,
+     "end_us": 178665,
+     "id": "t92.data",
+     "kind": "data",
+     "path": null,
+     "receivers": [
+      "sink"
+     ],
+     "registered_us": 130169,
+     "source": "bg3",
+     "start_us": 176905,
+     "wire_symbol": null
+    },
+    {
+     "delivered_us": 178785,
+     "end_us": 178785,
+     "id": "t92.ack",
+     "kind": "ack",
+     "path": null,
+     "receivers": [
+      "bg3"
+     ],
+     "registered_us": 130169,
+     "source": "sink",
+     "start_us": 178665,
+     "wire_symbol": 0
+    },
+    {
+     "delivered_us": 179161,
+     "end_us": 179161,
+     "id": "t93.grant",
+     "kind": "grant",
+     "path": null,
+     "receivers": [
+      "leader1"
+     ],
+     "registered_us": 136505,
+     "source": "arbiter",
+     "start_us": 179041,
+     "wire_symbol": 0
+    },
+    {
+     "delivered_us": 179385,
+     "end_us": 179385,
+     "id": "t93.data",
+     "kind": "data",
+     "path": "precise",
+     "receivers": [
+      "follower1"
+     ],
+     "registered_us": 136505,
+     "source": "leader1",
+     "start_us": 179161,
+     "wire_symbol": null
+    },
+    {
+     "delivered_us": 179505,
+     "end_us": 179505,
+     "id": "t93.ack",
+     "kind": "ack",
+     "path": null,
+     "receivers": [
+      "leader1"
+     ],
+     "registered_us": 136505,
+     "source": "follower1",
+     "start_us": 179385,
+     "wire_symbol": 0
+    },
+    {
+     "delivered_us": 180913,
+     "end_us": 180913,
+     "id": "t98.req",
+     "kind": "request",
+     "path": null,
+     "receivers": [
+      "arbiter"
+     ],
+     "registered_us": 169082,
+     "source": "leader2",
+     "start_us": 180785,
+     "wire_symbol": 13
+    },
+    {
+     "delivered_us": 181033,
+     "end_us": 181033,
+     "id": "t94.grant",
+     "kind": "grant",
+     "path": null,
+     "receivers": [
+      "bg0"
+     ],
+     "registered_us": 170001,
+     "source": "arbiter",
+     "start_us": 180913,
+     "wire_symbol": 0
+    },
+    {
+     "delivered_us": 182465,
+     "end_us": 182465,
+     "id": "t94.data",
+     "kind": "data",
+     "path": null,
+     "receivers": [
+      "sink"
+     ],
+     "registered_us": 170001,
+     "source": "bg0",
+     "start_us": 181033,
+     "wire_symbol": null
+    },
+    {
+     "delivered_us": 182585,
+     "end_us": 182585,
+     "id": "t94.ack",
+     "kind": "ack",
+     "path": null,
+     "receivers": [
+      "bg0"
+     ],
+     "registered_us": 170001,
+     "source": "sink",
+     "start_us": 182465,
+     "wire_symbol": 0
+    },
+    {
+     "delivered_us": 182705,
+     "end_us": 182705,
+     "id": "t95.grant",
+     "kind": "grant",
+     "path": null,
+     "receivers": [
+      "bg1"
+     ],
+     "registered_us": 170257,
+     "source": "arbiter",
+     "start_us": 182585,
+     "wire_symbol": 0
+    },
+    {
+     "delivered_us": 184857,
+     "end_us": 184857,
+     "id": "t95.data",
+     "kind": "data",
+     "path": null,
+     "receivers": [
+      "sink"
+     ],
+     "registered_us": 170257,
+     "source": "bg1",
+     "start_us": 182705,
+     "wire_symbol": null
+    },
+    {
+     "delivered_us": 184977,
+     "end_us": 184977,
+     "id": "t95.ack",
+     "kind": "ack",
+     "path": null,
+     "receivers": [
+      "bg1"
+     ],
+     "registered_us": 170257,
+     "source": "sink",
+     "start_us": 184857,
+     "wire_symbol": 0
+    },
+    {
+     "delivered_us": 185097,
+     "end_us": 185097,
+     "id": "t96.grant",
+     "kind": "grant",
+     "path": null,
+     "receivers": [
+      "bg2"
+     ],
+     "registered_us": 170385,
+     "source": "arbiter",
+     "start_us": 184977,
+     "wire_symbol": 0
+    },
+    {
+     "delivered_us": 187417,
+     "end_us": 187417,
+     "id": "t96.data",
+     "kind": "data",
+     "path": null,
+     "receivers": [
+      "sink"
+     ],
+     "registered_us": 170385,
+     "source": "bg2",
+     "start_us": 185097,
+     "wire_symbol": null
+    },
+    {
+     "delivered_us": 187537,
+     "end_us": 187537,
+     "id": "t96.ack",
+     "kind": "ack",
+     "path": null,
+     "receivers": [
+      "bg2"
+     ],
+     "registered_us": 170385,
+     "source": "sink",
+     "start_us": 187417,
+     "wire_symbol": 0
+    },
+    {
+     "delivered_us": 187785,
+     "end_us": 187785,
+     "id": "t97.grant",
+     "kind": "grant",
+     "path": null,
+     "receivers": [
+      "bg3"
+     ],
+     "registered_us": 172641,
+     "source": "arbiter",
+     "start_us": 187665,
+     "wire_symbol": 0
+    },
+    {
+     "delivered_us": 188713,
+     "end_us": 188713,
+     "id": "t97.data",
+     "kind": "data",
+     "path": null,
+     "receivers": [
+      "sink"
+     ],
+     "registered_us": 172641,
+     "source": "bg3",
+     "start_us": 187785,
+     "wire_symbol": null
+    },
+    {
+     "delivered_us": 188833,
+     "end_us": 188833,
+     "id": "t97.ack",
+     "kind": "ack",
+     "path": null,
+     "receivers": [
+      "bg3"
+     ],
+     "registered_us": 172641,
+     "source": "sink",
+     "start_us": 188713,
+     "wire_symbol": 0
+    },
+    {
+     "delivered_us": 189337,
+     "end_us": 189337,
+     "id": "t98.grant",
+     "kind": "grant",
+     "path": null,
+     "receivers": [
+      "leader2"
+     ],
+     "registered_us": 180913,
+     "source": "arbiter",
+     "start_us": 189217,
+     "wire_symbol": 0
+    },
+    {
+     "delivered_us": 189561,
+     "end_us": 189561,
+     "id": "t98.data",
+     "kind": "data",
+     "path": "precise",
+     "receivers": [
+      "follower2"
+     ],
+     "registered_us": 180913,
+     "source": "leader2",
+     "start_us": 189337,
+     "wire_symbol": null
+    },
+    {
+     "delivered_us": 189681,
+     "end_us": 189681,
+     "id": "t98.ack",
+     "kind": "ack",
+     "path": null,
+     "receivers": [
+      "leader2"
+     ],
+     "registered_us": 180913,
+     "source": "follower2",
+     "start_us": 189561,
+     "wire_symbol": 0
+    },
+    {
+     "delivered_us": 189809,
+     "end_us": 189809,
+     "id": "t99.req",
+     "kind": "request",
+     "path": null,
+     "receivers": [
+      "arbiter"
+     ],
+     "registered_us": 182460,
+     "source": "leader0",
+     "start_us": 189681,
+     "wire_symbol": 13
+    },
+    {
+     "delivered_us": 190065,
+     "end_us": 190065,
+     "id": "t100.req",
+     "kind": "request",
+     "path": null,
+     "receivers": [
+      "arbiter"
+     ],
+     "registered_us": 185857,
+     "source": "leader1",
+     "start_us": 189937,
+     "wire_symbol": 13
+    },
+    {
+     "delivered_us": 190313,
+     "end_us": 190313,
+     "id": "t99.grant",
+     "kind": "grant",
+     "path": null,
+     "receivers": [
+      "leader0"
+     ],
+     "registered_us": 189809,
+     "source": "arbiter",
+     "start_us": 190193,
+     "wire_symbol": 0
+    },
+    {
+     "delivered_us": 190537,
+     "end_us": 190537,
+     "id": "t99.data",
+     "kind": "data",
+     "path": "precise",
+     "receivers": [
+      "follower0"
+     ],
+     "registered_us": 189809,
+     "source": "leader0",
+     "start_us": 190313,
+     "wire_symbol": null
+    },
+    {
+     "delivered_us": 190657,
+     "end_us": 190657,
+     "id": "t99.ack",
+     "kind": "ack",
+     "path": null,
+     "receivers": [
+      "leader0"
+     ],
+     "registered_us": 189809,
+     "source": "follower0",
+     "start_us": 190537,
+     "wire_symbol": 0
+    },
+    {
+     "delivered_us": 190777,
+     "end_us": 190777,
+     "id": "t100.grant",
+     "kind": "grant",
+     "path": null,
+     "receivers": [
+      "leader1"
+     ],
+     "registered_us": 190065,
+     "source": "arbiter",
+     "start_us": 190657,
+     "wire_symbol": 0
+    },
+    {
+     "delivered_us": 191001,
+     "end_us": 191001,
+     "id": "t100.data",
+     "kind": "data",
+     "path": "precise",
+     "receivers": [
+      "follower1"
+     ],
+     "registered_us": 190065,
+     "source": "leader1",
+     "start_us": 190777,
+     "wire_symbol": null
+    },
+    {
+     "delivered_us": 191121,
+     "end_us": 191121,
+     "id": "t100.ack",
+     "kind": "ack",
+     "path": null,
+     "receivers": [
+      "leader1"
+     ],
+     "registered_us": 190065,
+     "source": "follower1",
+     "start_us": 191001,
+     "wire_symbol": 0
+    },
+    {
+     "delivered_us": 192547,
+     "end_us": 192547,
+     "id": "t101.req",
+     "kind": "request",
+     "path": null,
+     "receivers": [
+      "arbiter"
+     ],
+     "registered_us": 192419,
+     "source": "leader0",
+     "start_us": 192419,
+     "wire_symbol": 13
+    },
+    {
+     "delivered_us": 192667,
+     "end_us": 192667,
+     "id": "t101.grant",
+     "kind": "grant",
+     "path": null,
+     "receivers": [
+      "leader0"
+     ],
+     "registered_us": 192547,
+     "source": "arbiter",
+     "start_us": 192547,
+     "wire_symbol": 0
+    },
+    {
+     "delivered_us": 192891,
+     "end_us": 192891,
+     "id": "t101.data",
+     "kind": "data",
+     "path": "precise",
+     "receivers": [
+      "follower0"
+     ],
+     "registered_us": 192547,
+     "source": "leader0",
+     "start_us": 192667,
+     "wire_symbol": null
+    },
+    {
+     "delivered_us": 193011,
+     "end_us": 193011,
+     "id": "t101.ack",
+     "kind": "ack",
+     "path": null,
+     "receivers": [
+      "leader0"
+     ],
+     "registered_us": 192547,
+     "source": "follower0",
+     "start_us": 192891,
+     "wire_symbol": 0
+    },
+    {
+     "delivered_us": 195949,
+     "end_us": 195949,
+     "id": "t102.req",
+     "kind": "request",
+     "path": null,
+     "receivers": [
+      "arbiter"
+     ],
+     "registered_us": 195821,
+     "source": "leader1",
+     "start_us": 195821,
+     "wire_symbol": 13
+    },
+    {
+     "delivered_us": 196069,
+     "end_us": 196069,
+     "id": "t102.grant",
+     "kind": "grant",
+     "path": null,
+     "receivers": [
+      "leader1"
+     ],
+     "registered_us": 195949,
+     "source": "arbiter",
+     "start_us": 195949,
+     "wire_symbol": 0
+    },
+    {
+     "delivered_us": 196293,
+     "end_us": 196293,
+     "id": "t102.data",
+     "kind": "data",
+     "path": "precise",
+     "receivers": [
+      "follower1"
+     ],
+     "registered_us": 195949,
+     "source": "leader1",
+     "start_us": 196069,
+     "wire_symbol": null
+    },
+    {
+     "delivered_us": 196413,
+     "end_us": 196413,
+     "id": "t102.ack",
+     "kind": "ack",
+     "path": null,
+     "receivers": [
+      "leader1"
+     ],
+     "registered_us": 195949,
+     "source": "follower1",
+     "start_us": 196293,
+     "wire_symbol": 0
+    },
+    {
+     "delivered_us": 199214,
+     "end_us": 199214,
+     "id": "t103.req",
+     "kind": "request",
+     "path": null,
+     "receivers": [
+      "arbiter"
+     ],
+     "registered_us": 199086,
+     "source": "leader2",
+     "start_us": 199086,
+     "wire_symbol": 13
+    },
+    {
+     "delivered_us": 199334,
+     "end_us": 199334,
+     "id": "t103.grant",
+     "kind": "grant",
+     "path": null,
+     "receivers": [
+      "leader2"
+     ],
+     "registered_us": 199214,
+     "source": "arbiter",
+     "start_us": 199214,
+     "wire_symbol": 0
+    },
+    {
+     "delivered_us": 199558,
+     "end_us": 199558,
+     "id": "t103.data",
+     "kind": "data",
+     "path": "precise",
+     "receivers": [
+      "follower2"
+     ],
+     "registered_us": 199214,
+     "source": "leader2",
+     "start_us": 199334,
+     "wire_symbol": null
+    },
+    {
+     "delivered_us": 199678,
+     "end_us": 199678,
+     "id": "t103.ack",
+     "kind": "ack",
+     "path": null,
+     "receivers": [
+      "leader2"
+     ],
+     "registered_us": 199214,
+     "source": "follower2",
+     "start_us": 199558,
+     "wire_symbol": 0
+    },
+    {
+     "delivered_us": 202604,
+     "end_us": 202604,
+     "id": "t104.req",
+     "kind": "request",
+     "path": null,
+     "receivers": [
+      "arbiter"
+     ],
+     "registered_us": 202476,
+     "source": "leader0",
+     "start_us": 202476,
+     "wire_symbol": 13
+    },
+    {
+     "delivered_us": 202724,
+     "end_us": 202724,
+     "id": "t104.grant",
+     "kind": "grant",
+     "path": null,
+     "receivers": [
+      "leader0"
+     ],
+     "registered_us": 202604,
+     "source": "arbiter",
+     "start_us": 202604,
+     "wire_symbol": 0
+    },
+    {
+     "delivered_us": 202948,
+     "end_us": 202948,
+     "id": "t104.data",
+     "kind": "data",
+     "path": "precise",
+     "receivers": [
+      "follower0"
+     ],
+     "registered_us": 202604,
+     "source": "leader0",
+     "start_us": 202724,
+     "wire_symbol": null
+    },
+    {
+     "delivered_us": 203068,
+     "end_us": 203068,
+     "id": "t104.ack",
+     "kind": "ack",
+     "path": null,
+     "receivers": [
+      "leader0"
+     ],
+     "registered_us": 202604,
+     "source": "follower0",
+     "start_us": 202948,
+     "wire_symbol": 0
+    },
+    {
+     "delivered_us": 205865,
+     "end_us": 205865,
+     "id": "t105.req",
+     "kind": "request",
+     "path": null,
+     "receivers": [
+      "arbiter"
+     ],
+     "registered_us": 205737,
+     "source": "leader1",
+     "start_us": 205737,
+     "wire_symbol": 13
+    },
+    {
+     "delivered_us": 205985,
+     "end_us": 205985,
+     "id": "t105.grant",
+     "kind": "grant",
+     "path": null,
+     "receivers": [
+      "leader1"
+     ],
+     "registered_us": 205865,
+     "source": "arbiter",
+     "start_us": 205865,
+     "wire_symbol": 0
+    },
+    {
+     "delivered_us": 206209,
+     "end_us": 206209,
+     "id": "t105.data",
+     "kind": "data",
+     "path": "precise",
+     "receivers": [
+      "follower1"
+     ],
+     "registered_us": 205865,
+     "source": "leader1",
+     "start_us": 205985,
+     "wire_symbol": null
+    },
+    {
+     "delivered_us": 206329,
+     "end_us": 206329,
+     "id": "t105.ack",
+     "kind": "ack",
+     "path": null,
+     "receivers": [
+      "leader1"
+     ],
+     "registered_us": 205865,
+     "source": "follower1",
+     "start_us": 206209,
+     "wire_symbol": 0
+    },
+    {
+     "delivered_us": 209274,
+     "end_us": 209274,
+     "id": "t106.req",
+     "kind": "request",
+     "path": null,
+     "receivers": [
+      "arbiter"
+     ],
+     "registered_us": 209146,
+     "source": "leader2",
+     "start_us": 209146,
+     "wire_symbol": 13
+    },
+    {
+     "delivered_us": 209394,
+     "end_us": 209394,
+     "id": "t106.grant",
+     "kind": "grant",
+     "path": null,
+     "receivers": [
+      "leader2"
+     ],
+     "registered_us": 209274,
+     "source": "arbiter",
+     "start_us": 209274,
+     "wire_symbol": 0
+    },
+    {
+     "delivered_us": 209618,
+     "end_us": 209618,
+     "id": "t106.data",
+     "kind": "data",
+     "path": "precise",
+     "receivers": [
+      "follower2"
+     ],
+     "registered_us": 209274,
+     "source": "leader2",
+     "start_us": 209394,
+     "wire_symbol": null
+    },
+    {
+     "delivered_us": 209738,
+     "end_us": 209738,
+     "id": "t106.ack",
+     "kind": "ack",
+     "path": null,
+     "receivers": [
+      "leader2"
+     ],
+     "registered_us": 209274,
+     "source": "follower2",
+     "start_us": 209618,
+     "wire_symbol": 0
+    }
+   ],
+   "sensing_frames": [
+    {
+     "action": "precise",
+     "bin": "bright-blurred-clean",
+     "delivered": [
+      190537,
+      "precise"
+     ],
+     "errors_mm": {
+      "fast": 0.016289519517158624,
+      "precise": -0.00013809845086143469,
+      "refine": 0.0014093601607783057
+     },
+     "failed": [],
+     "frame": 18,
+     "group": 0,
+     "published": [
+      [
+       182460,
+       "precise"
+      ]
+     ],
+     "record": 583,
+     "sample_us": 181666,
+     "service_us": {
+      "fast": 30,
+      "precise": 794,
+      "refine": 214
+     },
+     "true_mm": 2094.202246298522,
+     "view": {
+      "cpu_backlog_us": 0,
+      "feedback": [
+       3,
+       180401,
+       180529
+      ],
+      "grant_delays_us": [
+       1896,
+       13874,
+       16101,
+       42715,
+       70417
+      ],
+      "queue_us": null
+     }
+    },
+    {
+     "action": "precise",
+     "bin": "bright-blurred-clean",
+     "delivered": [
+      192891,
+      "precise"
+     ],
+     "errors_mm": {
+      "fast": 0.6643405409813568,
+      "precise": 0.0001727755952742882,
+      "refine": 0.0003488418533379445
+     },
+     "failed": [],
+     "frame": 19,
+     "group": 0,
+     "published": [
+      [
+       192419,
+       "precise"
+      ]
+     ],
+     "record": 588,
+     "sample_us": 191666,
+     "service_us": {
+      "fast": 32,
+      "precise": 753,
+      "refine": 232
+     },
+     "true_mm": 2099.682813727972,
+     "view": {
+      "cpu_backlog_us": 0,
+      "feedback": [
+       0,
+       191121,
+       191249
+      ],
+      "grant_delays_us": [
+       1896,
+       13874,
+       16101,
+       42715,
+       70417,
+       7853
+      ],
+      "queue_us": null
+     }
+    },
+    {
+     "action": "precise",
+     "bin": "bright-blurred-clean",
+     "delivered": [
+      202948,
+      "precise"
+     ],
+     "errors_mm": {
+      "fast": -0.5133257763950496,
+      "precise": -0.000581446422074805,
+      "refine": -7.803450807841728e-05
+     },
+     "failed": [],
+     "frame": 20,
+     "group": 0,
+     "published": [
+      [
+       202476,
+       "precise"
+      ]
+     ],
+     "record": 584,
+     "sample_us": 201666,
+     "service_us": {
+      "fast": 29,
+      "precise": 810,
+      "refine": 242
+     },
+     "true_mm": 2105.176701520998,
+     "view": {
+      "cpu_backlog_us": 0,
+      "feedback": [
+       0,
+       200666,
+       200794
+      ],
+      "grant_delays_us": [
+       1896,
+       13874,
+       16101,
+       42715,
+       70417,
+       7853,
+       248
+      ],
+      "queue_us": null
+     }
+    }
+   ],
+   "transactions": [
+    {
+     "ack_us": 190657,
+     "data_end_us": 190537,
+     "data_start_us": 190313,
+     "frame": 18,
+     "grant_us": 190313,
+     "id": 99,
+     "payload": 13,
+     "request_ready_us": 182460,
+     "request_start_us": 189681,
+     "station": "leader0"
+    },
+    {
+     "ack_us": 193011,
+     "data_end_us": 192891,
+     "data_start_us": 192667,
+     "frame": 19,
+     "grant_us": 192667,
+     "id": 101,
+     "payload": 13,
+     "request_ready_us": 192419,
+     "request_start_us": 192419,
+     "station": "leader0"
+    },
+    {
+     "ack_us": 203068,
+     "data_end_us": 202948,
+     "data_start_us": 202724,
+     "frame": 20,
+     "grant_us": 202724,
+     "id": 104,
+     "payload": 13,
+     "request_ready_us": 202476,
+     "request_start_us": 202476,
+     "station": "leader0"
+    }
+   ]
+  },
+  "r0_silent": {
+   "control": [
+    {
+     "e_p": 2.430345475032027,
+     "e_v": 35.5107058146416,
+     "estimate_mm": 2087.6009959271564,
+     "group": 0,
+     "latest_sample_us": 151666,
+     "t_us": 170000,
+     "tick": 17,
+     "u": 621.0685274740147
+    },
+    {
+     "e_p": 2.76860901830878,
+     "e_v": 32.14200284063941,
+     "estimate_mm": 2092.9058945740144,
+     "group": 0,
+     "latest_sample_us": 151666,
+     "t_us": 180000,
+     "tick": 18,
+     "u": 481.71419627614085
+    },
+    {
+     "e_p": 3.0758254690144895,
+     "e_v": 29.30128730047454,
+     "estimate_mm": 2098.7379051864004,
+     "group": 0,
+     "latest_sample_us": 181666,
+     "t_us": 190000,
+     "tick": 19,
+     "u": 765.0143655630204
+    },
+    {
+     "e_p": 3.3357210886761095,
+     "e_v": 22.67783663190164,
+     "estimate_mm": 2104.275571897247,
+     "group": 0,
+     "latest_sample_us": 191666,
+     "t_us": 200000,
+     "tick": 20,
+     "u": 703.9666298571121
+    },
+    {
+     "e_p": 3.5236154730871476,
+     "e_v": 14.901040250299047,
+     "estimate_mm": 2109.7701212474685,
+     "group": 0,
+     "latest_sample_us": 201666,
+     "t_us": 210000,
+     "tick": 21,
+     "u": 529.2101894925572
+    },
+    {
+     "e_p": 3.6426407266658316,
+     "e_v": 8.904010465451279,
+     "estimate_mm": 2115.27147433093,
+     "group": 0,
+     "latest_sample_us": 211666,
+     "t_us": 220000,
+     "tick": 22,
+     "u": 413.1231366534133
+    }
+   ],
+   "cost": 1.1262804280154166,
+   "frames": [
+    {
+     "delivered_us": 178713,
+     "end_us": 178713,
+     "id": "t95.data",
+     "kind": "data",
+     "path": null,
+     "receivers": [
+      "sink"
+     ],
+     "registered_us": 163905,
+     "source": "bg1",
+     "start_us": 176561,
+     "wire_symbol": null
+    },
+    {
+     "delivered_us": 178833,
+     "end_us": 178833,
+     "id": "t95.ack",
+     "kind": "ack",
+     "path": null,
+     "receivers": [
+      "bg1"
+     ],
+     "registered_us": 163905,
+     "source": "sink",
+     "start_us": 178713,
+     "wire_symbol": 0
+    },
+    {
+     "delivered_us": 178953,
+     "end_us": 178953,
+     "id": "t96.grant",
+     "kind": "grant",
+     "path": null,
+     "receivers": [
+      "bg2"
+     ],
+     "registered_us": 164033,
+     "source": "arbiter",
+     "start_us": 178833,
+     "wire_symbol": 0
+    },
+    {
+     "delivered_us": 181273,
+     "end_us": 181273,
+     "id": "t96.data",
+     "kind": "data",
+     "path": null,
+     "receivers": [
+      "sink"
+     ],
+     "registered_us": 164033,
+     "source": "bg2",
+     "start_us": 178953,
+     "wire_symbol": null
+    },
+    {
+     "delivered_us": 181393,
+     "end_us": 181393,
+     "id": "t96.ack",
+     "kind": "ack",
+     "path": null,
+     "receivers": [
+      "bg2"
+     ],
+     "registered_us": 164033,
+     "source": "sink",
+     "start_us": 181273,
+     "wire_symbol": 0
+    },
+    {
+     "delivered_us": 181513,
+     "end_us": 181513,
+     "id": "t97.grant",
+     "kind": "grant",
+     "path": null,
+     "receivers": [
+      "bg3"
+     ],
+     "registered_us": 164161,
+     "source": "arbiter",
+     "start_us": 181393,
+     "wire_symbol": 0
+    },
+    {
+     "delivered_us": 182441,
+     "end_us": 182441,
+     "id": "t97.data",
+     "kind": "data",
+     "path": null,
+     "receivers": [
+      "sink"
+     ],
+     "registered_us": 164161,
+     "source": "bg3",
+     "start_us": 181513,
+     "wire_symbol": null
+    },
+    {
+     "delivered_us": 182561,
+     "end_us": 182561,
+     "id": "t97.ack",
+     "kind": "ack",
+     "path": null,
+     "receivers": [
+      "bg3"
+     ],
+     "registered_us": 164161,
+     "source": "sink",
+     "start_us": 182441,
+     "wire_symbol": 0
+    },
+    {
+     "delivered_us": 182681,
+     "end_us": 182681,
+     "id": "t98.grant",
+     "kind": "grant",
+     "path": null,
+     "receivers": [
+      "leader2"
+     ],
+     "registered_us": 164289,
+     "source": "arbiter",
+     "start_us": 182561,
+     "wire_symbol": 0
+    },
+    {
+     "delivered_us": 182905,
+     "end_us": 182905,
+     "id": "t98.data",
+     "kind": "data",
+     "path": "precise",
+     "receivers": [
+      "follower2"
+     ],
+     "registered_us": 164289,
+     "source": "leader2",
+     "start_us": 182681,
+     "wire_symbol": null
+    },
+    {
+     "delivered_us": 183025,
+     "end_us": 183025,
+     "id": "t98.ack",
+     "kind": "ack",
+     "path": null,
+     "receivers": [
+      "leader2"
+     ],
+     "registered_us": 164289,
+     "source": "follower2",
+     "start_us": 182905,
+     "wire_symbol": 0
+    },
+    {
+     "delivered_us": 183153,
+     "end_us": 183153,
+     "id": "t100.req",
+     "kind": "request",
+     "path": null,
+     "receivers": [
+      "arbiter"
+     ],
+     "registered_us": 175765,
+     "source": "leader1",
+     "start_us": 183025,
+     "wire_symbol": 13
+    },
+    {
+     "delivered_us": 183273,
+     "end_us": 183273,
+     "id": "t99.grant",
+     "kind": "grant",
+     "path": null,
+     "receivers": [
+      "leader0"
+     ],
+     "registered_us": 176441,
+     "source": "arbiter",
+     "start_us": 183153,
+     "wire_symbol": 0
+    },
+    {
+     "delivered_us": 183497,
+     "end_us": 183497,
+     "id": "t99.data",
+     "kind": "data",
+     "path": "precise",
+     "receivers": [
+      "follower0"
+     ],
+     "registered_us": 176441,
+     "source": "leader0",
+     "start_us": 183273,
+     "wire_symbol": null
+    },
+    {
+     "delivered_us": 183617,
+     "end_us": 183617,
+     "id": "t99.ack",
+     "kind": "ack",
+     "path": null,
+     "receivers": [
+      "leader0"
+     ],
+     "registered_us": 176441,
+     "source": "follower0",
+     "start_us": 183497,
+     "wire_symbol": 0
+    },
+    {
+     "delivered_us": 183737,
+     "end_us": 183737,
+     "id": "t100.grant",
+     "kind": "grant",
+     "path": null,
+     "receivers": [
+      "leader1"
+     ],
+     "registered_us": 183153,
+     "source": "arbiter",
+     "start_us": 183617,
+     "wire_symbol": 0
+    },
+    {
+     "delivered_us": 183961,
+     "end_us": 183961,
+     "id": "t100.data",
+     "kind": "data",
+     "path": "precise",
+     "receivers": [
+      "follower1"
+     ],
+     "registered_us": 183153,
+     "source": "leader1",
+     "start_us": 183737,
+     "wire_symbol": null
+    },
+    {
+     "delivered_us": 184081,
+     "end_us": 184081,
+     "id": "t100.ack",
+     "kind": "ack",
+     "path": null,
+     "receivers": [
+      "leader1"
+     ],
+     "registered_us": 183153,
+     "source": "follower1",
+     "start_us": 183961,
+     "wire_symbol": 0
+    },
+    {
+     "delivered_us": 185985,
+     "end_us": 185985,
+     "id": "t101.req",
+     "kind": "request",
+     "path": null,
+     "receivers": [
+      "arbiter"
+     ],
+     "registered_us": 185857,
+     "source": "leader1",
+     "start_us": 185857,
+     "wire_symbol": 13
+    },
+    {
+     "delivered_us": 186105,
+     "end_us": 186105,
+     "id": "t101.grant",
+     "kind": "grant",
+     "path": null,
+     "receivers": [
+      "leader1"
+     ],
+     "registered_us": 185985,
+     "source": "arbiter",
+     "start_us": 185985,
+     "wire_symbol": 0
+    },
+    {
+     "delivered_us": 186329,
+     "end_us": 186329,
+     "id": "t101.data",
+     "kind": "data",
+     "path": "precise",
+     "receivers": [
+      "follower1"
+     ],
+     "registered_us": 185985,
+     "source": "leader1",
+     "start_us": 186105,
+     "wire_symbol": null
+    },
+    {
+     "delivered_us": 186449,
+     "end_us": 186449,
+     "id": "t101.ack",
+     "kind": "ack",
+     "path": null,
+     "receivers": [
+      "leader1"
+     ],
+     "registered_us": 185985,
+     "source": "follower1",
+     "start_us": 186329,
+     "wire_symbol": 0
+    },
+    {
+     "delivered_us": 189254,
+     "end_us": 189254,
+     "id": "t102.req",
+     "kind": "request",
+     "path": null,
+     "receivers": [
+      "arbiter"
+     ],
+     "registered_us": 189126,
+     "source": "leader2",
+     "start_us": 189126,
+     "wire_symbol": 13
+    },
+    {
+     "delivered_us": 189374,
+     "end_us": 189374,
+     "id": "t102.grant",
+     "kind": "grant",
+     "path": null,
+     "receivers": [
+      "leader2"
+     ],
+     "registered_us": 189254,
+     "source": "arbiter",
+     "start_us": 189254,
+     "wire_symbol": 0
+    },
+    {
+     "delivered_us": 189598,
+     "end_us": 189598,
+     "id": "t102.data",
+     "kind": "data",
+     "path": "precise",
+     "receivers": [
+      "follower2"
+     ],
+     "registered_us": 189254,
+     "source": "leader2",
+     "start_us": 189374,
+     "wire_symbol": null
+    },
+    {
+     "delivered_us": 189718,
+     "end_us": 189718,
+     "id": "t102.ack",
+     "kind": "ack",
+     "path": null,
+     "receivers": [
+      "leader2"
+     ],
+     "registered_us": 189254,
+     "source": "follower2",
+     "start_us": 189598,
+     "wire_symbol": 0
+    },
+    {
+     "delivered_us": 192547,
+     "end_us": 192547,
+     "id": "t103.req",
+     "kind": "request",
+     "path": null,
+     "receivers": [
+      "arbiter"
+     ],
+     "registered_us": 192419,
+     "source": "leader0",
+     "start_us": 192419,
+     "wire_symbol": 13
+    },
+    {
+     "delivered_us": 192667,
+     "end_us": 192667,
+     "id": "t103.grant",
+     "kind": "grant",
+     "path": null,
+     "receivers": [
+      "leader0"
+     ],
+     "registered_us": 192547,
+     "source": "arbiter",
+     "start_us": 192547,
+     "wire_symbol": 0
+    },
+    {
+     "delivered_us": 192891,
+     "end_us": 192891,
+     "id": "t103.data",
+     "kind": "data",
+     "path": "precise",
+     "receivers": [
+      "follower0"
+     ],
+     "registered_us": 192547,
+     "source": "leader0",
+     "start_us": 192667,
+     "wire_symbol": null
+    },
+    {
+     "delivered_us": 193011,
+     "end_us": 193011,
+     "id": "t103.ack",
+     "kind": "ack",
+     "path": null,
+     "receivers": [
+      "leader0"
+     ],
+     "registered_us": 192547,
+     "source": "follower0",
+     "start_us": 192891,
+     "wire_symbol": 0
+    },
+    {
+     "delivered_us": 195949,
+     "end_us": 195949,
+     "id": "t104.req",
+     "kind": "request",
+     "path": null,
+     "receivers": [
+      "arbiter"
+     ],
+     "registered_us": 195821,
+     "source": "leader1",
+     "start_us": 195821,
+     "wire_symbol": 13
+    },
+    {
+     "delivered_us": 196069,
+     "end_us": 196069,
+     "id": "t104.grant",
+     "kind": "grant",
+     "path": null,
+     "receivers": [
+      "leader1"
+     ],
+     "registered_us": 195949,
+     "source": "arbiter",
+     "start_us": 195949,
+     "wire_symbol": 0
+    },
+    {
+     "delivered_us": 196293,
+     "end_us": 196293,
+     "id": "t104.data",
+     "kind": "data",
+     "path": "precise",
+     "receivers": [
+      "follower1"
+     ],
+     "registered_us": 195949,
+     "source": "leader1",
+     "start_us": 196069,
+     "wire_symbol": null
+    },
+    {
+     "delivered_us": 196413,
+     "end_us": 196413,
+     "id": "t104.ack",
+     "kind": "ack",
+     "path": null,
+     "receivers": [
+      "leader1"
+     ],
+     "registered_us": 195949,
+     "source": "follower1",
+     "start_us": 196293,
+     "wire_symbol": 0
+    },
+    {
+     "delivered_us": 199214,
+     "end_us": 199214,
+     "id": "t105.req",
+     "kind": "request",
+     "path": null,
+     "receivers": [
+      "arbiter"
+     ],
+     "registered_us": 199086,
+     "source": "leader2",
+     "start_us": 199086,
+     "wire_symbol": 13
+    },
+    {
+     "delivered_us": 199334,
+     "end_us": 199334,
+     "id": "t105.grant",
+     "kind": "grant",
+     "path": null,
+     "receivers": [
+      "leader2"
+     ],
+     "registered_us": 199214,
+     "source": "arbiter",
+     "start_us": 199214,
+     "wire_symbol": 0
+    },
+    {
+     "delivered_us": 199558,
+     "end_us": 199558,
+     "id": "t105.data",
+     "kind": "data",
+     "path": "precise",
+     "receivers": [
+      "follower2"
+     ],
+     "registered_us": 199214,
+     "source": "leader2",
+     "start_us": 199334,
+     "wire_symbol": null
+    },
+    {
+     "delivered_us": 199678,
+     "end_us": 199678,
+     "id": "t105.ack",
+     "kind": "ack",
+     "path": null,
+     "receivers": [
+      "leader2"
+     ],
+     "registered_us": 199214,
+     "source": "follower2",
+     "start_us": 199558,
+     "wire_symbol": 0
+    },
+    {
+     "delivered_us": 202604,
+     "end_us": 202604,
+     "id": "t106.req",
+     "kind": "request",
+     "path": null,
+     "receivers": [
+      "arbiter"
+     ],
+     "registered_us": 202476,
+     "source": "leader0",
+     "start_us": 202476,
+     "wire_symbol": 13
+    },
+    {
+     "delivered_us": 202724,
+     "end_us": 202724,
+     "id": "t106.grant",
+     "kind": "grant",
+     "path": null,
+     "receivers": [
+      "leader0"
+     ],
+     "registered_us": 202604,
+     "source": "arbiter",
+     "start_us": 202604,
+     "wire_symbol": 0
+    },
+    {
+     "delivered_us": 202948,
+     "end_us": 202948,
+     "id": "t106.data",
+     "kind": "data",
+     "path": "precise",
+     "receivers": [
+      "follower0"
+     ],
+     "registered_us": 202604,
+     "source": "leader0",
+     "start_us": 202724,
+     "wire_symbol": null
+    },
+    {
+     "delivered_us": 203068,
+     "end_us": 203068,
+     "id": "t106.ack",
+     "kind": "ack",
+     "path": null,
+     "receivers": [
+      "leader0"
+     ],
+     "registered_us": 202604,
+     "source": "follower0",
+     "start_us": 202948,
+     "wire_symbol": 0
+    },
+    {
+     "delivered_us": 205865,
+     "end_us": 205865,
+     "id": "t107.req",
+     "kind": "request",
+     "path": null,
+     "receivers": [
+      "arbiter"
+     ],
+     "registered_us": 205737,
+     "source": "leader1",
+     "start_us": 205737,
+     "wire_symbol": 13
+    },
+    {
+     "delivered_us": 205985,
+     "end_us": 205985,
+     "id": "t107.grant",
+     "kind": "grant",
+     "path": null,
+     "receivers": [
+      "leader1"
+     ],
+     "registered_us": 205865,
+     "source": "arbiter",
+     "start_us": 205865,
+     "wire_symbol": 0
+    },
+    {
+     "delivered_us": 206209,
+     "end_us": 206209,
+     "id": "t107.data",
+     "kind": "data",
+     "path": "precise",
+     "receivers": [
+      "follower1"
+     ],
+     "registered_us": 205865,
+     "source": "leader1",
+     "start_us": 205985,
+     "wire_symbol": null
+    },
+    {
+     "delivered_us": 206329,
+     "end_us": 206329,
+     "id": "t107.ack",
+     "kind": "ack",
+     "path": null,
+     "receivers": [
+      "leader1"
+     ],
+     "registered_us": 205865,
+     "source": "follower1",
+     "start_us": 206209,
+     "wire_symbol": 0
+    },
+    {
+     "delivered_us": 209274,
+     "end_us": 209274,
+     "id": "t108.req",
+     "kind": "request",
+     "path": null,
+     "receivers": [
+      "arbiter"
+     ],
+     "registered_us": 209146,
+     "source": "leader2",
+     "start_us": 209146,
+     "wire_symbol": 13
+    },
+    {
+     "delivered_us": 209394,
+     "end_us": 209394,
+     "id": "t108.grant",
+     "kind": "grant",
+     "path": null,
+     "receivers": [
+      "leader2"
+     ],
+     "registered_us": 209274,
+     "source": "arbiter",
+     "start_us": 209274,
+     "wire_symbol": 0
+    },
+    {
+     "delivered_us": 209618,
+     "end_us": 209618,
+     "id": "t108.data",
+     "kind": "data",
+     "path": "precise",
+     "receivers": [
+      "follower2"
+     ],
+     "registered_us": 209274,
+     "source": "leader2",
+     "start_us": 209394,
+     "wire_symbol": null
+    },
+    {
+     "delivered_us": 209738,
+     "end_us": 209738,
+     "id": "t108.ack",
+     "kind": "ack",
+     "path": null,
+     "receivers": [
+      "leader2"
+     ],
+     "registered_us": 209274,
+     "source": "follower2",
+     "start_us": 209618,
+     "wire_symbol": 0
+    }
+   ],
+   "sensing_frames": [
+    {
+     "action": "precise",
+     "bin": "bright-blurred-clean",
+     "delivered": [
+      183497,
+      "precise"
+     ],
+     "errors_mm": {
+      "fast": 0.016289519517158624,
+      "precise": -0.00013809845086143469,
+      "refine": 0.0014093601607783057
+     },
+     "failed": [],
+     "frame": 18,
+     "group": 0,
+     "published": [
+      [
+       182460,
+       "precise"
+      ]
+     ],
+     "record": 583,
+     "sample_us": 181666,
+     "service_us": {
+      "fast": 30,
+      "precise": 794,
+      "refine": 214
+     },
+     "true_mm": 2094.202246298522,
+     "view": {
+      "cpu_backlog_us": 0,
+      "feedback": null,
+      "grant_delays_us": [
+       1768,
+       13362,
+       14821,
+       39643,
+       67849
+      ],
+      "queue_us": null
+     }
+    },
+    {
+     "action": "precise",
+     "bin": "bright-blurred-clean",
+     "delivered": [
+      192891,
+      "precise"
+     ],
+     "errors_mm": {
+      "fast": 0.6643405409813568,
+      "precise": 0.0001727755952742882,
+      "refine": 0.0003488418533379445
+     },
+     "failed": [],
+     "frame": 19,
+     "group": 0,
+     "published": [
+      [
+       192419,
+       "precise"
+      ]
+     ],
+     "record": 588,
+     "sample_us": 191666,
+     "service_us": {
+      "fast": 32,
+      "precise": 753,
+      "refine": 232
+     },
+     "true_mm": 2099.682813727972,
+     "view": {
+      "cpu_backlog_us": 0,
+      "feedback": null,
+      "grant_delays_us": [
+       1768,
+       13362,
+       14821,
+       39643,
+       67849,
+       20807
+      ],
+      "queue_us": null
+     }
+    },
+    {
+     "action": "precise",
+     "bin": "bright-blurred-clean",
+     "delivered": [
+      202948,
+      "precise"
+     ],
+     "errors_mm": {
+      "fast": -0.5133257763950496,
+      "precise": -0.000581446422074805,
+      "refine": -7.803450807841728e-05
+     },
+     "failed": [],
+     "frame": 20,
+     "group": 0,
+     "published": [
+      [
+       202476,
+       "precise"
+      ]
+     ],
+     "record": 584,
+     "sample_us": 201666,
+     "service_us": {
+      "fast": 29,
+      "precise": 810,
+      "refine": 242
+     },
+     "true_mm": 2105.176701520998,
+     "view": {
+      "cpu_backlog_us": 0,
+      "feedback": null,
+      "grant_delays_us": [
+       1768,
+       13362,
+       14821,
+       39643,
+       67849,
+       20807,
+       248
+      ],
+      "queue_us": null
+     }
+    }
+   ],
+   "transactions": [
+    {
+     "ack_us": 193011,
+     "data_end_us": 192891,
+     "data_start_us": 192667,
+     "frame": 19,
+     "grant_us": 192667,
+     "id": 103,
+     "payload": 13,
+     "request_ready_us": 192419,
+     "request_start_us": 192419,
+     "station": "leader0"
+    },
+    {
+     "ack_us": 203068,
+     "data_end_us": 202948,
+     "data_start_us": 202724,
+     "frame": 20,
+     "grant_us": 202724,
+     "id": 106,
+     "payload": 13,
+     "request_ready_us": 202476,
+     "request_start_us": 202476,
+     "station": "leader0"
+    }
+   ]
+  }
+ },
+ "condition": "bursty",
+ "delivery_gap_us": 7040,
+ "episode": 0,
+ "frame": 18,
+ "group": 0,
+ "namespace": "heldout",
+ "order": [
+  "r0_silent",
+  "r0_quantized"
+ ],
+ "protocol_sha256": "db5cb126f9392afb2325cffee90bbabdec5d84522c7ceebd2473dbb0e5165b6c",
+ "source_sha256": "9a8f3cc16638b83633e5c3c1d1105cc105e2a316e65eefc3120958cbf276f959",
+ "tolerances": {
+  "control_mm_s2": 500.0,
+  "position_mm": 10.0,
+  "speed_mm_s": 20.0
+ },
+ "window_us": [
+  176666,
+  210537
+ ]
+}
