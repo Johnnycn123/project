@@ -187,13 +187,19 @@ def _peak_memory_mb() -> float | None:
                             ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
                             ("QuotaNonPagedPoolUsage", ctypes.c_size_t), ("PagefileUsage", ctypes.c_size_t),
                             ("PeakPagefileUsage", ctypes.c_size_t)]
+            # Explicit signatures: with the defaults a 64-bit process handle is truncated and the call fails.
+            kernel32, psapi = ctypes.WinDLL("kernel32"), ctypes.WinDLL("psapi")
+            kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+            psapi.GetProcessMemoryInfo.argtypes = [wintypes.HANDLE, ctypes.POINTER(Counters), wintypes.DWORD]
+            psapi.GetProcessMemoryInfo.restype = wintypes.BOOL
             counters = Counters()
             counters.cb = ctypes.sizeof(Counters)
-            process = ctypes.windll.kernel32.GetCurrentProcess()
-            ctypes.windll.psapi.GetProcessMemoryInfo(process, ctypes.byref(counters), counters.cb)
+            if not psapi.GetProcessMemoryInfo(kernel32.GetCurrentProcess(), ctypes.byref(counters), counters.cb):
+                return None
             return counters.PeakWorkingSetSize / 2 ** 20
         import resource
-        return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
+        peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+        return peak / 2 ** 20 if sys.platform == "darwin" else peak / 1024
     except Exception:  # noqa: BLE001 - memory is informative, never essential
         return None
 
@@ -248,6 +254,12 @@ def outcomes_digest(records: list[dict]) -> str:
     return digest(rows)
 
 
+def unchanged(source: str) -> None:
+    """A stage takes the code digest when it starts; edits during the run would make that digest a lie."""
+    if source_digest() != source:
+        raise ValueError("the package source changed while the runs were executing; run the stage again")
+
+
 def require_ok(records: list[dict], stage: str) -> list[dict]:
     """Stages before the frozen protocol have no failure rule: any failed run stops them."""
     failed = [r for r in records if r["status"] != "ok"]
@@ -293,6 +305,7 @@ def command_remeasure(args: argparse.Namespace) -> int:
 
 
 def tune(conditions: list[str], episodes: int, workers: int) -> dict:
+    source = source_digest()
     tasks = []
     for condition in conditions:
         for arm in ARMS:
@@ -302,8 +315,9 @@ def tune(conditions: list[str], episodes: int, workers: int) -> dict:
                                       extra={"candidate": index}))
     started = time.perf_counter()
     results = require_ok(run_tasks(tasks, workers), "tuning")
+    unchanged(source)
     document = {"episodes": episodes, "namespace": "calibration", "budget": 12, "wall_s": time.perf_counter() - started,
-                "source_sha256": source_digest(), "conditions": {}}
+                "source_sha256": source, "conditions": {}}
     for condition in conditions:
         arms = {}
         for arm in ARMS:
@@ -392,8 +406,10 @@ def command_pilot(args: argparse.Namespace) -> int:
     tuning = read_json(Path(args.tuning))
     arms = {c: {arm: entry["method"] for arm, entry in a.items()} for c, a in tuning["conditions"].items()}
     episodes = list(range(1000, 1000 + args.episodes))
+    source = source_digest()
     started = time.perf_counter()
     records = require_ok(evaluate(arms, "calibration", episodes, args.workers), "pilot")
+    unchanged(source)
     wall = time.perf_counter() - started
     table = costs_by(records)
     contrasts = differences(table, episodes)
@@ -406,7 +422,7 @@ def command_pilot(args: argparse.Namespace) -> int:
             "arm_means": {arm: sum(c.values()) / len(c) for arm, c in table[condition].items()},
             "episodes_for_half_width": stats.episodes_for_half_width(max(worst_sd, 1e-9), DELTA_J / 2, cap=args.cap),
         }
-    document = {"namespace": "calibration", "episodes": episodes, "wall_s": wall, "source_sha256": source_digest(),
+    document = {"namespace": "calibration", "episodes": episodes, "wall_s": wall, "source_sha256": source,
                 "tuning_sha256": sha256_file(Path(args.tuning)),
                 "per_episode_arm_wall_s": sum(r["wall_s"] for r in records) / len(records),
                 "peak_worker_memory_mb": max((r["peak_memory_mb"] or 0) for r in records),
@@ -643,6 +659,7 @@ def command_heldout(args: argparse.Namespace) -> int:
     records = evaluate(protocol["arms"], held["namespace"], episodes, args.workers, held["fidelity"], configs,
                        {"run_id": run_id}, profile_path)
     wall = time.perf_counter() - started
+    unchanged(source)
     out = Path(args.out)
     write_json(out / "episodes.json", {"protocol_sha256": protocol_sha256, "source_sha256": source, "run_id": run_id,
                                        "namespace": held["namespace"], "episodes": episodes, "records": records},
@@ -861,9 +878,11 @@ def command_validate_image(args: argparse.Namespace) -> int:
     arms = {c: {arm: protocol["arms"][c][arm] for arm in args.arms} for c in args.conditions}
     configs = {c: config_from(protocol, c) for c in args.conditions}
     episodes = list(range(args.episodes))
+    source = source_digest()
     started = time.perf_counter()
     image = require_ok(evaluate(arms, args.namespace, episodes, args.workers, "image", configs), "image")
     replay = require_ok(evaluate(arms, args.namespace, episodes, args.workers, "replay", configs), "replay")
+    unchanged(source)
     key = lambda r: (r["condition"], r["arm"], r["episode"])
     pairs = sorted(zip(sorted(image, key=key), sorted(replay, key=key)), key=lambda p: key(p[0]))
     rows = [{"condition": a["condition"], "arm": a["arm"], "episode": a["episode"], "image_cost": a["cost"],
@@ -874,7 +893,7 @@ def command_validate_image(args: argparse.Namespace) -> int:
     summary = {f"{c}/{arm}": (stats.mean_interval(d).as_dict() if len(d) > 1 else {"mean": d[0]})
                for (c, arm), d in by.items()}
     write_json(Path(args.out), {"namespace": args.namespace, "episodes": episodes, "wall_s": time.perf_counter() - started,
-                                "protocol_sha256": sha256_file(Path(args.protocol)), "source_sha256": source_digest(),
+                                "protocol_sha256": sha256_file(Path(args.protocol)), "source_sha256": source,
                                 "image_minus_replay": summary, "rows": rows})
     print(json.dumps(summary, indent=1)[:2000])
     return 0
@@ -923,6 +942,7 @@ def command_trace(args: argparse.Namespace) -> int:
     profile = calibration.ServiceProfile(read_json(PROFILE_PATH))
     config = config_from(protocol, args.condition)
     scenario = make_scenario(config, args.namespace, args.condition, args.episode)
+    source = source_digest()
     traces = {}
     for arm in args.arms:
         result = run_episode(config, scenario, method_from_dict(protocol["arms"][args.condition][arm]), profile,
@@ -930,7 +950,7 @@ def command_trace(args: argparse.Namespace) -> int:
         traces[arm] = {"cost": result.cost, "group_costs": list(result.group_costs), "counts": result.counts,
                        "trace": result.trace}
     header = {"condition": args.condition, "namespace": args.namespace, "episode": args.episode,
-              "protocol_sha256": sha256_file(Path(args.protocol)), "source_sha256": source_digest()}
+              "protocol_sha256": sha256_file(Path(args.protocol)), "source_sha256": source}
     write_json(Path(args.full_out), {**header, "arms": traces})
     write_json(Path(args.out), {**header, **trace_window(traces, args.group, config.period_us)})
     print({arm: round(t["cost"], 4) for arm, t in traces.items()}, "->", args.out)
