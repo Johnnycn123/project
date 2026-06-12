@@ -917,7 +917,8 @@ def command_validate_image(args: argparse.Namespace) -> int:
     return 0
 
 
-def trace_window(traces: dict, group: int = 0, period_us: int = BASE.period_us) -> dict:
+def trace_window(traces: dict, group: int = 0, period_us: int = BASE.period_us,
+                 tolerances: dict | None = None) -> dict:
     """Pick the window where the two arms' deliveries for one group differ most, and extract it.
 
     The first arm is the reference. The chosen frame is the one whose delivery the second arm makes
@@ -938,7 +939,9 @@ def trace_window(traces: dict, group: int = 0, period_us: int = BASE.period_us) 
     period = period_us
     start = row_a["sample_us"] - period // 2
     end = max(row_a["delivered"][0], row_b["delivered"][0]) + 2 * period
-    extract = {"group": group, "frame": best, "delivery_gap_us": gap, "window_us": [start, end], "arms": {}}
+    # JSON files sort their keys, so the reference arm and the compared arm are named explicitly.
+    extract = {"group": group, "frame": best, "delivery_gap_us": gap, "window_us": [start, end],
+               "order": [first, second], "tolerances": tolerances or _tolerances(BASE), "arms": {}}
     for arm, data in ((first, a), (second, b)):
         trace = data["trace"]
         extract["arms"][arm] = {
@@ -970,7 +973,7 @@ def command_trace(args: argparse.Namespace) -> int:
     header = {"condition": args.condition, "namespace": args.namespace, "episode": args.episode,
               "protocol_sha256": sha256_file(Path(args.protocol)), "source_sha256": source}
     write_json(Path(args.full_out), {**header, "arms": traces})
-    write_json(Path(args.out), {**header, **trace_window(traces, args.group, config.period_us)})
+    write_json(Path(args.out), {**header, **trace_window(traces, args.group, config.period_us, _tolerances(config))})
     print({arm: round(t["cost"], 4) for arm, t in traces.items()}, "->", args.out)
     return 0
 
@@ -984,10 +987,23 @@ def _category(frame: dict) -> int:
     return CATEGORY["feedback" if frame["kind"] == "feedback" else "request, grant, ack"]
 
 
+def _tolerances(config: FleetConfig) -> dict:
+    return {"position_mm": config.tol_position_mm, "speed_mm_s": config.tol_speed_mm_s,
+            "control_mm_s2": config.control_ref_mm_s2}
+
+
+def stage_cost(row: dict, tolerances: dict) -> float:
+    """One control tick's term of J for one group."""
+    return ((row["e_p"] / tolerances["position_mm"]) ** 2 + (row["e_v"] / tolerances["speed_mm_s"]) ** 2
+            + (row["u"] / tolerances["control_mm_s2"]) ** 2)
+
+
 def trace_figure(extract: dict, title: str) -> str:
     start, end = extract["window_us"]
     lanes, markers, line_series = [], [], []
-    arms = list(extract["arms"])
+    arms = extract.get("order") or list(extract["arms"])
+    tolerances = extract.get("tolerances") or _tolerances(BASE)
+    inks = ({"stroke": "var(--ink2)"}, {"stroke": "var(--ink)", "dash": "5 3"})
     for series, arm in enumerate(arms):
         data = extract["arms"][arm]
         spans = []
@@ -1003,22 +1019,39 @@ def trace_figure(extract: dict, title: str) -> str:
         for row in data["sensing_frames"]:
             if row["frame"] != extract["frame"]:
                 continue
-            markers.append({"t": row["sample_us"], "lane": lane, "label": "sample",
-                            "tip": f"{arm}: leader {extract['group']} samples frame {row['frame']} ({row['action']})"})
+            markers.append({"t": row["sample_us"], "lane": lane, "shape": "tick",
+                            "tip": f"{arm}: leader {extract['group']} samples frame {row['frame']} at "
+                                   f"{row['sample_us']} us ({row['action']})"})
             for at, path in row["published"]:
-                markers.append({"t": at, "lane": lane, "label": path,
+                markers.append({"t": at, "lane": lane, "shape": "triangle",
                                 "tip": f"{arm}: {path} result of frame {row['frame']} ready at {at} us"})
             if row["delivered"]:
-                markers.append({"t": row["delivered"][0], "lane": lane, "label": "delivered",
+                markers.append({"t": row["delivered"][0], "lane": lane, "shape": "dot",
                                 "tip": f"{arm}: follower receives frame {row['frame']} at {row['delivered'][0]} us"})
-        line_series.append({"name": f"gap error, {arm}", "series": series,
-                            "points": [(r["t_us"], r["e_p"]) for r in data["control"]]})
+
+        def tip(r, arm=arm):
+            newest = r.get("latest_sample_us")
+            return (f"{arm}, tick at {r['t_us'] / 1000:g} ms: newest sample used "
+                    + (f"{newest / 1000:g} ms, {(r['t_us'] - newest) / 1000:g} ms old" if newest is not None else "none")
+                    + f"; stage cost {stage_cost(r, tolerances):.2f} (e_p {r['e_p']:.2f} mm, e_v {r['e_v']:.1f} mm/s, "
+                      f"u {r['u']:.0f} mm/s2)")
+
+        aged = [r for r in data["control"] if r.get("latest_sample_us") is not None]
+        line_series.append({"name": f"sample age, {arm}", **inks[series % 2],
+                            "points": [(r["t_us"], (r["t_us"] - r["latest_sample_us"]) / 1000) for r in aged],
+                            "tips": [tip(r) for r in aged]})
     ticks = sorted({r["t_us"] for data in extract["arms"].values() for r in data["control"]})
-    subtitle = (f"Group {extract['group']}, frame {extract['frame']}: delivered {extract['delivery_gap_us']} us later "
-                f"in {arms[1]} than in {arms[0]}; vertical hairlines are control ticks")
+    gap = extract["delivery_gap_us"]
+    subtitle = (f"Group {extract['group']}, frame {extract['frame']}: delivered {abs(gap)} us "
+                f"{'later' if gap >= 0 else 'earlier'} with {arms[1]} than with {arms[0]}; vertical hairlines are "
+                f"control ticks")
     return svgplot.timeline(lanes, title=title, subtitle=subtitle, start_us=start, end_us=end, ticks_us=ticks,
                             categories=[(v, k) for k, v in CATEGORY.items()], markers=markers,
-                            line_panel={"y_label": "Follower gap error e_p (mm) at each control tick",
+                            marker_legend=[("tick", "sample"), ("triangle", "result ready"),
+                                           ("dot", "delivered to follower")],
+                            line_panel={"y_label": f"Age (ms) of the newest sample the follower of group "
+                                                   f"{extract['group']} uses at each control tick; hover a point "
+                                                   f"for its stage cost",
                                         "series": line_series})
 
 

@@ -544,7 +544,8 @@ class ArtefactTests(unittest.TestCase):
             rows = [{"group": 0, "frame": k, "sample_us": 10_000 * k + 1_000, "action": "precise",
                      "published": [(10_000 * k + 2_000, "precise")],
                      "delivered": [10_000 * k + 3_000 + delays.get(k, 0), "precise"]} for k in range(5)]
-            rows += [{"group": 0, "tick": k, "t_us": 10_000 * k, "e_p": 0.1 * k} for k in range(8)]
+            rows += [{"group": 0, "tick": k, "t_us": 10_000 * k, "e_p": 0.1 * k, "e_v": 2.0, "u": 50.0 * k,
+                      "latest_sample_us": 10_000 * k - 9_000} for k in range(8)]
             frames = [{"id": f"t{k}.data", "kind": "data", "source": "leader0", "receivers": ["follower0"],
                        "start_us": 10_000 * k + 2_500 + delays.get(k, 0), "end_us": 10_000 * k + 3_000 + delays.get(k, 0),
                        "delivered_us": 10_000 * k + 3_000, "wire_symbol": None, "path": "precise"} for k in range(5)]
@@ -557,7 +558,19 @@ class ArtefactTests(unittest.TestCase):
         self.assertEqual(extract["window_us"], [21_000 - 5_000, 23_700 + 20_000])
         for arm in traces:
             self.assertEqual([r["frame"] for r in extract["arms"][arm]["sensing_frames"]], [2, 3, 4])
-        self.assertIn("<svg", study.trace_figure({"condition": "bursty", "episode": 0, **extract}, "trace"))
+        self.assertEqual(extract["order"], ["r0_silent", "r0_filler"])
+        # A JSON file sorts the keys, which must not swap the reference arm and the compared arm.
+        stored = json.loads(json.dumps({"condition": "bursty", "episode": 0, **extract}, sort_keys=True))
+        self.assertEqual(list(stored["arms"]), ["r0_filler", "r0_silent"])
+        figure = study.trace_figure(stored, "trace")
+        self.assertIn("delivered 700 us later with r0_filler than with r0_silent", figure)
+        self.assertLess(figure.index("channel, r0_silent"), figure.index("channel, r0_filler"))
+        row = {"e_p": 5.0, "e_v": 10.0, "u": 250.0}
+        self.assertAlmostEqual(study.stage_cost(row, extract["tolerances"]), 0.25 + 0.25 + 0.25)
+        self.assertIn("tick at 30 ms: newest sample used 21 ms, 9 ms old; stage cost 0.10 (e_p 0.30 mm, e_v 2.0 mm/s, "
+                      "u 150 mm/s2)", figure)
+        import xml.etree.ElementTree as ElementTree
+        ElementTree.fromstring(figure)
 
 
 class ProtocolDocumentTests(unittest.TestCase):
