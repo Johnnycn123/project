@@ -429,8 +429,9 @@ class ExecutionTests(unittest.TestCase):
             arguments = ["--protocol", str(root / "protocol.json")]
             with contextlib.redirect_stdout(io.StringIO()):
                 code = study.main(["heldout", *arguments, "--out", str(root / "heldout"), "--profile", str(profile),
-                                   "--workers", "1", "--allow-uncommitted"])
+                                   "--record", str(root / "record.json"), "--workers", "1", "--allow-uncommitted"])
             self.assertEqual(code, 0)
+            self.assertEqual(study.read_json(root / "record.json"), study.read_json(root / "heldout" / "manifest.json"))
             document = study.read_json(root / "heldout" / "episodes.json")
             manifest = study.read_json(root / "heldout" / "manifest.json")
             self.assertEqual((manifest["runs"], manifest["failed_runs"]), (2 * len(study.ARMS), 0))
@@ -448,7 +449,7 @@ class ExecutionTests(unittest.TestCase):
             # A rerun of the same protocol and code reproduces the outcomes exactly, though not the file bytes.
             with contextlib.redirect_stdout(io.StringIO()):
                 study.main(["heldout", *arguments, "--out", str(root / "rerun"), "--profile", str(profile),
-                            "--workers", "1", "--allow-uncommitted"])
+                            "--record", "", "--workers", "1", "--allow-uncommitted"])
             rerun = study.read_json(root / "rerun" / "manifest.json")
             self.assertEqual(rerun["outcomes_sha256"], manifest["outcomes_sha256"])
             self.assertNotEqual(rerun["run_id"], manifest["run_id"])
@@ -457,7 +458,7 @@ class ExecutionTests(unittest.TestCase):
             study.write_json(root / "protocol.json", protocol)
             with contextlib.redirect_stderr(io.StringIO()) as stderr, self.assertRaises(SystemExit) as stop:
                 study.main(["heldout", *arguments, "--out", str(root / "again"), "--profile", str(profile),
-                            "--workers", "1", "--allow-uncommitted"])
+                            "--record", "", "--workers", "1", "--allow-uncommitted"])
             self.assertEqual(stop.exception.code, 2)
             self.assertIn("code differs from the code the protocol froze", stderr.getvalue())
 
