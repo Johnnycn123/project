@@ -1,14 +1,17 @@
 import json
 import random
 import unittest
+from collections import Counter
 from dataclasses import replace
 from pathlib import Path
+from unittest import mock
 
 from autonomy_lab import fleet as f
+from autonomy_lab import vision
 from autonomy_lab.calibration import ServiceProfile
 from autonomy_lab.channel import Constant, Frame, FrameKind, Physical
 from autonomy_lab.enumeration import Action
-from autonomy_lab.kernel import EventLoop
+from autonomy_lab.kernel import EventLoop, Phase
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -268,6 +271,19 @@ class EpisodeTests(unittest.TestCase):
         self.assertLess(max(abs(e) for e in image_errors if e is not None), 0.5)
         with self.assertRaises(ValueError):
             f.run_episode(config, scenario, PRECISE, PROFILE, fidelity="wall-clock")
+
+
+class CpuTests(unittest.TestCase):
+    def test_the_backlog_counts_the_running_job_once(self):
+        loop, seen = EventLoop(), {}
+        cpu = f.Cpu(loop)
+        loop.schedule(0, Phase.SAMPLE, lambda: cpu.submit(5_000, lambda: None))
+        loop.schedule(1_000, Phase.SAMPLE, lambda: cpu.submit(3_000, lambda: None))
+        for at in (0, 1_000, 6_000, 9_000):
+            loop.schedule(at, Phase.DECIDE, lambda at=at: seen.setdefault(at, cpu.backlog_us()))
+        loop.run(10_000)
+        # 5 ms of work at 0; at 1 ms, 4 ms left of it and 3 ms behind; at 6 ms, 2 ms of the second job.
+        self.assertEqual(seen, {0: 5_000, 1_000: 7_000, 6_000: 2_000, 9_000: 0})
 
 
 if __name__ == "__main__":
