@@ -286,5 +286,138 @@ class CpuTests(unittest.TestCase):
         self.assertEqual(seen, {0: 5_000, 1_000: 7_000, 6_000: 2_000, 9_000: 0})
 
 
+def on_air(result):
+    """(leader, source frame) -> its data frames that went on the air, identified from the received bytes."""
+    sent = {}
+    for frame in result.trace["frames"]:
+        if frame["kind"] == "data" and frame["source"].startswith("leader") and frame["start_us"] is not None:
+            sent.setdefault((frame["source"], frame["source_frame"]), []).append(frame)
+    return sent
+
+
+class ScriptedPolicy(f.Policy):
+    """Precise at some ticks, progressive at others, fast otherwise; dark frames stay precise."""
+
+    PRECISE_TICKS, PROGRESSIVE_TICKS = (), ()
+
+    def decide(self, view, progressive):
+        tick = view.now_us // 10_000
+        if view.dark or tick in self.PRECISE_TICKS:
+            return Action.PRECISE
+        return Action.PROGRESSIVE if tick in self.PROGRESSIVE_TICKS else Action.FAST
+
+
+class Reorder(ScriptedPolicy):
+    # At cpu_scale 15.2, frame 2's long precise job delays frame 3's fast job past frame 4's decision, so
+    # frame 4 runs before frame 3's refinement, which then arrives after a newer frame's result.
+    PRECISE_TICKS, PROGRESSIVE_TICKS = (2, 4, 5), (3,)
+
+
+REORDER = f.Method("reorder", True, "silent", Reorder("fixed"))
+TASK = f.Method("r1_task", True, "task", f.Policy("coder", low=Action.PROGRESSIVE), margin_us=-10 ** 9)
+
+
+def reorder_run(background=()):
+    config = replace(SMALL, groups=1, ticks=7, warmup_ticks=1, cpu_scale=15.2, traffic=f.Traffic("none", 0.0))
+    scenario = replace(f.make_scenario(config, "test", "reorder", 0), background=background)
+    return f.run_episode(config, scenario, REORDER, PROFILE, trace=True)
+
+
+def boundaries(result):
+    """Where each refinement met its frame: still waiting, on the air, acknowledged, or behind a newer frame."""
+    sent = on_air(result)
+    transactions = {t["id"]: t for t in result.trace["transactions"]}
+    first = {}
+    for row in result.trace["rows"]:
+        if "frame" in row and row["published"]:
+            first[(f"leader{row['group']}", row["frame"])] = row["published"][0][0]
+    cases = Counter()
+    for row in result.trace["rows"]:
+        if "frame" not in row or len(row["published"]) < 2:
+            continue
+        key, refined = (f"leader{row['group']}", row["frame"]), row["published"][1][0]
+        if any(k[0] == key[0] and k[1] > key[1] and at < refined for k, at in first.items()):
+            cases["behind a newer frame"] += 1
+        if not sent.get(key):
+            continue
+        frame = sent[key][0]
+        t = transactions[int(frame["id"][1:].split(".")[0])]
+        if frame["path"] == "refine":
+            cases["waiting"] += 1
+        elif t["ack_us"] is not None and refined >= t["ack_us"]:
+            cases["acknowledged"] += 1
+        elif refined >= t["data_start_us"]:
+            cases["on the air"] += 1
+    return cases
+
+
+class SingleSendTests(unittest.TestCase):
+    """A frame goes on the air at most once and never after a newer one, judged by the source frame
+    that the received bytes decode to, not by transaction identifiers."""
+
+    def assertSentOnce(self, result):
+        sent = on_air(result)
+        self.assertTrue(sent)
+        self.assertEqual({key: len(frames) for key, frames in sent.items() if len(frames) > 1}, {})
+        self.assertEqual(result.counts["measurements_duplicate"], 0)
+        for station in {station for station, _ in sent}:
+            ordered = sorted((frames[0]["start_us"], frame) for (s, frame), frames in sent.items() if s == station)
+            self.assertEqual([frame for _, frame in ordered], sorted(frame for _, frame in ordered))
+            # Resources: one request, grant, data and acknowledgement per source frame on the air, apart
+            # from a request still waiting when the episode ends.
+            requests = [fr for fr in result.trace["frames"] if fr["kind"] == "request" and fr["source"] == station]
+            self.assertIn(len(requests) - len(ordered), (0, 1))
+            # What the follower received names its source frame and sample time.
+            delivered = [fr for (s, _), frames in sent.items() if s == station for fr in frames if fr["received"]]
+            self.assertTrue(delivered)
+            self.assertTrue(all(fr["source_frame"] is not None and fr["source_sample_us"] is not None
+                                for fr in delivered))
+
+    def test_the_reviewed_refinement_after_the_acknowledgement_stays_local(self):
+        # Review of 4b8ad62: slow_cpu, r1_task, held-out episode 3. Group 1's coarse result of frame 0
+        # was acknowledged at 6314 us; its refinement, ready at 6752 us, then went on the air again.
+        config = replace(f.FleetConfig(ticks=5, warmup_ticks=1), cpu_scale=8.0)
+        result = f.run_episode(config, f.make_scenario(config, "heldout", "slow_cpu", 3), TASK, PROFILE, trace=True)
+        self.assertSentOnce(result)
+        row = next(r for r in result.trace["rows"] if r.get("frame") == 0 and r["group"] == 1)
+        self.assertEqual(row["published"], [(5232, "fast"), (6752, "refine")])
+        carried = on_air(result)[("leader1", 0)]
+        self.assertEqual([(fr["path"], fr["delivered_us"], fr["source_sample_us"]) for fr in carried],
+                         [("fast", 6194, 5000)])
+        ack = next(t["ack_us"] for t in result.trace["transactions"] if t["id"] == int(carried[0]["id"][1:-5]))
+        self.assertLess(ack, 6752)
+        self.assertGreaterEqual(result.counts["refine_dropped"], 1)
+
+    def test_every_boundary_keeps_one_send_per_source_frame(self):
+        runs = [
+            (replace(SMALL, ticks=60, warmup_ticks=5), "poisson"),
+            (replace(SMALL, ticks=60, warmup_ticks=5, cpu_scale=8.0), "slow"),
+        ]
+        cases = Counter()
+        for config, name in runs:
+            result = f.run_episode(config, f.make_scenario(config, "test", name, 0), PROGRESSIVE, PROFILE, trace=True)
+            self.assertSentOnce(result)
+            cases.update(boundaries(result))
+        for background in ((), ((56_900, 300, "bg0"), (56_950, 300, "bg1"))):
+            result = reorder_run(background)
+            self.assertSentOnce(result)
+            cases.update(boundaries(result))
+        self.assertTrue(all(cases[name] > 0 for name in ("waiting", "on the air", "acknowledged",
+                                                          "behind a newer frame")), cases)
+
+    def test_an_older_refinement_never_displaces_a_newer_frame_waiting_for_the_channel(self):
+        # Two background transactions keep the channel busy, so frame 4's precise result is still waiting
+        # for its data slot when frame 3's refinement arrives at 61983 us.
+        result = reorder_run(((56_900, 300, "bg0"), (56_950, 300, "bg1")))
+        self.assertSentOnce(result)
+        rows = {r["frame"]: r for r in result.trace["rows"] if "frame" in r}
+        self.assertEqual(rows[3]["published"][1], (61983, "refine"))
+        self.assertLess(rows[4]["published"][0][0], 61983)
+        sent = on_air(result)
+        self.assertEqual([fr["path"] for fr in sent[("leader0", 3)]], ["fast"])
+        self.assertEqual([fr["path"] for fr in sent[("leader0", 4)]], ["precise"])
+        self.assertGreater(sent[("leader0", 4)][0]["start_us"], 61983)
+
+
 if __name__ == "__main__":
     unittest.main()
