@@ -126,14 +126,32 @@ def interval_panels(panels: list[dict], *, title: str, subtitle: str, x_label: s
     return _document(width, height, title, body, description or subtitle)
 
 
+MARKER_SHAPES = ("tick", "triangle", "dot")
+
+
+def _marker(shape: str, x: float, y: float, height: float) -> str:
+    """A marker glyph: a hairline across the lane, a small triangle at its top, or a ringed dot in its middle."""
+    if shape == "tick":
+        return (f'<line x1="{x:.1f}" x2="{x:.1f}" y1="{y + 2}" y2="{y + height - 3}" stroke="var(--ink)" '
+                f'stroke-width="1.5"/>')
+    if shape == "triangle":
+        return (f'<path d="M{x - 4.5:.1f},{y + 1} L{x + 4.5:.1f},{y + 1} L{x:.1f},{y + 9} Z" fill="var(--ink)" '
+                f'class="ring"/>')
+    if shape == "dot":
+        return f'<circle cx="{x:.1f}" cy="{y + height / 2:.1f}" r="4.5" fill="var(--ink)" class="ring"/>'
+    raise ValueError(f"unknown marker shape {shape!r}")
+
+
 def timeline(lanes: list[dict], *, title: str, subtitle: str, start_us: int, end_us: int, ticks_us: list[int],
              categories: list[tuple[int, str]], markers: list[dict] | None = None,
-             line_panel: dict | None = None, description: str = "") -> str:
+             marker_legend: list[tuple[str, str]] | None = None, line_panel: dict | None = None,
+             description: str = "") -> str:
     """Lanes of time spans over a window, control ticks as hairlines, and an optional line panel below.
 
     ``lanes``: ``{"label", "spans": [{"start", "end", "series", "tip"}]}``.
-    ``markers``: ``{"t", "lane", "label", "tip"}`` drawn as small ticks with a short label.
-    ``line_panel``: ``{"y_label", "series": [{"name", "series", "points": [(t, y)]}]}`` sharing the time axis.
+    ``markers``: ``{"t", "lane", "shape", "tip"}``, glyphs without text so that close events never collide;
+    ``marker_legend`` names the shapes. ``line_panel``: ``{"y_label", "series": [{"name", "points": [(t, y)],
+    "series" or "stroke", "dash", "tips"}]}`` sharing the time axis; ``tips`` puts a hover dot on each point.
     """
     label_width, plot_width, lane_height = 150, 760, 26
     left, top = 20 + label_width, 92
@@ -148,6 +166,10 @@ def timeline(lanes: list[dict], *, title: str, subtitle: str, start_us: int, end
     for series, name in categories:
         body.append(f'<rect x="{x}" y="58" width="12" height="10" rx="2" fill="var(--s{series})"/>')
         body.append(f'<text x="{x + 17}" y="67" font-size="12" class="ink2">{escape(name)}</text>')
+        x += 30 + 7 * len(name)
+    for shape, name in marker_legend or []:
+        body.append(_marker(shape, x + 5, 56, 14))
+        body.append(f'<text x="{x + 15}" y="67" font-size="12" class="ink2">{escape(name)}</text>')
         x += 30 + 7 * len(name)
     for tick in ticks_us:
         if start_us <= tick <= end_us:
@@ -172,15 +194,17 @@ def timeline(lanes: list[dict], *, title: str, subtitle: str, start_us: int, end
         if start_us <= marker["t"] <= end_us:
             y = top + marker["lane"] * lane_height
             mx = scale(marker["t"])
-            body.append(f'<g><title>{escape(marker["tip"])}</title>'
-                        f'<line x1="{mx:.1f}" x2="{mx:.1f}" y1="{y + 2}" y2="{y + lane_height - 3}" '
-                        f'stroke="var(--ink)" stroke-width="1.5"/>'
-                        f'<text x="{mx + 3:.1f}" y="{y + 11}" font-size="9">{escape(marker["label"])}</text></g>')
+            body.append(f'<g><title>{escape(marker["tip"])}</title>{_marker(marker["shape"], mx, y, lane_height)}'
+                        f'<rect x="{mx - 6:.1f}" y="{y}" width="12" height="{lane_height}" fill="transparent"/></g>')
     if line_panel:
         p_top = lanes_bottom + 40
         p_bottom = p_top + line_height
-        values = [y for s in line_panel["series"] for _, y in s["points"]]
-        ticks = nice_ticks(min(values), max(values), 4)
+        values = [y for s in line_panel["series"] for t, y in s["points"] if start_us <= t <= end_us] or [0.0, 1.0]
+        # Non-negative quantities start at zero; the axis ends on a labelled tick above the largest value.
+        ticks = nice_ticks(min(min(values), 0.0) if min(values) >= 0 else min(values), max(values), 4)
+        step = ticks[1] - ticks[0] if len(ticks) > 1 else 1
+        while ticks[-1] < max(values):
+            ticks.append(ticks[-1] + step)
         y_low, y_high = min(ticks[0], min(values)), max(ticks[-1], max(values))
         yscale = lambda v: p_bottom - (v - y_low) / ((y_high - y_low) or 1) * line_height
         for tick in ticks:
@@ -191,14 +215,23 @@ def timeline(lanes: list[dict], *, title: str, subtitle: str, start_us: int, end
         body.append(f'<text class="ink2" x="20" y="{p_top - 10}" font-size="11">{escape(line_panel["y_label"])}</text>')
         key_x = left
         for series in line_panel["series"]:
-            points = [(scale(t), yscale(v)) for t, v in series["points"] if start_us <= t <= end_us]
+            stroke = series.get("stroke") or f'var(--s{series["series"]})'
+            dash = f' stroke-dasharray="{series["dash"]}"' if series.get("dash") else ""
+            kept = [(t, v, tip) for (t, v), tip in zip(series["points"], series.get("tips") or [None] * len(series["points"]))
+                    if start_us <= t <= end_us]
+            points = [(scale(t), yscale(v)) for t, v, _ in kept]
             if not points:
                 continue
             path = " ".join(f"{'M' if i == 0 else 'L'}{x:.1f},{y:.1f}" for i, (x, y) in enumerate(points))
-            body.append(f'<path d="{path}" fill="none" stroke="var(--s{series["series"]})" stroke-width="2" '
+            body.append(f'<path d="{path}" fill="none" stroke="{stroke}" stroke-width="2"{dash} '
                         f'stroke-linejoin="round" stroke-linecap="round"><title>{escape(series["name"])}</title></path>')
+            for (x, y), (_, _, tip) in zip(points, kept):
+                if tip:
+                    body.append(f'<g><title>{escape(tip)}</title><circle cx="{x:.1f}" cy="{y:.1f}" r="4" '
+                                f'fill="{stroke}" class="ring"/><circle cx="{x:.1f}" cy="{y:.1f}" r="10" '
+                                f'fill="transparent"/></g>')
             body.append(f'<line x1="{key_x}" x2="{key_x + 16}" y1="{p_bottom + 22}" y2="{p_bottom + 22}" '
-                        f'stroke="var(--s{series["series"]})" stroke-width="2"/>')
+                        f'stroke="{stroke}" stroke-width="2"{dash}/>')
             body.append(f'<text class="ink2" x="{key_x + 21}" y="{p_bottom + 26}" font-size="11">'
                         f'{escape(series["name"])}</text>')
             key_x += 40 + 7 * len(series["name"])
