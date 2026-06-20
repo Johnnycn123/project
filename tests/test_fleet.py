@@ -419,5 +419,79 @@ class SingleSendTests(unittest.TestCase):
         self.assertGreater(sent[("leader0", 4)][0]["start_us"], 61983)
 
 
+class RequestCodeTests(unittest.TestCase):
+    """The arbiter learns a data length only from the one-byte code its request carried."""
+
+    def test_the_public_code_is_exact_for_the_study_and_refuses_what_it_cannot_carry(self):
+        code = f.FleetConfig().length_code()
+        self.assertEqual(code.lengths, (13,) + tuple(range(100, 301)))
+        self.assertEqual({code.decode(code.encode(n)) for n in code.lengths}, set(code.lengths))
+        self.assertEqual(len({code.encode(n) for n in code.lengths}), len(code.lengths))
+        with self.assertRaisesRegex(ValueError, "no code"):
+            code.encode(99)
+        with self.assertRaisesRegex(ValueError, "do not fit"):
+            f.FleetConfig(traffic=f.Traffic("poisson", 0.35, payload_min=1, payload_max=400))
+        wide = f.FleetConfig(request_bytes=2, traffic=f.Traffic("poisson", 0.35, payload_min=1, payload_max=400))
+        self.assertEqual(len(wide.length_code().lengths), 400)
+        # A coarse result serialises to 11 bytes; leaders reserve the 13-byte slot of the largest message.
+        self.assertEqual((vision.message_bytes("fast"), vision.message_bytes("precise"), f.SENSING_SLOT_BYTES),
+                         (11, 13, 13))
+
+    def reviewed(self, length, encode=None):
+        config = replace(f.FleetConfig(ticks=5, warmup_ticks=1, feedback_lead_us=1566), traffic=f.Traffic("none", 0.0))
+        quantized = method("quantized", "quantized", kind="quantized", threshold=0, thresholds_us=(2500,))
+        scenario = replace(f.make_scenario(config, "review-diagnostic", "wire", 0), background=((0, length, "bg0"),))
+        with mock.patch.object(f.LengthCode, "encode", encode or f.LengthCode.encode):
+            trace = f.run_episode(config, scenario, quantized, PROFILE, trace=True).trace
+        request = next(fr for fr in trace["frames"] if fr["source"] == "bg0" and fr["kind"] == "request")
+        data = next(fr for fr in trace["frames"] if fr["source"] == "bg0" and fr["kind"] == "data")
+        feedback = [fr["wire_symbol"] for fr in sorted(trace["frames"], key=lambda fr: fr["id"]) if fr["kind"] == "feedback"]
+        return config.length_code(), request, data, feedback
+
+    def test_different_lengths_travel_as_different_codes_and_the_arbiter_decodes_them(self):
+        # Review of 4b8ad62: 255 and 300 bytes both went out as symbol 255, yet the feedback in
+        # [128, 256) us said 0 and 1, because the arbiter read the exact length from the transaction.
+        code, short_request, short_data, short_feedback = self.reviewed(255)
+        _, long_request, long_data, long_feedback = self.reviewed(300)
+        self.assertNotEqual(short_request["wire_symbol"], long_request["wire_symbol"])
+        self.assertEqual((code.decode(short_request["wire_symbol"]), code.decode(long_request["wire_symbol"])), (255, 300))
+        self.assertEqual((short_data["payload_bytes"], long_data["payload_bytes"]), (255, 300))
+        self.assertEqual((short_feedback[0], long_feedback[0]), (0, 1))
+
+    def test_the_same_delivered_requests_give_the_same_arbiter_information(self):
+        # A sender that holds 300 bytes but asks for 255 gets exactly what an honest 255-byte request gets.
+        honest = self.reviewed(255)
+        original = f.LengthCode.encode
+        claims = self.reviewed(300, lambda code, n: original(code, 255 if n == 300 else n))
+        self.assertEqual(claims[1]["wire_symbol"], honest[1]["wire_symbol"])
+        self.assertEqual(claims[2]["payload_bytes"], 255)
+        self.assertEqual(claims[3], honest[3])
+
+    def test_the_arbiter_never_reads_the_senders_own_length(self):
+        class Sealed(f._Transaction):
+            def __getattribute__(self, name):
+                if name == "payload":
+                    raise AssertionError("the arbiter read a length that no request carried")
+                return super().__getattribute__(name)
+
+        scenario = f.make_scenario(SMALL, "test", "sealed", 0)
+        with mock.patch.object(f, "_Transaction", Sealed):
+            sealed = f.run_episode(SMALL, scenario, QUANTIZED, PROFILE)
+        traced = f.run_episode(SMALL, scenario, QUANTIZED, PROFILE, trace=True)
+        self.assertEqual(sealed.cost, traced.cost)
+        code = SMALL.length_code()
+        requests = {fr["id"][:-4]: fr for fr in traced.trace["frames"] if fr["kind"] == "request"}
+        data = {fr["id"][:-5]: fr for fr in traced.trace["frames"] if fr["kind"] == "data"}
+        registered = [t for t in traced.trace["transactions"] if t["reserved"] is not None]
+        self.assertGreater(len(registered), 50)
+        for t in registered:
+            request = requests[f"t{t['id']}"]
+            with self.subTest(transaction=t["id"]):
+                self.assertEqual(t["reserved"], code.decode(request["wire_symbol"]))
+                self.assertEqual(data[f"t{t['id']}"]["payload_bytes"], t["reserved"])
+                expected = f.SENSING_SLOT_BYTES if t["station"].startswith("leader") else t["payload"]
+                self.assertEqual(t["reserved"], expected)
+
+
 if __name__ == "__main__":
     unittest.main()
