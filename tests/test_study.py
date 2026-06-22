@@ -539,6 +539,21 @@ class ArtefactTests(unittest.TestCase):
         text = study.results_tables(study.analyze(document["records"], protocol))
         self.assertIn("| poisson | 1/2 | 不完整 |", text)
 
+    def test_the_tables_command_survives_a_console_that_cannot_print_them(self):
+        # Review of 4b8ad62: on a GBK console, printing U+2212 failed after the file had been written.
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            study.write_json(root / "results.json", self.results())
+            console = io.TextIOWrapper(io.BytesIO(), encoding="gbk")
+            with contextlib.redirect_stdout(console):
+                written = study.main(["tables", "--results", str(root / "results.json"), "--out", str(root / "t.md")])
+                streamed = study.main(["tables", "--results", str(root / "results.json"), "--out", "-"])
+            console.flush()
+            text = (root / "t.md").read_text(encoding="utf-8")
+            self.assertEqual((written, streamed), (0, 0))
+            self.assertIn("−", text)
+            self.assertIn(text.encode("utf-8"), console.buffer.getvalue())
+
     def test_the_trace_window_follows_the_frame_delivered_latest_in_the_second_arm(self):
         def trace(delays):
             rows = [{"group": 0, "frame": k, "sample_us": 10_000 * k + 1_000, "action": "precise",
