@@ -466,8 +466,13 @@ class Cpu:
         self.intervals: list[tuple[int, int]] = []
 
     def backlog_us(self) -> int:
-        now = self.loop.now_us
-        return max(0, self.busy_until - now) + sum(duration for duration, _ in self.queue)
+        """Work still to do: the rest of the running job and every job waiting behind it.
+
+        The running job stays first in ``queue`` until it finishes, so only the jobs behind it are added
+        in full; adding it again would count the same work twice.
+        """
+        remaining = max(0, self.busy_until - self.loop.now_us)
+        return remaining + sum(duration for duration, _ in self.queue[1:])
 
     def submit(self, duration_us: int, done) -> None:
         self.queue.append((duration_us, done))
