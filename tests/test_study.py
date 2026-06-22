@@ -453,6 +453,22 @@ class ExecutionTests(unittest.TestCase):
             rerun = study.read_json(root / "rerun" / "manifest.json")
             self.assertEqual(rerun["outcomes_sha256"], manifest["outcomes_sha256"])
             self.assertNotEqual(rerun["run_id"], manifest["run_id"])
+            # recheck reruns the same plan for comparison; with the same code nothing changes.
+            with contextlib.redirect_stdout(io.StringIO()):
+                code = study.main(["recheck", *arguments, "--episodes", str(root / "heldout" / "episodes.json"),
+                                   "--profile", str(profile), "--out", str(root / "recheck"),
+                                   "--summary", str(root / "comparison.json"), "--workers", "1"])
+            self.assertEqual(code, 0)
+            comparison = study.read_json(root / "comparison.json")
+            self.assertEqual(comparison["rerun_outcomes_sha256"], comparison["original_outcomes_sha256"])
+            self.assertEqual({e["changed_runs"] for e in comparison["runs_by_arm"].values()}, {0})
+            v = comparison["conditions"]["poisson"]["contrasts"]["V_exclusive"]
+            self.assertEqual(v["old"], v["new"])
+            # The rerun is not the frozen run: analysis refuses it.
+            rechecked = study.read_json(root / "recheck" / "episodes.json")
+            with self.assertRaisesRegex(study.IntegrityError, "ran code"):
+                study.check_episodes(protocol, study.sha256_file(root / "protocol.json"),
+                                     dict(rechecked, source_sha256="e" * 64))
             # Code that is not the frozen code may not run held-out episodes.
             protocol["inputs"]["source_sha256"] = "f" * 64
             study.write_json(root / "protocol.json", protocol)
@@ -461,6 +477,52 @@ class ExecutionTests(unittest.TestCase):
                             "--record", "", "--workers", "1", "--allow-uncommitted"])
             self.assertEqual(stop.exception.code, 2)
             self.assertIn("code differs from the code the protocol froze", stderr.getvalue())
+
+
+class CorrectionTests(unittest.TestCase):
+    """Comparing a corrected implementation with the frozen record, run by run and candidate by candidate."""
+
+    def test_run_by_run_differences_and_refusal_of_a_different_plan(self):
+        old = synthetic_episodes(synthetic_protocol(3), "p")["records"]
+        new = copy.deepcopy(old)
+        find({"records": new}, "poisson", "r1_task", 2)["cost"] += 0.25
+        find({"records": new}, "poisson", "r1_task", 2)["counts"]["refine_dropped"] = 2
+        runs = study.compare_records(old, new)
+        self.assertEqual(runs["poisson/r1_task"]["changed_runs"], 1)
+        self.assertAlmostEqual(runs["poisson/r1_task"]["mean_delta_J"], 0.25 / 3)
+        self.assertEqual(runs["poisson/r1_task"]["count_changes"], {"refine_dropped": 2})
+        self.assertEqual({k: v["changed_runs"] for k, v in runs.items() if k != "poisson/r1_task"},
+                         {k: 0 for k in runs if k != "poisson/r1_task"})
+        with self.assertRaisesRegex(study.IntegrityError, "exactly the stored runs"):
+            study.compare_records(old, new[:-1])
+
+    def test_always_precise_names_the_rules_that_never_take_another_path(self):
+        for arm in study.ARMS:
+            options = study.candidates(arm)
+            with self.subTest(arm=arm):
+                self.assertTrue(study.always_precise(options[0].describe()))
+                self.assertFalse(study.always_precise(options[-1].describe()))
+        quantized = [study.always_precise(m.describe()) for m in study.candidates("r0_quantized")]
+        self.assertEqual(quantized, [k == 0 for _ in study.QUANTIZER_SETS for k in range(4)])
+
+    def test_the_tuning_comparison_reports_choices_costs_and_rankings(self):
+        def tuning(shift):
+            arms = {}
+            for arm in ("r1_silent",):
+                candidates = [{"method": m.describe(), "mean_cost": 1.0 + 0.1 * i + (shift if i == 3 else 0.0)}
+                              for i, m in enumerate(study.candidates(arm))]
+                best = min(range(len(candidates)), key=lambda i: (candidates[i]["mean_cost"], i))
+                arms[arm] = {"chosen": best, "method": candidates[best]["method"], "candidates": candidates}
+            return {"conditions": {"slow_cpu": arms}}
+
+        row = study.compare_tuning(tuning(0.0), tuning(-0.35))["slow_cpu/r1_silent"]
+        self.assertEqual(row["chosen"], {"old": 0, "new": 3})
+        self.assertEqual(row["chosen_always_precise"], {"old": True, "new": False})
+        self.assertEqual(row["candidates_changed"], 1)
+        self.assertTrue(row["ranking_changed"])
+        self.assertAlmostEqual(row["best_other"]["old"]["gap"], 0.1)
+        self.assertAlmostEqual(row["best_other"]["new"]["gap"], -0.05)
+        self.assertFalse(study.compare_tuning(tuning(0.0), tuning(0.0))["slow_cpu/r1_silent"]["ranking_changed"])
 
 
 class FreezeTests(unittest.TestCase):

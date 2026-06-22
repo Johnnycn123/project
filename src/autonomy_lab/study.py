@@ -880,6 +880,154 @@ def command_analyze(args: argparse.Namespace) -> int:
     return 0
 
 
+# --- corrections: what a corrected implementation changes, without replacing the frozen record ------
+
+
+def compare_records(old: list[dict], new: list[dict]) -> dict:
+    """Run by run, how a rerun of the same plan differs from stored records, per condition and arm."""
+    key = lambda r: (r["condition"], r["arm"], r["episode"])
+    before, after = {key(r): r for r in old}, {key(r): r for r in new}
+    if set(before) != set(after) or len(before) != len(old) or len(after) != len(new):
+        raise IntegrityError("the rerun does not cover exactly the stored runs")
+    arms: dict = {}
+    for k in sorted(before):
+        a, b = before[k], after[k]
+        entry = arms.setdefault(f"{k[0]}/{k[1]}", {"runs": 0, "changed_runs": 0, "failed_runs": 0,
+                                                    "mean_delta_J": 0.0, "max_abs_delta_J": 0.0, "count_changes": {}})
+        entry["runs"] += 1
+        if a["status"] != "ok" or b["status"] != "ok":
+            entry["failed_runs"] += 1
+            continue
+        delta = b["cost"] - a["cost"]
+        changed = {name: b["counts"].get(name, 0) - a["counts"].get(name, 0)
+                   for name in set(a["counts"]) | set(b["counts"]) if b["counts"].get(name, 0) != a["counts"].get(name, 0)}
+        if delta or changed or a["metrics"] != b["metrics"] or a["ledger"] != b["ledger"]:
+            entry["changed_runs"] += 1
+        entry["mean_delta_J"] += delta
+        entry["max_abs_delta_J"] = max(entry["max_abs_delta_J"], abs(delta))
+        for name, value in changed.items():
+            entry["count_changes"][name] = entry["count_changes"].get(name, 0) + value
+    for entry in arms.values():
+        entry["mean_delta_J"] /= entry["runs"]
+    return arms
+
+
+def _summary(interval: dict | None, delta: float | None = None) -> dict | None:
+    """An interval's mean and bounds, with the frozen verdict when it is a contrast."""
+    if interval is None:
+        return None
+    kept = {k: interval[k] for k in ("n", "mean", "low", "high")}
+    return kept if delta is None else kept | {"verdict": verdict(interval, delta)}
+
+
+def command_recheck(args: argparse.Namespace) -> int:
+    """Run the frozen held-out plan with this code and compare every run with the stored episodes.
+
+    The stored episodes stay the study's held-out record and are first checked against the frozen
+    protocol; the rerun only shows which results a corrected implementation changes. Its episodes go to
+    runs/ and analysis still refuses them, because their code is not the frozen code.
+    """
+    protocol_path, profile_path = Path(args.protocol), Path(args.profile)
+    protocol, original = read_json(protocol_path), read_json(Path(args.episodes))
+    protocol_sha256 = sha256_file(protocol_path)
+    check_episodes(protocol, protocol_sha256, original)
+    if sha256_file(profile_path) != protocol["inputs"]["profile_sha256"]:
+        raise ValueError("the profile differs from the one the protocol froze")
+    source, held, run_id = source_digest(), protocol["heldout"], uuid.uuid4().hex
+    tasks = [task(config_from(protocol, condition), condition, held["namespace"], episode, method, held["fidelity"],
+                  {"run_id": run_id})
+             for condition in protocol["conditions"] for method in protocol["arms"][condition].values()
+             for episode in planned_episodes(protocol, condition)]
+    started = time.perf_counter()
+    records = run_tasks(tasks, args.workers, profile_path)
+    wall = time.perf_counter() - started
+    unchanged(source)
+    out = Path(args.out)
+    write_json(out / "episodes.json", {"purpose": "the frozen plan rerun with corrected code", "run_id": run_id,
+                                       "protocol_sha256": protocol_sha256, "source_sha256": source,
+                                       "frozen_source_sha256": protocol["inputs"]["source_sha256"],
+                                       "records": records}, records_key="records")
+    delta = protocol["metric"]["delta_J"]
+    before, after = analyze(original["records"], protocol), analyze(records, protocol)
+    conditions = {}
+    for condition in protocol["conditions"]:
+        old, new = before["conditions"][condition], after["conditions"][condition]
+        conditions[condition] = {
+            "arms": {arm: {"old": _summary((old["arms"] or {}).get(arm)), "new": _summary((new["arms"] or {}).get(arm))}
+                     for arm in ARMS},
+            "contrasts": {name: {"old": _summary((old["contrasts"] or {}).get(name), delta),
+                                 "new": _summary((new["contrasts"] or {}).get(name), delta)}
+                          for name in sorted(set(old["contrasts"] or {}) | set(new["contrasts"] or {}))},
+            "status": {"old": old["status"], "new": new["status"]}}
+    summary = {"protocol_sha256": protocol_sha256, "frozen_source_sha256": protocol["inputs"]["source_sha256"],
+               "source_sha256": source, "original_episodes_sha256": sha256_file(Path(args.episodes)),
+               "original_outcomes_sha256": outcomes_digest(original["records"]),
+               "rerun_outcomes_sha256": outcomes_digest(records), "rerun_episodes_sha256": sha256_file(out / "episodes.json"),
+               "runs": len(records), "failed_runs": sum(r["status"] != "ok" for r in records), "wall_s": wall,
+               "workers": args.workers, "peak_worker_memory_mb": max((r["peak_memory_mb"] or 0) for r in records),
+               "runs_by_arm": compare_records(original["records"], records), "conditions": conditions}
+    write_json(Path(args.summary), summary)
+    for name, entry in summary["runs_by_arm"].items():
+        if entry["changed_runs"]:
+            print(f"{name:24s} {entry['changed_runs']:3d}/{entry['runs']} runs changed, mean dJ {entry['mean_delta_J']:+.5f}")
+    print(f"{len(records)} runs in {wall:.0f} s; unchanged arms omitted -> {args.summary}")
+    return 0
+
+
+def always_precise(method: dict) -> bool:
+    """Whether a candidate's rule sends every non-dark frame down the precise path."""
+    policy = method["policy"]
+    if policy["kind"] == "coder":
+        return method["margin_us"] <= -NEVER
+    return policy["kind"] in ("history", "quantized", "oracle") and policy["threshold"] <= 0
+
+
+def compare_tuning(old: dict, new: dict) -> dict:
+    """Per condition and arm: the chosen candidate, its cost and the full ranking before and after."""
+    rows = {}
+    for condition, arms in old["conditions"].items():
+        for arm, entry in arms.items():
+            redone = new["conditions"][condition][arm]
+            costs = {"old": [c["mean_cost"] for c in entry["candidates"]],
+                     "new": [c["mean_cost"] for c in redone["candidates"]]}
+            if [c["method"] for c in entry["candidates"]] != [c["method"] for c in redone["candidates"]]:
+                raise IntegrityError(f"{condition}/{arm}: the two tunings tried different candidates")
+            ranking = {side: sorted(range(len(c)), key=lambda i, c=c: (c[i], i)) for side, c in costs.items()}
+            precise = [i for i, c in enumerate(entry["candidates"]) if always_precise(c["method"])]
+            other = [i for i, c in enumerate(entry["candidates"]) if not always_precise(c["method"])]
+            best = lambda indices, c: min(indices, key=lambda i: (c[i], i)) if indices else None
+            runner_up = {side: best(other, c) for side, c in costs.items()}
+            baseline = {side: best(precise, c) for side, c in costs.items()}
+            rows[f"{condition}/{arm}"] = {
+                "chosen": {"old": entry["chosen"], "new": redone["chosen"]},
+                "chosen_always_precise": {"old": always_precise(entry["method"]), "new": always_precise(redone["method"])},
+                "chosen_cost": {side: costs[side][(entry if side == "old" else redone)["chosen"]] for side in costs},
+                # The best rule that sometimes leaves the precise path, against the best always-precise one:
+                # a negative gap means some other rule beat always-precise on these episodes.
+                "best_other": {side: None if runner_up[side] is None else
+                               {"candidate": runner_up[side], "cost": costs[side][runner_up[side]],
+                                "gap": None if baseline[side] is None else
+                                costs[side][runner_up[side]] - costs[side][baseline[side]]} for side in costs},
+                "candidates_changed": sum(a != b for a, b in zip(costs["old"], costs["new"])),
+                "max_abs_delta": max(abs(a - b) for a, b in zip(costs["old"], costs["new"])),
+                "ranking_changed": ranking["old"] != ranking["new"], "ranking": ranking}
+    return rows
+
+
+def command_compare_tuning(args: argparse.Namespace) -> int:
+    rows = compare_tuning(read_json(Path(args.old)), read_json(Path(args.new)))
+    write_json(Path(args.out), {"old_sha256": sha256_file(Path(args.old)), "new_sha256": sha256_file(Path(args.new)),
+                                "arms": rows})
+    for name, row in rows.items():
+        if row["candidates_changed"]:
+            other = row["best_other"]["new"]
+            print(f"{name:24s} chosen {row['chosen']['old']}->{row['chosen']['new']}, {row['candidates_changed']:2d} "
+                  f"candidates changed (max {row['max_abs_delta']:.4f}), best other gap "
+                  f"{other['gap'] if other and other['gap'] is not None else float('nan'):+.4f}{' RANKING CHANGED' if row['ranking_changed'] else ''}")
+    print(f"-> {args.out}")
+    return 0
+
+
 def command_offline(args: argparse.Namespace) -> int:
     protocol = read_json(Path(args.protocol))
     arms = {c: {arm: m for arm, m in protocol["arms"][c].items() if arm in args.arms} for c in args.conditions}
@@ -1322,6 +1470,20 @@ def main(argv: list[str] | None = None) -> int:
     analyze_parser.add_argument("--manifest", help="default: manifest.json beside the episodes")
     analyze_parser.add_argument("--no-manifest", action="store_true", help="analyse episodes that have no manifest")
     analyze_parser.set_defaults(run=command_analyze)
+    corrected = STUDY_DIR / "corrected"
+    recheck = commands.add_parser("recheck", help="rerun the frozen held-out plan with this code and compare")
+    recheck.add_argument("--protocol", default=str(STUDY_DIR / "protocol.json"))
+    recheck.add_argument("--episodes", default=str(Path("runs") / "study_001" / "heldout" / "episodes.json"))
+    recheck.add_argument("--profile", default=str(PROFILE_PATH))
+    recheck.add_argument("--out", default=str(Path("runs") / "study_001" / "heldout_corrected"))
+    recheck.add_argument("--summary", default=str(corrected / "heldout_comparison.json"))
+    add_workers(recheck)
+    recheck.set_defaults(run=command_recheck)
+    compare = commands.add_parser("compare-tuning", help="compare two tuning files candidate by candidate")
+    compare.add_argument("--old", default=str(STUDY_DIR / "tuning.json"))
+    compare.add_argument("--new", default=str(corrected / "tuning.json"))
+    compare.add_argument("--out", default=str(corrected / "tuning_comparison.json"))
+    compare.set_defaults(run=command_compare_tuning)
     offline = commands.add_parser("offline", help="a small replay of a few arms and episodes")
     offline.add_argument("--protocol", default=str(STUDY_DIR / "protocol.json"))
     offline.add_argument("--conditions", nargs="+", default=["poisson"])
