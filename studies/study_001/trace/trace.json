@@ -71,11 +71,15 @@
      "id": "fb0.13",
      "kind": "feedback",
      "path": null,
+     "payload_bytes": 1,
+     "received": false,
      "receivers": [
       "leader0"
      ],
      "registered_us": 130666,
      "source": "arbiter",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 178785,
      "wire_symbol": 3
     },
@@ -85,11 +89,15 @@
      "id": "fb0.14",
      "kind": "feedback",
      "path": null,
+     "payload_bytes": 1,
+     "received": false,
      "receivers": [
       "leader0"
      ],
      "registered_us": 140666,
      "source": "arbiter",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 179633,
      "wire_symbol": 3
     },
@@ -99,11 +107,15 @@
      "id": "fb0.15",
      "kind": "feedback",
      "path": null,
+     "payload_bytes": 1,
+     "received": false,
      "receivers": [
       "leader0"
      ],
      "registered_us": 150666,
      "source": "arbiter",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 180017,
      "wire_symbol": 3
     },
@@ -113,11 +125,15 @@
      "id": "fb0.16",
      "kind": "feedback",
      "path": null,
+     "payload_bytes": 1,
+     "received": false,
      "receivers": [
       "leader0"
      ],
      "registered_us": 160666,
      "source": "arbiter",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 180401,
      "wire_symbol": 3
     },
@@ -127,11 +143,15 @@
      "id": "fb0.17",
      "kind": "feedback",
      "path": null,
+     "payload_bytes": 1,
+     "received": false,
      "receivers": [
       "leader0"
      ],
      "registered_us": 170666,
      "source": "arbiter",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 187537,
      "wire_symbol": 2
     },
@@ -141,11 +161,15 @@
      "id": "fb0.18",
      "kind": "feedback",
      "path": null,
+     "payload_bytes": 1,
+     "received": false,
      "receivers": [
       "leader0"
      ],
      "registered_us": 180666,
      "source": "arbiter",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 189089,
      "wire_symbol": 1
     },
@@ -155,11 +179,15 @@
      "id": "fb0.19",
      "kind": "feedback",
      "path": null,
+     "payload_bytes": 1,
+     "received": false,
      "receivers": [
       "leader0"
      ],
      "registered_us": 190666,
      "source": "arbiter",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 191121,
      "wire_symbol": 0
     },
@@ -169,11 +197,15 @@
      "id": "fb0.20",
      "kind": "feedback",
      "path": null,
+     "payload_bytes": 1,
+     "received": false,
      "receivers": [
       "leader0"
      ],
      "registered_us": 200666,
      "source": "arbiter",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 200666,
      "wire_symbol": 0
     },
@@ -183,11 +215,15 @@
      "id": "fb1.13",
      "kind": "feedback",
      "path": null,
+     "payload_bytes": 1,
+     "received": false,
      "receivers": [
       "leader1"
      ],
      "registered_us": 134000,
      "source": "arbiter",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 178913,
      "wire_symbol": 3
     },
@@ -197,11 +233,15 @@
      "id": "fb1.14",
      "kind": "feedback",
      "path": null,
+     "payload_bytes": 1,
+     "received": false,
      "receivers": [
       "leader1"
      ],
      "registered_us": 144000,
      "source": "arbiter",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 179761,
      "wire_symbol": 3
     },
@@ -211,11 +251,15 @@
      "id": "fb1.15",
      "kind": "feedback",
      "path": null,
+     "payload_bytes": 1,
+     "received": false,
      "receivers": [
       "leader1"
      ],
      "registered_us": 154000,
      "source": "arbiter",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 180145,
      "wire_symbol": 3
     },
@@ -225,11 +269,15 @@
      "id": "fb1.16",
      "kind": "feedback",
      "path": null,
+     "payload_bytes": 1,
+     "received": false,
      "receivers": [
       "leader1"
      ],
      "registered_us": 164000,
      "source": "arbiter",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 180529,
      "wire_symbol": 3
     },
@@ -239,11 +287,15 @@
      "id": "fb1.17",
      "kind": "feedback",
      "path": null,
+     "payload_bytes": 1,
+     "received": false,
      "receivers": [
       "leader1"
      ],
      "registered_us": 174000,
      "source": "arbiter",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 188833,
      "wire_symbol": 1
     },
@@ -253,11 +305,15 @@
      "id": "fb1.18",
      "kind": "feedback",
      "path": null,
+     "payload_bytes": 1,
+     "received": false,
      "receivers": [
       "leader1"
      ],
      "registered_us": 184000,
      "source": "arbiter",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 189809,
      "wire_symbol": 1
     },
@@ -267,11 +323,15 @@
      "id": "fb1.19",
      "kind": "feedback",
      "path": null,
+     "payload_bytes": 1,
+     "received": false,
      "receivers": [
       "leader1"
      ],
      "registered_us": 194000,
      "source": "arbiter",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 194000,
      "wire_symbol": 0
     },
@@ -281,11 +341,15 @@
      "id": "fb1.20",
      "kind": "feedback",
      "path": null,
+     "payload_bytes": 1,
+     "received": false,
      "receivers": [
       "leader1"
      ],
      "registered_us": 204000,
      "source": "arbiter",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 204000,
      "wire_symbol": 0
     },
@@ -295,11 +359,15 @@
      "id": "fb2.13",
      "kind": "feedback",
      "path": null,
+     "payload_bytes": 1,
+     "received": false,
      "receivers": [
       "leader2"
      ],
      "registered_us": 137333,
      "source": "arbiter",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 179505,
      "wire_symbol": 3
     },
@@ -309,11 +377,15 @@
      "id": "fb2.14",
      "kind": "feedback",
      "path": null,
+     "payload_bytes": 1,
+     "received": false,
      "receivers": [
       "leader2"
      ],
      "registered_us": 147333,
      "source": "arbiter",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 179889,
      "wire_symbol": 3
     },
@@ -323,11 +395,15 @@
      "id": "fb2.15",
      "kind": "feedback",
      "path": null,
+     "payload_bytes": 1,
+     "received": false,
      "receivers": [
       "leader2"
      ],
      "registered_us": 157333,
      "source": "arbiter",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 180273,
      "wire_symbol": 3
     },
@@ -337,11 +413,15 @@
      "id": "fb2.16",
      "kind": "feedback",
      "path": null,
+     "payload_bytes": 1,
+     "received": false,
      "receivers": [
       "leader2"
      ],
      "registered_us": 167333,
      "source": "arbiter",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 180657,
      "wire_symbol": 3
     },
@@ -351,11 +431,15 @@
      "id": "fb2.17",
      "kind": "feedback",
      "path": null,
+     "payload_bytes": 1,
+     "received": false,
      "receivers": [
       "leader2"
      ],
      "registered_us": 177333,
      "source": "arbiter",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 188961,
      "wire_symbol": 1
     },
@@ -365,11 +449,15 @@
      "id": "fb2.18",
      "kind": "feedback",
      "path": null,
+     "payload_bytes": 1,
+     "received": false,
      "receivers": [
       "leader2"
      ],
      "registered_us": 187333,
      "source": "arbiter",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 190065,
      "wire_symbol": 1
     },
@@ -379,11 +467,15 @@
      "id": "fb2.19",
      "kind": "feedback",
      "path": null,
+     "payload_bytes": 1,
+     "received": false,
      "receivers": [
       "leader2"
      ],
      "registered_us": 197333,
      "source": "arbiter",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 197333,
      "wire_symbol": 0
     },
@@ -393,11 +485,15 @@
      "id": "fb2.20",
      "kind": "feedback",
      "path": null,
+     "payload_bytes": 1,
+     "received": false,
      "receivers": [
       "leader2"
      ],
      "registered_us": 207333,
      "source": "arbiter",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 207333,
      "wire_symbol": 0
     },
@@ -407,11 +503,15 @@
      "id": "t91.ack",
      "kind": "ack",
      "path": null,
+     "payload_bytes": 0,
+     "received": false,
      "receivers": [
       "bg2"
      ],
      "registered_us": 127617,
      "source": "sink",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 176665,
      "wire_symbol": 0
     },
@@ -421,11 +521,15 @@
      "id": "t92.grant",
      "kind": "grant",
      "path": null,
+     "payload_bytes": 0,
+     "received": false,
      "receivers": [
       "bg3"
      ],
      "registered_us": 130169,
      "source": "arbiter",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 176785,
      "wire_symbol": 0
     },
@@ -435,11 +539,15 @@
      "id": "t92.data",
      "kind": "data",
      "path": null,
+     "payload_bytes": 205,
+     "received": false,
      "receivers": [
       "sink"
      ],
      "registered_us": 130169,
      "source": "bg3",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 176905,
      "wire_symbol": null
     },
@@ -449,11 +557,15 @@
      "id": "t92.ack",
      "kind": "ack",
      "path": null,
+     "payload_bytes": 0,
+     "received": false,
      "receivers": [
       "bg3"
      ],
      "registered_us": 130169,
      "source": "sink",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 178665,
      "wire_symbol": 0
     },
@@ -463,11 +575,15 @@
      "id": "t93.grant",
      "kind": "grant",
      "path": null,
+     "payload_bytes": 0,
+     "received": false,
      "receivers": [
       "leader1"
      ],
      "registered_us": 136505,
      "source": "arbiter",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 179041,
      "wire_symbol": 0
     },
@@ -477,11 +593,15 @@
      "id": "t93.data",
      "kind": "data",
      "path": "precise",
+     "payload_bytes": 13,
+     "received": true,
      "receivers": [
       "follower1"
      ],
      "registered_us": 136505,
      "source": "leader1",
+     "source_frame": 17,
+     "source_sample_us": 175000,
      "start_us": 179161,
      "wire_symbol": null
     },
@@ -491,11 +611,15 @@
      "id": "t93.ack",
      "kind": "ack",
      "path": null,
+     "payload_bytes": 0,
+     "received": false,
      "receivers": [
       "leader1"
      ],
      "registered_us": 136505,
      "source": "follower1",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 179385,
      "wire_symbol": 0
     },
@@ -505,13 +629,17 @@
      "id": "t98.req",
      "kind": "request",
      "path": null,
+     "payload_bytes": 1,
+     "received": false,
      "receivers": [
       "arbiter"
      ],
      "registered_us": 169082,
      "source": "leader2",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 180785,
-     "wire_symbol": 13
+     "wire_symbol": 0
     },
     {
      "delivered_us": 181033,
@@ -519,11 +647,15 @@
      "id": "t94.grant",
      "kind": "grant",
      "path": null,
+     "payload_bytes": 0,
+     "received": false,
      "receivers": [
       "bg0"
      ],
      "registered_us": 170001,
      "source": "arbiter",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 180913,
      "wire_symbol": 0
     },
@@ -533,11 +665,15 @@
      "id": "t94.data",
      "kind": "data",
      "path": null,
+     "payload_bytes": 164,
+     "received": false,
      "receivers": [
       "sink"
      ],
      "registered_us": 170001,
      "source": "bg0",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 181033,
      "wire_symbol": null
     },
@@ -547,11 +683,15 @@
      "id": "t94.ack",
      "kind": "ack",
      "path": null,
+     "payload_bytes": 0,
+     "received": false,
      "receivers": [
       "bg0"
      ],
      "registered_us": 170001,
      "source": "sink",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 182465,
      "wire_symbol": 0
     },
@@ -561,11 +701,15 @@
      "id": "t95.grant",
      "kind": "grant",
      "path": null,
+     "payload_bytes": 0,
+     "received": false,
      "receivers": [
       "bg1"
      ],
      "registered_us": 170257,
      "source": "arbiter",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 182585,
      "wire_symbol": 0
     },
@@ -575,11 +719,15 @@
      "id": "t95.data",
      "kind": "data",
      "path": null,
+     "payload_bytes": 254,
+     "received": false,
      "receivers": [
       "sink"
      ],
      "registered_us": 170257,
      "source": "bg1",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 182705,
      "wire_symbol": null
     },
@@ -589,11 +737,15 @@
      "id": "t95.ack",
      "kind": "ack",
      "path": null,
+     "payload_bytes": 0,
+     "received": false,
      "receivers": [
       "bg1"
      ],
      "registered_us": 170257,
      "source": "sink",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 184857,
      "wire_symbol": 0
     },
@@ -603,11 +755,15 @@
      "id": "t96.grant",
      "kind": "grant",
      "path": null,
+     "payload_bytes": 0,
+     "received": false,
      "receivers": [
       "bg2"
      ],
      "registered_us": 170385,
      "source": "arbiter",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 184977,
      "wire_symbol": 0
     },
@@ -617,11 +773,15 @@
      "id": "t96.data",
      "kind": "data",
      "path": null,
+     "payload_bytes": 275,
+     "received": false,
      "receivers": [
       "sink"
      ],
      "registered_us": 170385,
      "source": "bg2",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 185097,
      "wire_symbol": null
     },
@@ -631,11 +791,15 @@
      "id": "t96.ack",
      "kind": "ack",
      "path": null,
+     "payload_bytes": 0,
+     "received": false,
      "receivers": [
       "bg2"
      ],
      "registered_us": 170385,
      "source": "sink",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 187417,
      "wire_symbol": 0
     },
@@ -645,11 +809,15 @@
      "id": "t97.grant",
      "kind": "grant",
      "path": null,
+     "payload_bytes": 0,
+     "received": false,
      "receivers": [
       "bg3"
      ],
      "registered_us": 172641,
      "source": "arbiter",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 187665,
      "wire_symbol": 0
     },
@@ -659,11 +827,15 @@
      "id": "t97.data",
      "kind": "data",
      "path": null,
+     "payload_bytes": 101,
+     "received": false,
      "receivers": [
       "sink"
      ],
      "registered_us": 172641,
      "source": "bg3",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 187785,
      "wire_symbol": null
     },
@@ -673,11 +845,15 @@
      "id": "t97.ack",
      "kind": "ack",
      "path": null,
+     "payload_bytes": 0,
+     "received": false,
      "receivers": [
       "bg3"
      ],
      "registered_us": 172641,
      "source": "sink",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 188713,
      "wire_symbol": 0
     },
@@ -687,11 +863,15 @@
      "id": "t98.grant",
      "kind": "grant",
      "path": null,
+     "payload_bytes": 0,
+     "received": false,
      "receivers": [
       "leader2"
      ],
      "registered_us": 180913,
      "source": "arbiter",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 189217,
      "wire_symbol": 0
     },
@@ -701,11 +881,15 @@
      "id": "t98.data",
      "kind": "data",
      "path": "precise",
+     "payload_bytes": 13,
+     "received": true,
      "receivers": [
       "follower2"
      ],
      "registered_us": 180913,
      "source": "leader2",
+     "source_frame": 18,
+     "source_sample_us": 188333,
      "start_us": 189337,
      "wire_symbol": null
     },
@@ -715,11 +899,15 @@
      "id": "t98.ack",
      "kind": "ack",
      "path": null,
+     "payload_bytes": 0,
+     "received": false,
      "receivers": [
       "leader2"
      ],
      "registered_us": 180913,
      "source": "follower2",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 189561,
      "wire_symbol": 0
     },
@@ -729,13 +917,17 @@
      "id": "t99.req",
      "kind": "request",
      "path": null,
+     "payload_bytes": 1,
+     "received": false,
      "receivers": [
       "arbiter"
      ],
      "registered_us": 182460,
      "source": "leader0",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 189681,
-     "wire_symbol": 13
+     "wire_symbol": 0
     },
     {
      "delivered_us": 190065,
@@ -743,13 +935,17 @@
      "id": "t100.req",
      "kind": "request",
      "path": null,
+     "payload_bytes": 1,
+     "received": false,
      "receivers": [
       "arbiter"
      ],
      "registered_us": 185857,
      "source": "leader1",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 189937,
-     "wire_symbol": 13
+     "wire_symbol": 0
     },
     {
      "delivered_us": 190313,
@@ -757,11 +953,15 @@
      "id": "t99.grant",
      "kind": "grant",
      "path": null,
+     "payload_bytes": 0,
+     "received": false,
      "receivers": [
       "leader0"
      ],
      "registered_us": 189809,
      "source": "arbiter",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 190193,
      "wire_symbol": 0
     },
@@ -771,11 +971,15 @@
      "id": "t99.data",
      "kind": "data",
      "path": "precise",
+     "payload_bytes": 13,
+     "received": true,
      "receivers": [
       "follower0"
      ],
      "registered_us": 189809,
      "source": "leader0",
+     "source_frame": 18,
+     "source_sample_us": 181666,
      "start_us": 190313,
      "wire_symbol": null
     },
@@ -785,11 +989,15 @@
      "id": "t99.ack",
      "kind": "ack",
      "path": null,
+     "payload_bytes": 0,
+     "received": false,
      "receivers": [
       "leader0"
      ],
      "registered_us": 189809,
      "source": "follower0",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 190537,
      "wire_symbol": 0
     },
@@ -799,11 +1007,15 @@
      "id": "t100.grant",
      "kind": "grant",
      "path": null,
+     "payload_bytes": 0,
+     "received": false,
      "receivers": [
       "leader1"
      ],
      "registered_us": 190065,
      "source": "arbiter",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 190657,
      "wire_symbol": 0
     },
@@ -813,11 +1025,15 @@
      "id": "t100.data",
      "kind": "data",
      "path": "precise",
+     "payload_bytes": 13,
+     "received": true,
      "receivers": [
       "follower1"
      ],
      "registered_us": 190065,
      "source": "leader1",
+     "source_frame": 18,
+     "source_sample_us": 185000,
      "start_us": 190777,
      "wire_symbol": null
     },
@@ -827,11 +1043,15 @@
      "id": "t100.ack",
      "kind": "ack",
      "path": null,
+     "payload_bytes": 0,
+     "received": false,
      "receivers": [
       "leader1"
      ],
      "registered_us": 190065,
      "source": "follower1",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 191001,
      "wire_symbol": 0
     },
@@ -841,13 +1061,17 @@
      "id": "t101.req",
      "kind": "request",
      "path": null,
+     "payload_bytes": 1,
+     "received": false,
      "receivers": [
       "arbiter"
      ],
      "registered_us": 192419,
      "source": "leader0",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 192419,
-     "wire_symbol": 13
+     "wire_symbol": 0
     },
     {
      "delivered_us": 192667,
@@ -855,11 +1079,15 @@
      "id": "t101.grant",
      "kind": "grant",
      "path": null,
+     "payload_bytes": 0,
+     "received": false,
      "receivers": [
       "leader0"
      ],
      "registered_us": 192547,
      "source": "arbiter",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 192547,
      "wire_symbol": 0
     },
@@ -869,11 +1097,15 @@
      "id": "t101.data",
      "kind": "data",
      "path": "precise",
+     "payload_bytes": 13,
+     "received": true,
      "receivers": [
       "follower0"
      ],
      "registered_us": 192547,
      "source": "leader0",
+     "source_frame": 19,
+     "source_sample_us": 191666,
      "start_us": 192667,
      "wire_symbol": null
     },
@@ -883,11 +1115,15 @@
      "id": "t101.ack",
      "kind": "ack",
      "path": null,
+     "payload_bytes": 0,
+     "received": false,
      "receivers": [
       "leader0"
      ],
      "registered_us": 192547,
      "source": "follower0",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 192891,
      "wire_symbol": 0
     },
@@ -897,13 +1133,17 @@
      "id": "t102.req",
      "kind": "request",
      "path": null,
+     "payload_bytes": 1,
+     "received": false,
      "receivers": [
       "arbiter"
      ],
      "registered_us": 195821,
      "source": "leader1",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 195821,
-     "wire_symbol": 13
+     "wire_symbol": 0
     },
     {
      "delivered_us": 196069,
@@ -911,11 +1151,15 @@
      "id": "t102.grant",
      "kind": "grant",
      "path": null,
+     "payload_bytes": 0,
+     "received": false,
      "receivers": [
       "leader1"
      ],
      "registered_us": 195949,
      "source": "arbiter",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 195949,
      "wire_symbol": 0
     },
@@ -925,11 +1169,15 @@
      "id": "t102.data",
      "kind": "data",
      "path": "precise",
+     "payload_bytes": 13,
+     "received": true,
      "receivers": [
       "follower1"
      ],
      "registered_us": 195949,
      "source": "leader1",
+     "source_frame": 19,
+     "source_sample_us": 195000,
      "start_us": 196069,
      "wire_symbol": null
     },
@@ -939,11 +1187,15 @@
      "id": "t102.ack",
      "kind": "ack",
      "path": null,
+     "payload_bytes": 0,
+     "received": false,
      "receivers": [
       "leader1"
      ],
      "registered_us": 195949,
      "source": "follower1",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 196293,
      "wire_symbol": 0
     },
@@ -953,13 +1205,17 @@
      "id": "t103.req",
      "kind": "request",
      "path": null,
+     "payload_bytes": 1,
+     "received": false,
      "receivers": [
       "arbiter"
      ],
      "registered_us": 199086,
      "source": "leader2",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 199086,
-     "wire_symbol": 13
+     "wire_symbol": 0
     },
     {
      "delivered_us": 199334,
@@ -967,11 +1223,15 @@
      "id": "t103.grant",
      "kind": "grant",
      "path": null,
+     "payload_bytes": 0,
+     "received": false,
      "receivers": [
       "leader2"
      ],
      "registered_us": 199214,
      "source": "arbiter",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 199214,
      "wire_symbol": 0
     },
@@ -981,11 +1241,15 @@
      "id": "t103.data",
      "kind": "data",
      "path": "precise",
+     "payload_bytes": 13,
+     "received": true,
      "receivers": [
       "follower2"
      ],
      "registered_us": 199214,
      "source": "leader2",
+     "source_frame": 19,
+     "source_sample_us": 198333,
      "start_us": 199334,
      "wire_symbol": null
     },
@@ -995,11 +1259,15 @@
      "id": "t103.ack",
      "kind": "ack",
      "path": null,
+     "payload_bytes": 0,
+     "received": false,
      "receivers": [
       "leader2"
      ],
      "registered_us": 199214,
      "source": "follower2",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 199558,
      "wire_symbol": 0
     },
@@ -1009,13 +1277,17 @@
      "id": "t104.req",
      "kind": "request",
      "path": null,
+     "payload_bytes": 1,
+     "received": false,
      "receivers": [
       "arbiter"
      ],
      "registered_us": 202476,
      "source": "leader0",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 202476,
-     "wire_symbol": 13
+     "wire_symbol": 0
     },
     {
      "delivered_us": 202724,
@@ -1023,11 +1295,15 @@
      "id": "t104.grant",
      "kind": "grant",
      "path": null,
+     "payload_bytes": 0,
+     "received": false,
      "receivers": [
       "leader0"
      ],
      "registered_us": 202604,
      "source": "arbiter",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 202604,
      "wire_symbol": 0
     },
@@ -1037,11 +1313,15 @@
      "id": "t104.data",
      "kind": "data",
      "path": "precise",
+     "payload_bytes": 13,
+     "received": true,
      "receivers": [
       "follower0"
      ],
      "registered_us": 202604,
      "source": "leader0",
+     "source_frame": 20,
+     "source_sample_us": 201666,
      "start_us": 202724,
      "wire_symbol": null
     },
@@ -1051,11 +1331,15 @@
      "id": "t104.ack",
      "kind": "ack",
      "path": null,
+     "payload_bytes": 0,
+     "received": false,
      "receivers": [
       "leader0"
      ],
      "registered_us": 202604,
      "source": "follower0",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 202948,
      "wire_symbol": 0
     },
@@ -1065,13 +1349,17 @@
      "id": "t105.req",
      "kind": "request",
      "path": null,
+     "payload_bytes": 1,
+     "received": false,
      "receivers": [
       "arbiter"
      ],
      "registered_us": 205737,
      "source": "leader1",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 205737,
-     "wire_symbol": 13
+     "wire_symbol": 0
     },
     {
      "delivered_us": 205985,
@@ -1079,11 +1367,15 @@
      "id": "t105.grant",
      "kind": "grant",
      "path": null,
+     "payload_bytes": 0,
+     "received": false,
      "receivers": [
       "leader1"
      ],
      "registered_us": 205865,
      "source": "arbiter",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 205865,
      "wire_symbol": 0
     },
@@ -1093,11 +1385,15 @@
      "id": "t105.data",
      "kind": "data",
      "path": "precise",
+     "payload_bytes": 13,
+     "received": true,
      "receivers": [
       "follower1"
      ],
      "registered_us": 205865,
      "source": "leader1",
+     "source_frame": 20,
+     "source_sample_us": 205000,
      "start_us": 205985,
      "wire_symbol": null
     },
@@ -1107,11 +1403,15 @@
      "id": "t105.ack",
      "kind": "ack",
      "path": null,
+     "payload_bytes": 0,
+     "received": false,
      "receivers": [
       "leader1"
      ],
      "registered_us": 205865,
      "source": "follower1",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 206209,
      "wire_symbol": 0
     },
@@ -1121,13 +1421,17 @@
      "id": "t106.req",
      "kind": "request",
      "path": null,
+     "payload_bytes": 1,
+     "received": false,
      "receivers": [
       "arbiter"
      ],
      "registered_us": 209146,
      "source": "leader2",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 209146,
-     "wire_symbol": 13
+     "wire_symbol": 0
     },
     {
      "delivered_us": 209394,
@@ -1135,11 +1439,15 @@
      "id": "t106.grant",
      "kind": "grant",
      "path": null,
+     "payload_bytes": 0,
+     "received": false,
      "receivers": [
       "leader2"
      ],
      "registered_us": 209274,
      "source": "arbiter",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 209274,
      "wire_symbol": 0
     },
@@ -1149,11 +1457,15 @@
      "id": "t106.data",
      "kind": "data",
      "path": "precise",
+     "payload_bytes": 13,
+     "received": true,
      "receivers": [
       "follower2"
      ],
      "registered_us": 209274,
      "source": "leader2",
+     "source_frame": 20,
+     "source_sample_us": 208333,
      "start_us": 209394,
      "wire_symbol": null
     },
@@ -1163,11 +1475,15 @@
      "id": "t106.ack",
      "kind": "ack",
      "path": null,
+     "payload_bytes": 0,
+     "received": false,
      "receivers": [
       "leader2"
      ],
      "registered_us": 209274,
      "source": "follower2",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 209618,
      "wire_symbol": 0
     }
@@ -1326,6 +1642,7 @@
      "payload": 13,
      "request_ready_us": 182460,
      "request_start_us": 189681,
+     "reserved": 13,
      "station": "leader0"
     },
     {
@@ -1338,6 +1655,7 @@
      "payload": 13,
      "request_ready_us": 192419,
      "request_start_us": 192419,
+     "reserved": 13,
      "station": "leader0"
     },
     {
@@ -1350,6 +1668,7 @@
      "payload": 13,
      "request_ready_us": 202476,
      "request_start_us": 202476,
+     "reserved": 13,
      "station": "leader0"
     }
    ]
@@ -1425,11 +1744,15 @@
      "id": "t95.data",
      "kind": "data",
      "path": null,
+     "payload_bytes": 254,
+     "received": false,
      "receivers": [
       "sink"
      ],
      "registered_us": 163905,
      "source": "bg1",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 176561,
      "wire_symbol": null
     },
@@ -1439,11 +1762,15 @@
      "id": "t95.ack",
      "kind": "ack",
      "path": null,
+     "payload_bytes": 0,
+     "received": false,
      "receivers": [
       "bg1"
      ],
      "registered_us": 163905,
      "source": "sink",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 178713,
      "wire_symbol": 0
     },
@@ -1453,11 +1780,15 @@
      "id": "t96.grant",
      "kind": "grant",
      "path": null,
+     "payload_bytes": 0,
+     "received": false,
      "receivers": [
       "bg2"
      ],
      "registered_us": 164033,
      "source": "arbiter",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 178833,
      "wire_symbol": 0
     },
@@ -1467,11 +1798,15 @@
      "id": "t96.data",
      "kind": "data",
      "path": null,
+     "payload_bytes": 275,
+     "received": false,
      "receivers": [
       "sink"
      ],
      "registered_us": 164033,
      "source": "bg2",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 178953,
      "wire_symbol": null
     },
@@ -1481,11 +1816,15 @@
      "id": "t96.ack",
      "kind": "ack",
      "path": null,
+     "payload_bytes": 0,
+     "received": false,
      "receivers": [
       "bg2"
      ],
      "registered_us": 164033,
      "source": "sink",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 181273,
      "wire_symbol": 0
     },
@@ -1495,11 +1834,15 @@
      "id": "t97.grant",
      "kind": "grant",
      "path": null,
+     "payload_bytes": 0,
+     "received": false,
      "receivers": [
       "bg3"
      ],
      "registered_us": 164161,
      "source": "arbiter",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 181393,
      "wire_symbol": 0
     },
@@ -1509,11 +1852,15 @@
      "id": "t97.data",
      "kind": "data",
      "path": null,
+     "payload_bytes": 101,
+     "received": false,
      "receivers": [
       "sink"
      ],
      "registered_us": 164161,
      "source": "bg3",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 181513,
      "wire_symbol": null
     },
@@ -1523,11 +1870,15 @@
      "id": "t97.ack",
      "kind": "ack",
      "path": null,
+     "payload_bytes": 0,
+     "received": false,
      "receivers": [
       "bg3"
      ],
      "registered_us": 164161,
      "source": "sink",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 182441,
      "wire_symbol": 0
     },
@@ -1537,11 +1888,15 @@
      "id": "t98.grant",
      "kind": "grant",
      "path": null,
+     "payload_bytes": 0,
+     "received": false,
      "receivers": [
       "leader2"
      ],
      "registered_us": 164289,
      "source": "arbiter",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 182561,
      "wire_symbol": 0
     },
@@ -1551,11 +1906,15 @@
      "id": "t98.data",
      "kind": "data",
      "path": "precise",
+     "payload_bytes": 13,
+     "received": true,
      "receivers": [
       "follower2"
      ],
      "registered_us": 164289,
      "source": "leader2",
+     "source_frame": 17,
+     "source_sample_us": 178333,
      "start_us": 182681,
      "wire_symbol": null
     },
@@ -1565,11 +1924,15 @@
      "id": "t98.ack",
      "kind": "ack",
      "path": null,
+     "payload_bytes": 0,
+     "received": false,
      "receivers": [
       "leader2"
      ],
      "registered_us": 164289,
      "source": "follower2",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 182905,
      "wire_symbol": 0
     },
@@ -1579,13 +1942,17 @@
      "id": "t100.req",
      "kind": "request",
      "path": null,
+     "payload_bytes": 1,
+     "received": false,
      "receivers": [
       "arbiter"
      ],
      "registered_us": 175765,
      "source": "leader1",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 183025,
-     "wire_symbol": 13
+     "wire_symbol": 0
     },
     {
      "delivered_us": 183273,
@@ -1593,11 +1960,15 @@
      "id": "t99.grant",
      "kind": "grant",
      "path": null,
+     "payload_bytes": 0,
+     "received": false,
      "receivers": [
       "leader0"
      ],
      "registered_us": 176441,
      "source": "arbiter",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 183153,
      "wire_symbol": 0
     },
@@ -1607,11 +1978,15 @@
      "id": "t99.data",
      "kind": "data",
      "path": "precise",
+     "payload_bytes": 13,
+     "received": true,
      "receivers": [
       "follower0"
      ],
      "registered_us": 176441,
      "source": "leader0",
+     "source_frame": 18,
+     "source_sample_us": 181666,
      "start_us": 183273,
      "wire_symbol": null
     },
@@ -1621,11 +1996,15 @@
      "id": "t99.ack",
      "kind": "ack",
      "path": null,
+     "payload_bytes": 0,
+     "received": false,
      "receivers": [
       "leader0"
      ],
      "registered_us": 176441,
      "source": "follower0",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 183497,
      "wire_symbol": 0
     },
@@ -1635,11 +2014,15 @@
      "id": "t100.grant",
      "kind": "grant",
      "path": null,
+     "payload_bytes": 0,
+     "received": false,
      "receivers": [
       "leader1"
      ],
      "registered_us": 183153,
      "source": "arbiter",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 183617,
      "wire_symbol": 0
     },
@@ -1649,11 +2032,15 @@
      "id": "t100.data",
      "kind": "data",
      "path": "precise",
+     "payload_bytes": 13,
+     "received": true,
      "receivers": [
       "follower1"
      ],
      "registered_us": 183153,
      "source": "leader1",
+     "source_frame": 17,
+     "source_sample_us": 175000,
      "start_us": 183737,
      "wire_symbol": null
     },
@@ -1663,11 +2050,15 @@
      "id": "t100.ack",
      "kind": "ack",
      "path": null,
+     "payload_bytes": 0,
+     "received": false,
      "receivers": [
       "leader1"
      ],
      "registered_us": 183153,
      "source": "follower1",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 183961,
      "wire_symbol": 0
     },
@@ -1677,13 +2068,17 @@
      "id": "t101.req",
      "kind": "request",
      "path": null,
+     "payload_bytes": 1,
+     "received": false,
      "receivers": [
       "arbiter"
      ],
      "registered_us": 185857,
      "source": "leader1",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 185857,
-     "wire_symbol": 13
+     "wire_symbol": 0
     },
     {
      "delivered_us": 186105,
@@ -1691,11 +2086,15 @@
      "id": "t101.grant",
      "kind": "grant",
      "path": null,
+     "payload_bytes": 0,
+     "received": false,
      "receivers": [
       "leader1"
      ],
      "registered_us": 185985,
      "source": "arbiter",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 185985,
      "wire_symbol": 0
     },
@@ -1705,11 +2104,15 @@
      "id": "t101.data",
      "kind": "data",
      "path": "precise",
+     "payload_bytes": 13,
+     "received": true,
      "receivers": [
       "follower1"
      ],
      "registered_us": 185985,
      "source": "leader1",
+     "source_frame": 18,
+     "source_sample_us": 185000,
      "start_us": 186105,
      "wire_symbol": null
     },
@@ -1719,11 +2122,15 @@
      "id": "t101.ack",
      "kind": "ack",
      "path": null,
+     "payload_bytes": 0,
+     "received": false,
      "receivers": [
       "leader1"
      ],
      "registered_us": 185985,
      "source": "follower1",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 186329,
      "wire_symbol": 0
     },
@@ -1733,13 +2140,17 @@
      "id": "t102.req",
      "kind": "request",
      "path": null,
+     "payload_bytes": 1,
+     "received": false,
      "receivers": [
       "arbiter"
      ],
      "registered_us": 189126,
      "source": "leader2",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 189126,
-     "wire_symbol": 13
+     "wire_symbol": 0
     },
     {
      "delivered_us": 189374,
@@ -1747,11 +2158,15 @@
      "id": "t102.grant",
      "kind": "grant",
      "path": null,
+     "payload_bytes": 0,
+     "received": false,
      "receivers": [
       "leader2"
      ],
      "registered_us": 189254,
      "source": "arbiter",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 189254,
      "wire_symbol": 0
     },
@@ -1761,11 +2176,15 @@
      "id": "t102.data",
      "kind": "data",
      "path": "precise",
+     "payload_bytes": 13,
+     "received": true,
      "receivers": [
       "follower2"
      ],
      "registered_us": 189254,
      "source": "leader2",
+     "source_frame": 18,
+     "source_sample_us": 188333,
      "start_us": 189374,
      "wire_symbol": null
     },
@@ -1775,11 +2194,15 @@
      "id": "t102.ack",
      "kind": "ack",
      "path": null,
+     "payload_bytes": 0,
+     "received": false,
      "receivers": [
       "leader2"
      ],
      "registered_us": 189254,
      "source": "follower2",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 189598,
      "wire_symbol": 0
     },
@@ -1789,13 +2212,17 @@
      "id": "t103.req",
      "kind": "request",
      "path": null,
+     "payload_bytes": 1,
+     "received": false,
      "receivers": [
       "arbiter"
      ],
      "registered_us": 192419,
      "source": "leader0",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 192419,
-     "wire_symbol": 13
+     "wire_symbol": 0
     },
     {
      "delivered_us": 192667,
@@ -1803,11 +2230,15 @@
      "id": "t103.grant",
      "kind": "grant",
      "path": null,
+     "payload_bytes": 0,
+     "received": false,
      "receivers": [
       "leader0"
      ],
      "registered_us": 192547,
      "source": "arbiter",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 192547,
      "wire_symbol": 0
     },
@@ -1817,11 +2248,15 @@
      "id": "t103.data",
      "kind": "data",
      "path": "precise",
+     "payload_bytes": 13,
+     "received": true,
      "receivers": [
       "follower0"
      ],
      "registered_us": 192547,
      "source": "leader0",
+     "source_frame": 19,
+     "source_sample_us": 191666,
      "start_us": 192667,
      "wire_symbol": null
     },
@@ -1831,11 +2266,15 @@
      "id": "t103.ack",
      "kind": "ack",
      "path": null,
+     "payload_bytes": 0,
+     "received": false,
      "receivers": [
       "leader0"
      ],
      "registered_us": 192547,
      "source": "follower0",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 192891,
      "wire_symbol": 0
     },
@@ -1845,13 +2284,17 @@
      "id": "t104.req",
      "kind": "request",
      "path": null,
+     "payload_bytes": 1,
+     "received": false,
      "receivers": [
       "arbiter"
      ],
      "registered_us": 195821,
      "source": "leader1",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 195821,
-     "wire_symbol": 13
+     "wire_symbol": 0
     },
     {
      "delivered_us": 196069,
@@ -1859,11 +2302,15 @@
      "id": "t104.grant",
      "kind": "grant",
      "path": null,
+     "payload_bytes": 0,
+     "received": false,
      "receivers": [
       "leader1"
      ],
      "registered_us": 195949,
      "source": "arbiter",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 195949,
      "wire_symbol": 0
     },
@@ -1873,11 +2320,15 @@
      "id": "t104.data",
      "kind": "data",
      "path": "precise",
+     "payload_bytes": 13,
+     "received": true,
      "receivers": [
       "follower1"
      ],
      "registered_us": 195949,
      "source": "leader1",
+     "source_frame": 19,
+     "source_sample_us": 195000,
      "start_us": 196069,
      "wire_symbol": null
     },
@@ -1887,11 +2338,15 @@
      "id": "t104.ack",
      "kind": "ack",
      "path": null,
+     "payload_bytes": 0,
+     "received": false,
      "receivers": [
       "leader1"
      ],
      "registered_us": 195949,
      "source": "follower1",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 196293,
      "wire_symbol": 0
     },
@@ -1901,13 +2356,17 @@
      "id": "t105.req",
      "kind": "request",
      "path": null,
+     "payload_bytes": 1,
+     "received": false,
      "receivers": [
       "arbiter"
      ],
      "registered_us": 199086,
      "source": "leader2",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 199086,
-     "wire_symbol": 13
+     "wire_symbol": 0
     },
     {
      "delivered_us": 199334,
@@ -1915,11 +2374,15 @@
      "id": "t105.grant",
      "kind": "grant",
      "path": null,
+     "payload_bytes": 0,
+     "received": false,
      "receivers": [
       "leader2"
      ],
      "registered_us": 199214,
      "source": "arbiter",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 199214,
      "wire_symbol": 0
     },
@@ -1929,11 +2392,15 @@
      "id": "t105.data",
      "kind": "data",
      "path": "precise",
+     "payload_bytes": 13,
+     "received": true,
      "receivers": [
       "follower2"
      ],
      "registered_us": 199214,
      "source": "leader2",
+     "source_frame": 19,
+     "source_sample_us": 198333,
      "start_us": 199334,
      "wire_symbol": null
     },
@@ -1943,11 +2410,15 @@
      "id": "t105.ack",
      "kind": "ack",
      "path": null,
+     "payload_bytes": 0,
+     "received": false,
      "receivers": [
       "leader2"
      ],
      "registered_us": 199214,
      "source": "follower2",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 199558,
      "wire_symbol": 0
     },
@@ -1957,13 +2428,17 @@
      "id": "t106.req",
      "kind": "request",
      "path": null,
+     "payload_bytes": 1,
+     "received": false,
      "receivers": [
       "arbiter"
      ],
      "registered_us": 202476,
      "source": "leader0",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 202476,
-     "wire_symbol": 13
+     "wire_symbol": 0
     },
     {
      "delivered_us": 202724,
@@ -1971,11 +2446,15 @@
      "id": "t106.grant",
      "kind": "grant",
      "path": null,
+     "payload_bytes": 0,
+     "received": false,
      "receivers": [
       "leader0"
      ],
      "registered_us": 202604,
      "source": "arbiter",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 202604,
      "wire_symbol": 0
     },
@@ -1985,11 +2464,15 @@
      "id": "t106.data",
      "kind": "data",
      "path": "precise",
+     "payload_bytes": 13,
+     "received": true,
      "receivers": [
       "follower0"
      ],
      "registered_us": 202604,
      "source": "leader0",
+     "source_frame": 20,
+     "source_sample_us": 201666,
      "start_us": 202724,
      "wire_symbol": null
     },
@@ -1999,11 +2482,15 @@
      "id": "t106.ack",
      "kind": "ack",
      "path": null,
+     "payload_bytes": 0,
+     "received": false,
      "receivers": [
       "leader0"
      ],
      "registered_us": 202604,
      "source": "follower0",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 202948,
      "wire_symbol": 0
     },
@@ -2013,13 +2500,17 @@
      "id": "t107.req",
      "kind": "request",
      "path": null,
+     "payload_bytes": 1,
+     "received": false,
      "receivers": [
       "arbiter"
      ],
      "registered_us": 205737,
      "source": "leader1",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 205737,
-     "wire_symbol": 13
+     "wire_symbol": 0
     },
     {
      "delivered_us": 205985,
@@ -2027,11 +2518,15 @@
      "id": "t107.grant",
      "kind": "grant",
      "path": null,
+     "payload_bytes": 0,
+     "received": false,
      "receivers": [
       "leader1"
      ],
      "registered_us": 205865,
      "source": "arbiter",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 205865,
      "wire_symbol": 0
     },
@@ -2041,11 +2536,15 @@
      "id": "t107.data",
      "kind": "data",
      "path": "precise",
+     "payload_bytes": 13,
+     "received": true,
      "receivers": [
       "follower1"
      ],
      "registered_us": 205865,
      "source": "leader1",
+     "source_frame": 20,
+     "source_sample_us": 205000,
      "start_us": 205985,
      "wire_symbol": null
     },
@@ -2055,11 +2554,15 @@
      "id": "t107.ack",
      "kind": "ack",
      "path": null,
+     "payload_bytes": 0,
+     "received": false,
      "receivers": [
       "leader1"
      ],
      "registered_us": 205865,
      "source": "follower1",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 206209,
      "wire_symbol": 0
     },
@@ -2069,13 +2572,17 @@
      "id": "t108.req",
      "kind": "request",
      "path": null,
+     "payload_bytes": 1,
+     "received": false,
      "receivers": [
       "arbiter"
      ],
      "registered_us": 209146,
      "source": "leader2",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 209146,
-     "wire_symbol": 13
+     "wire_symbol": 0
     },
     {
      "delivered_us": 209394,
@@ -2083,11 +2590,15 @@
      "id": "t108.grant",
      "kind": "grant",
      "path": null,
+     "payload_bytes": 0,
+     "received": false,
      "receivers": [
       "leader2"
      ],
      "registered_us": 209274,
      "source": "arbiter",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 209274,
      "wire_symbol": 0
     },
@@ -2097,11 +2608,15 @@
      "id": "t108.data",
      "kind": "data",
      "path": "precise",
+     "payload_bytes": 13,
+     "received": true,
      "receivers": [
       "follower2"
      ],
      "registered_us": 209274,
      "source": "leader2",
+     "source_frame": 20,
+     "source_sample_us": 208333,
      "start_us": 209394,
      "wire_symbol": null
     },
@@ -2111,11 +2626,15 @@
      "id": "t108.ack",
      "kind": "ack",
      "path": null,
+     "payload_bytes": 0,
+     "received": false,
      "receivers": [
       "leader2"
      ],
      "registered_us": 209274,
      "source": "follower2",
+     "source_frame": null,
+     "source_sample_us": null,
      "start_us": 209618,
      "wire_symbol": 0
     }
@@ -2262,6 +2781,7 @@
      "payload": 13,
      "request_ready_us": 192419,
      "request_start_us": 192419,
+     "reserved": 13,
      "station": "leader0"
     },
     {
@@ -2274,6 +2794,7 @@
      "payload": 13,
      "request_ready_us": 202476,
      "request_start_us": 202476,
+     "reserved": 13,
      "station": "leader0"
     }
    ]
@@ -2290,7 +2811,7 @@
   "r0_quantized"
  ],
  "protocol_sha256": "db5cb126f9392afb2325cffee90bbabdec5d84522c7ceebd2473dbb0e5165b6c",
- "source_sha256": "9a8f3cc16638b83633e5c3c1d1105cc105e2a316e65eefc3120958cbf276f959",
+ "source_sha256": "85724cc7a66440a373373bfa60814d4ae00fb80beeb4b5a90bb651360df2a0fc",
  "tolerances": {
   "control_mm_s2": 500.0,
   "position_mm": 10.0,
