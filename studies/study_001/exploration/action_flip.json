@@ -1,0 +1,117 @@
+{
+ "after_heldout": true,
+ "condition": "slow_cpu",
+ "decision_us": 705000,
+ "exploratory": true,
+ "frame": 70,
+ "group": 1,
+ "namespace": "review-diagnostic",
+ "runs": {
+  "four hidden requests/fast": {
+   "J": 1.1278915302564563,
+   "action": "fast",
+   "bin": "normal-blurred-clean",
+   "delivered": [
+    717902,
+    "fast"
+   ],
+   "view": {
+    "cpu_backlog_us": 0,
+    "feedback": null,
+    "grant_delays_us": [
+     248,
+     2401,
+     248,
+     248,
+     248,
+     248,
+     593,
+     248
+    ],
+    "queue_us": null
+   }
+  },
+  "four hidden requests/precise": {
+   "J": 1.12951667143641,
+   "action": "precise",
+   "bin": "normal-blurred-clean",
+   "delivered": null,
+   "view": {
+    "cpu_backlog_us": 0,
+    "feedback": null,
+    "grant_delays_us": [
+     248,
+     2401,
+     248,
+     248,
+     248,
+     248,
+     593,
+     248
+    ],
+    "queue_us": null
+   }
+  },
+  "original background/fast": {
+   "J": 1.123647857804614,
+   "action": "fast",
+   "bin": "normal-blurred-clean",
+   "delivered": [
+    705838,
+    "fast"
+   ],
+   "view": {
+    "cpu_backlog_us": 0,
+    "feedback": null,
+    "grant_delays_us": [
+     248,
+     2401,
+     248,
+     248,
+     248,
+     248,
+     593,
+     248
+    ],
+    "queue_us": null
+   }
+  },
+  "original background/precise": {
+   "J": 1.1231810562228648,
+   "action": "precise",
+   "bin": "normal-blurred-clean",
+   "delivered": [
+    715040,
+    "precise"
+   ],
+   "view": {
+    "cpu_backlog_us": 0,
+    "feedback": null,
+    "grant_delays_us": [
+     248,
+     2401,
+     248,
+     248,
+     248,
+     248,
+     593,
+     248
+    ],
+    "queue_us": null
+   }
+  }
+ },
+ "same_local_view_in_all_runs": true,
+ "scenario": "rank/2",
+ "source_sha256": "85724cc7a66440a373373bfa60814d4ae00fb80beeb4b5a90bb651360df2a0fc",
+ "summary": {
+  "four hidden requests": {
+   "J_fast_minus_J_precise": -0.0016251411799537152,
+   "reviewed_on_4b8ad62": -0.00079448
+  },
+  "original background": {
+   "J_fast_minus_J_precise": 0.00046680158174927655,
+   "reviewed_on_4b8ad62": 0.00131028
+  }
+ }
+}

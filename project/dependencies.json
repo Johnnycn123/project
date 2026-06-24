@@ -1,12 +1,18 @@
 {
   "__init__": [],
+  "calibration": ["vision"],
   "channel": ["information", "kernel"],
   "cli": ["experiment"],
   "enumeration": [],
   "experiment": ["reference"],
+  "fleet": ["calibration", "channel", "enumeration", "kernel", "vision"],
   "information": [],
   "kernel": [],
   "paid_feedback": ["channel", "enumeration", "information", "kernel"],
   "reference": [],
-  "replay": ["channel", "experiment", "paid_feedback"]
+  "replay": ["channel", "experiment", "paid_feedback"],
+  "stats": [],
+  "study": ["calibration", "enumeration", "fleet", "stats", "svgplot"],
+  "svgplot": [],
+  "vision": []
 }

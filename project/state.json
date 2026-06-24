@@ -4,7 +4,7 @@
   "context": "docs/context.md",
   "architecture": "docs/architecture.md",
   "decisions": ["docs/decisions/0001-foundation.md", "docs/decisions/0002-two-tick-grants.md", "docs/decisions/0003-delivery-reviews.md", "docs/decisions/0004-wire-payload.md"],
-  "current_task": "STUDY-001",
+  "current_task": "STUDY-002",
   "tasks": [
     {
       "id": "REF-001",
@@ -28,6 +28,15 @@
     {
       "id": "STUDY-001",
       "spec": "docs/work/STUDY-001.md",
+      "status": "accepted",
+      "prior_states": ["ready", "in_progress", "in_review", "changes_requested", "in_progress", "in_review"],
+      "developer": "Claude",
+      "reviewer": "Codex",
+      "review_record": "docs/reviews/STUDY-001.json"
+    },
+    {
+      "id": "STUDY-002",
+      "spec": "docs/work/STUDY-002.md",
       "status": "ready",
       "prior_states": [],
       "developer": "Claude",
