@@ -73,3 +73,29 @@ for scenario in (original, loaded):
 **复现入口细节**　Windows 的 GBK 管道输出下，`tables --out <路径>` 写完 UTF-8 表格后仍因打印字符 U+2212 返回错误。设置 `PYTHONIOENCODING=utf-8` 时成功。可修复输出路径模式或在复跑文档注明运行环境。
 
 **修正后交付**　保留原冻结与原留出清单，继承工况、指标、种子和比较口径，登记实现纠正及新旧摘要。检查渐进候选的校准排名和受影响次要臂的配对结果；若冻结选择受影响，报告影响范围及依据。选择只用原校准数据。用可核验的重放或等价证据保留不受影响的结果。事后动作反例标作探索性。原 PR 统一附上修复、回归测试、差异表及可复跑报告后再提交。
+
+## 修正后的独立验收 · 2026-12-07
+
+实现提交 `525f8d41b46b9e448200f22e7153b30dc8e81dfa` 已通过。版本、命令、数值与 CI 见[验收记录](STUDY-001.json)。逐条比对两版留出记录后，五个工况共有 5700 次运行保持相同。慢 CPU 工况的 300 次全部改变。四个主格每次实际选路都用精路径。次要任务编码臂在首条推荐前走过低档动作，纠正后的 r0、r1 分别累计 746 次快路径、746 次渐进路径。验收时已据此校正报告及交接文字。原冻结文件与留出记录仍保留在各自的版本。
+
+独立复跑的 350 次包括全部慢 CPU 回合及其余工况第 0 回合的全部十臂。可在被审实现的根目录按报告第 10 节准备纠正留出记录，设置 `PYTHONPATH=src` 后运行下段；单进程便于交互式执行，验收时为 8 进程。
+
+```python
+from pathlib import Path
+from autonomy_lab import study
+
+protocol = study.read_json(Path("studies/study_001/protocol.json"))
+records = study.read_json(Path("runs/study_001/heldout_corrected/episodes.json"))["records"]
+expected = {(r["condition"], r["arm"], r["episode"]): r for r in records}
+jobs = []
+for condition, arms in protocol["arms"].items():
+    episodes = range(protocol["episodes_per_condition"][condition]) if condition == "slow_cpu" else [0]
+    for arm, method in arms.items():
+        for episode in episodes:
+            jobs.append(study.task(study.config_from(protocol, condition), condition,
+                                   protocol["heldout"]["namespace"], episode, method, protocol["heldout"]["fidelity"]))
+assert len(jobs) == 350
+for row in study.run_tasks(jobs, workers=1):
+    saved = expected[row["condition"], row["arm"], row["episode"]]
+    assert row["status"] == "ok" and all(row.get(k) == saved.get(k) for k in study.OUTCOME_FIELDS)
+```
