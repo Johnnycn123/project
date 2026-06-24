@@ -4,13 +4,18 @@ Each group has a leader that senses its own progress from floor stripes and a fo
 fixed gap behind it using the leader's messages. All groups and a set of exogenous background stations
 share one NET-001 channel through a central arbiter:
 
-* A station with a message sends a REQUEST. When it arrives, the arbiter registers the transaction and
-  queues GRANT, DATA and ACK back to back in the one FIFO queue, so the arbiter knows registered
-  transactions but not requests still waiting to be sent. Every frame pays its airtime.
-* A leader keeps one transaction outstanding. Its data slot holds the largest message; until the DATA
-  starts, a newer result or the same frame's refinement replaces the content in place. A newer result
-  that comes after the DATA started waits for the acknowledgement; a refinement that comes too late is
-  dropped, so each frame is sent at most once.
+* A station with a message sends a REQUEST whose one payload byte is the index of the data length in
+  the public length table (the sensing slot and every background length the traffic declares). When
+  it arrives, the arbiter decodes that index and queues GRANT, DATA and ACK of the decoded length back
+  to back in the one FIFO queue, so the arbiter knows registered transactions, by what their requests
+  said, but not requests still waiting to be sent. Every frame pays its airtime.
+* A leader keeps one transaction outstanding. It always reserves the slot of the largest message, 13
+  bytes, although a coarse result serialises to 11, so that a refinement can replace it in place. Until
+  the DATA starts, a newer result or the same frame's refinement replaces the content. When the DATA
+  starts, the leader notes the source frame of the message actually on the air: any later result of
+  that frame or an older one serves only the leader's own estimate, so each frame is sent at most once
+  and never after a newer one. A newer result that comes after the DATA started waits for the
+  acknowledgement.
 * A leader's CPU runs sensing jobs one at a time, charged the virtual service time of one recorded frame
   of the image's condition bin (never wall-clock time). In replay fidelity the estimate error comes
   from that record; in image fidelity the frame is rendered from the leader's actual position and the
@@ -67,6 +72,33 @@ class Traffic:
             raise ValueError("traffic needs a load in [0, 1) and a valid payload range")
 
 
+SENSING_SLOT_BYTES = max(vision.message_bytes(path) for path in vision.PATHS)
+
+
+class LengthCode:
+    """The public code of a request: the index of its data length in a table every party knows.
+
+    The arbiter learns a transaction's length only by decoding this index from the request it received.
+    A table longer than the request payload can index has no code and is refused.
+    """
+
+    def __init__(self, lengths, payload_bytes: int) -> None:
+        self.lengths = tuple(sorted(set(lengths)))
+        if not self.lengths or self.lengths[0] < 0:
+            raise ValueError("the length table needs non-negative lengths")
+        if len(self.lengths) > 256 ** payload_bytes:
+            raise ValueError(f"{len(self.lengths)} request lengths do not fit a {payload_bytes}-byte request code")
+        self._index = {length: index for index, length in enumerate(self.lengths)}
+
+    def encode(self, length: int) -> int:
+        if length not in self._index:
+            raise ValueError(f"a request for {length} bytes has no code in the public length table")
+        return self._index[length]
+
+    def decode(self, symbol: int) -> int:
+        return self.lengths[symbol]
+
+
 @dataclass(frozen=True)
 class FleetConfig:
     groups: int = 3
@@ -103,6 +135,12 @@ class FleetConfig:
             raise ValueError("need at least one group and more ticks than warm-up ticks")
         if self.cpu_scale <= 0:
             raise ValueError("cpu_scale must be positive")
+        self.length_code()
+
+    def length_code(self) -> LengthCode:
+        """The request code: the sensing slot and every background payload length the traffic declares."""
+        return LengthCode((SENSING_SLOT_BYTES,) + tuple(range(self.traffic.payload_min, self.traffic.payload_max + 1)),
+                          self.request_bytes)
 
     @property
     def physical(self) -> Physical:
@@ -511,6 +549,7 @@ class _Transaction:
     data_end_us: int | None = None
     ack_us: int | None = None
     frame: tuple | None = None
+    reserved: int | None = None
 
 
 @dataclass
@@ -570,24 +609,27 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
         follower_trackers.append(Tracker(0, start, v0, 1.0, 100.0, q, config.window_us, config.gate_sigmas))
 
     next_transaction = [0]
+    codes = config.length_code()
 
     def request(station: str, receiver: str, payload: int, content: object, frame=None) -> int:
         tid = next_transaction[0]
         next_transaction[0] += 1
         transactions[tid] = _Transaction(station, receiver, payload, content, loop.now_us, frame=frame)
         channel.submit(Frame(f"t{tid}.req", FrameKind.REQUEST, station, ("arbiter",), loop.now_us,
-                             config.header_bytes, config.request_bytes, Constant(min(payload, 255))))
+                             config.header_bytes, config.request_bytes, Constant(codes.encode(payload))))
         return tid
 
     def register(tid: int) -> None:
+        """The arbiter's side: the reservation comes from the received request alone."""
         t = transactions[tid]
+        t.reserved = codes.decode(channel.record(f"t{tid}.req").wire_symbol)
         content = t.content() if callable(t.content) else t.content
         t.registered = True
         now = loop.now_us
         channel.submit(Frame(f"t{tid}.grant", FrameKind.GRANT, "arbiter", (t.station,), now, config.header_bytes, 0,
                              Constant(0)))
         channel.submit(Frame(f"t{tid}.data", FrameKind.DATA, t.station, (t.receiver,), now, config.header_bytes,
-                             t.payload, content))
+                             t.reserved, content))
         channel.submit(Frame(f"t{tid}.ack", FrameKind.ACK, t.receiver, (t.station,), now, config.header_bytes, 0,
                              Constant(0)))
 
@@ -886,7 +928,7 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
         trace_document = {"rows": trace_rows, "transactions": [
             {"id": tid, "station": t.station, "frame": t.frame, "request_ready_us": t.request_ready_us,
              "request_start_us": t.request_start_us, "grant_us": t.grant_us, "data_start_us": t.data_start_us,
-             "data_end_us": t.data_end_us, "ack_us": t.ack_us, "payload": t.payload}
+             "data_end_us": t.data_end_us, "ack_us": t.ack_us, "payload": t.payload, "reserved": t.reserved}
             for tid, t in transactions.items()], "frames": [frame_entry(r) for r in channel.records()]}
     else:
         trace_document = None
