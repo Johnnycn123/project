@@ -593,6 +593,8 @@ class _Leader:
     sent_frame: int | None = None
     grant_delays: list = field(default_factory=list)
     feedback: tuple | None = None
+    last_grant_us: int | None = None
+    last_ack_us: int | None = None
     frames: dict = field(default_factory=dict)
 
 
@@ -767,6 +769,7 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
                 t.grant_us = event.at_us
                 if leader is not None:
                     observed(leader.group, "grant", event.at_us, t.grant_us - t.request_ready_us)
+                    leader.last_grant_us = event.at_us
                     leader.grant_delays.append(t.grant_us - t.request_ready_us)
                     del leader.grant_delays[:-8]
             elif part == "data" and kind == "start":
@@ -792,6 +795,7 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
                 counts["transactions"] += 1
                 if leader is not None:
                     observed(leader.group, "ack", event.at_us)
+                    leader.last_ack_us = event.at_us
                     leader.outstanding, leader.buffer, leader.data_started = None, None, False
                     if leader.held is not None:
                         held, leader.held = leader.held, None
@@ -909,7 +913,8 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
                 "action": action.value, "forced": is_forced, "bin": context["bin"],
                 "view": {"grant_delays_us": list(view.grant_delays_us), "feedback": view.feedback,
                          "cpu_backlog_us": view.cpu_backlog_us, "outstanding": leader.outstanding is not None,
-                         "data_started": leader.data_started, "held": leader.held is not None},
+                         "data_started": leader.data_started, "held": leader.held is not None,
+                         "last_grant_us": leader.last_grant_us, "last_ack_us": leader.last_ack_us},
                 "history": {"events": log_lengths[group], "digest": logs[group].copy().hexdigest(),
                             "last_us": last_observed[group]},
                 "backlog": backlog_parts()})
