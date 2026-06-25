@@ -6,7 +6,7 @@ change. Most of the fast path's error comes from dim frames, so this check rerun
 condition with brighter light mixes. Every mix uses the same calibration-namespace seeds under its own
 condition label, so the disturbances and background traffic match across mixes and differ from tuning.
 
-Run from the repository root: python -B studies/study_001/exploration/sensing_mix.py [workers]
+Run from the repository root: python -B studies/study_001/exploration/sensing_mix.py [workers] [output]
 """
 
 import sys
@@ -33,6 +33,7 @@ OUT = ROOT / "studies" / "study_001" / "exploration" / "sensing_mix.json"
 
 def main() -> int:
     workers = int(sys.argv[1]) if len(sys.argv) > 1 else 8
+    out = Path(sys.argv[2]).resolve() if len(sys.argv) > 2 else OUT
     fixed = [Method(f"always_{action.value}", True, "silent", Policy("fixed", low=action))
              for action in (Action.FAST, Action.PRECISE, Action.PROGRESSIVE)]
     families = {"exclusive": study.candidates("r0_oracle"), "progressive": study.candidates("r1_oracle")}
@@ -69,7 +70,7 @@ def main() -> int:
                            "free_queue_value": stats.paired(always[best_fixed], series[best]).as_dict()}
             offset += len(options)
         summary[mix] = entry
-    study.write_json(OUT, {"exploratory": True, "base_condition": "poisson", "namespace": "calibration",
+    study.write_json(out, {"exploratory": True, "base_condition": "poisson", "namespace": "calibration",
                            "condition_label": LABEL, "episodes": EPISODES, "mixes": {k: {key: list(map(list, v))
                            if key == "light_mix" else v for key, v in changes.items()} for k, changes in MIXES.items()},
                            "source_sha256": source, "wall_s": wall, "summary": summary})
@@ -78,7 +79,7 @@ def main() -> int:
               f"fast-precise {entry['fast_minus_precise']['mean']:+.3f}, fast wins {entry['fast_wins_episodes']}/{EPISODES}",
               {mode: (entry[mode]["best_fixed"], entry[mode]["best_oracle_threshold_us"],
                       round(entry[mode]["free_queue_value"]["mean"], 4)) for mode in families})
-    print(f"{len(records)} runs in {wall:.0f} s -> {OUT.relative_to(ROOT)}")
+    print(f"{len(records)} runs in {wall:.0f} s -> {out}")
     return 0
 
 
