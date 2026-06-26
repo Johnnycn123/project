@@ -15,6 +15,7 @@
   "replay": ["channel", "experiment", "paid_feedback"],
   "stats": [],
   "study": ["calibration", "enumeration", "fleet", "stats", "svgplot"],
+  "study2": ["conditional", "conditional_stats", "fleet", "stats", "study", "svgplot"],
   "svgplot": [],
   "vision": []
 }

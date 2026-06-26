@@ -153,6 +153,22 @@ def stratified(counts: Mapping[int, Mapping[tuple, int]], differences: Mapping[t
                             "pooled_mean": pooled}
     summary = {status: sum(v["mass"] or 0.0 for v in result_strata.values() if v["status"] == status)
                for status in (CONFIRMED, POSSIBLE, EXCLUDED)}
+
+    def mass_of(statuses) -> Ratio:
+        members = [s for s, v in result_strata.items() if v["status"] in statuses]
+        return ratio([(n, sum(counts[e].get((s, q), 0) for s in members for q in classes))
+                      for e, n in zip(episodes, totals)])
+
+    def interval95(estimate: Ratio):
+        if estimate.estimate is not None and estimate.se == 0:
+            return estimate.estimate, estimate.estimate
+        return estimate.interval(0.95)
+
+    # Sampling uncertainty of each status's natural mass over episodes, the statuses taken as judged.
+    mass_interval = {status: interval95(mass_of({status})) for status in (CONFIRMED, POSSIBLE, EXCLUDED)}
+    reachable = interval95(mass_of({CONFIRMED, POSSIBLE}))
+    identifiable = (None if mass_interval[CONFIRMED] is None or reachable is None
+                    else (max(0.0, mass_interval[CONFIRMED][0]), min(1.0, reachable[1])))
     # The mass whose best action is the reverse of its stratum's blind choice, in confirmed strata only.
     reversal = 0.0
     for s, entry in result_strata.items():
@@ -161,7 +177,8 @@ def stratified(counts: Mapping[int, Mapping[tuple, int]], differences: Mapping[t
             reversal += sum(result_cells[(s, q)]["mass"] or 0.0 for q in classes
                             if result_cells[(s, q)]["verdict"] not in (blind,))
     return {"level": level, "tau": tau, "episodes": len(episodes), "branches": len(plan), "cells": result_cells,
-            "strata": result_strata, "mass": summary, "reversal_mass": reversal}
+            "strata": result_strata, "mass": summary, "mass_interval": mass_interval,
+            "identifiable_range": identifiable, "reversal_mass": reversal}
 
 
 # --- identical full histories ----------------------------------------------------------------------
@@ -170,42 +187,80 @@ def stratified(counts: Mapping[int, Mapping[tuple, int]], differences: Mapping[t
 def identical_history(records: Sequence[Mapping]) -> None:
     """All redraws of one decision must show the leader the same complete history: same view, same digest of
     its observation log. Anything else would compare decisions that a policy could tell apart."""
+    def key(record):
+        # Stored records may carry the digest of the view and history instead of the fields themselves.
+        return record["identity"] if "identity" in record else (record["view"], record["history"])
+
     first = records[0]
     for record in records[1:]:
-        if (record["view"], record["history"]) != (first["view"], first["history"]):
+        if key(record) != key(first):
             raise IntegrityError(f"decision {record['decision']}: redraw {record['draw']} shows the leader another "
                                  f"history, so it is not a draw under the same full history")
 
 
+def _cell(values: Sequence[float], tau: float, level: float, min_draws: int) -> dict:
+    estimate = ratio([(1.0, v) for v in values]) if values else Ratio(0, None, None)
+    interval = estimate.interval(level)
+    return {"draws": len(values), "mean": estimate.estimate, "se": estimate.se,
+            "low": None if interval is None else interval[0], "high": None if interval is None else interval[1],
+            "verdict": verdict(estimate, tau, level, min_draws)}
+
+
 def full_history(decisions: Mapping[object, Sequence[Mapping]], classes: Sequence[object], classify, *,
                  tau: float, alpha: float, min_draws: int) -> dict:
-    """Per decision, the conditional means of D in each backlog class over redraws of the unseen background
-    that keep the leader's whole history; Bonferroni across every decision and class judged together.
+    """Per decision, the conditional means of D in each backlog class over redraws of the unseen world that
+    keep the leader's whole history, Bonferroni across every decision and class judged together; and the
+    decision's overall mean, Bonferroni across decisions.
 
-    ``decisions[d]`` lists redraw records with ``view``, ``history``, ``backlog_us`` and ``D``.
+    ``decisions[d]`` lists redraw records with ``view``, ``history``, ``backlog_us`` and ``D``. Each decision
+    is one natural opportunity, so shares over decisions estimate shares of opportunities, with exact
+    binomial intervals.
     """
     level = 1 - alpha / (len(classes) * max(1, len(decisions)))
+    overall_level = 1 - alpha / max(1, len(decisions))
     rows = {}
     for d, records in decisions.items():
-        identical_history(records)
-        by_class = {q: [r["D"] for r in records if classify(r["backlog_us"]) == q] for q in classes}
+        if records:
+            identical_history(records)
+        # A record may belong to the fixed-size sample that estimates the class shares and the overall mean,
+        # to the per-class quota sample that estimates the class means, or to both; unflagged records to both.
+        shared = [r for r in records if r.get("in_share_sample", True)]
         cells = {}
-        for q, values in by_class.items():
-            estimate = ratio([(1.0, v) for v in values]) if values else Ratio(0, None, None)
-            interval = estimate.interval(level)
-            cells[q] = {"draws": len(values), "mean": estimate.estimate,
-                        "low": None if interval is None else interval[0],
-                        "high": None if interval is None else interval[1],
-                        "verdict": verdict(estimate, tau, level, min_draws),
-                        "share": len(values) / len(records)}
-        rows[d] = {"draws": len(records), "cells": cells,
+        for q in classes:
+            values = [r["D"] for r in records if r.get("in_class_sample", True) and classify(r["backlog_us"]) == q]
+            share = sum(classify(r["backlog_us"]) == q for r in shared) / len(shared) if shared else None
+            cells[q] = dict(_cell(values, tau, level, min_draws), share=share)
+        overall = _cell([r["D"] for r in shared], tau, overall_level, min_draws)
+        first, second = (cells[q] for q in classes[:2])
+        contrast = None
+        if first["draws"] >= 2 and second["draws"] >= 2:
+            contrast = second["mean"] - first["mean"]
+        # Evidence of opposite expected signs in the two classes, in standard errors: the larger, the more
+        # likely this history is one whose ranking the hidden queue overturns.
+        evidence = None
+        if first["se"] and second["se"]:
+            z1, z2 = first["mean"] / first["se"], second["mean"] / second["se"]
+            evidence = max(min(z1, -z2), min(-z1, z2))
+        rows[d] = {"draws": len(records), "share_draws": len(shared), "cells": cells, "overall": overall,
                    "status": pair_status(*(cells[q]["verdict"] for q in classes[:2])),
+                   "contrast": contrast, "opposite_evidence": evidence,
                    "negative_single_draws": sum(r["D"] < 0 for r in records)}
     total = len(rows)
     counts = {status: sum(r["status"] == status for r in rows.values()) for status in (CONFIRMED, POSSIBLE, EXCLUDED)}
-    return {"level": level, "decisions": total, "counts": counts,
+    verdicts = (PRECISE_BETTER, FAST_BETTER, ZERO, UNDETERMINED, EMPTY)
+    overall_counts = {v: sum(r["overall"]["verdict"] == v for r in rows.values()) for v in verdicts}
+    contrasts = [r["contrast"] for r in rows.values() if r["contrast"] is not None]
+    pooled = ratio([(1.0, x) for x in contrasts]) if contrasts else Ratio(0, None, None)
+    ranked = sorted((d for d, r in rows.items() if r["opposite_evidence"] is not None),
+                    key=lambda d: -rows[d]["opposite_evidence"])
+    return {"level": level, "overall_level": overall_level, "decisions": total, "counts": counts,
             "share": {k: (v / total if total else None) for k, v in counts.items()},
-            "share_interval": {k: clopper_pearson(v, total) for k, v in counts.items()}, "rows": rows}
+            "share_interval": {k: clopper_pearson(v, total) for k, v in counts.items()},
+            "overall_counts": overall_counts,
+            "overall_share_interval": {k: clopper_pearson(v, total) for k, v in overall_counts.items()},
+            "contrast": {"decisions": len(contrasts), "mean": pooled.estimate, "se": pooled.se,
+                         "interval": pooled.interval(0.95)},
+            "most_likely_overturn": ranked[0] if ranked else None, "rows": rows}
 
 
 def clopper_pearson(successes: int, trials: int, level: float = 0.95) -> tuple[float, float] | None:
