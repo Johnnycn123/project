@@ -94,6 +94,32 @@ class ReplayTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Poisson"):
             f.resample_background(replace(SLOW, traffic=f.Traffic("bursty", 0.35)), self.scenario, last, 0)
 
+    def test_a_full_redraw_from_the_registration_keeps_the_view_and_redraws_the_queue_ahead(self):
+        # Without a newer request of its own, everything the leader observes after its latest registration was
+        # queued by then, so redrawing the world from that instant must leave its whole view unchanged.
+        targets = [d for d in eligible(self.base, 20) if not d["view"]["outstanding"]][:3]
+        self.assertEqual(len(targets), 3)
+        backlogs = set()
+        for target in targets:
+            group, tick, horizon = target["group"], target["tick"], target["history"]["registered_us"]
+            other = (group + 1) % SLOW.groups
+            later = -(-(horizon + 1 - SLOW.sample_us(other, 0)) // SLOW.period_us) + 1
+            for draw in range(4):
+                with self.subTest(group=group, tick=tick, draw=draw):
+                    scenario = f.redraw_unseen(SLOW, self.scenario, group, horizon, tick, draw)
+                    # The leader's own earlier frames keep their draws; its decided frame and the other groups'
+                    # frames after the horizon are drawn afresh.
+                    self.assertEqual(scenario.frame_u(group, tick - 1), self.scenario.frame_u(group, tick - 1))
+                    self.assertNotEqual(scenario.frame_u(group, tick), self.scenario.frame_u(group, tick))
+                    self.assertNotEqual(scenario.frame_u(other, later), self.scenario.frame_u(other, later))
+                    self.assertEqual(scenario.disturbance[group][:tick + 1], self.scenario.disturbance[group][:tick + 1])
+                    run = f.run_episode(SLOW, scenario, SILENT, PROFILE, record=True, stop_tick=tick + 1)
+                    seen = next(d for d in run.decisions if (d["group"], d["tick"]) == (group, tick))
+                    self.assertEqual((seen["view"], seen["history"], seen["bin"], seen["dark"]),
+                                     (target["view"], target["history"], target["bin"], target["dark"]))
+                    backlogs.add(seen["backlog"]["total_us"])
+        self.assertGreater(len(backlogs), 2)
+
 
 class ReviewedCounterfactualTests(unittest.TestCase):
     def test_the_reviewed_single_decision_reproduces_through_forcing(self):

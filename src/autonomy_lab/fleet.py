@@ -163,12 +163,20 @@ class Scenario:
     disturbance: tuple[tuple[float, ...], ...]
     zones: tuple[tuple[tuple[float, str, str], ...], ...]
     background: tuple[tuple[int, int, str], ...]
+    # A redraw replaces every frame draw from the given tick of each group on; empty means none.
+    redrawn_from: tuple[int, ...] = ()
+    redraw_key: str = ""
+
+    def _redrawn(self, group: int, tick: int) -> tuple:
+        return ("redraw", self.redraw_key) if self.redrawn_from and tick >= self.redrawn_from[group] else ()
 
     def frame_u(self, group: int, tick: int) -> float:
-        return random.Random(derive_seed(self.namespace, self.condition, self.episode, "frame", group, tick)).random()
+        return random.Random(derive_seed(self.namespace, self.condition, self.episode, "frame", group, tick,
+                                         *self._redrawn(group, tick))).random()
 
     def image_seed(self, group: int, tick: int) -> int:
-        return derive_seed(self.namespace, self.condition, self.episode, "image", group, tick)
+        return derive_seed(self.namespace, self.condition, self.episode, "image", group, tick,
+                           *self._redrawn(group, tick))
 
 
 def resample_background(config: FleetConfig, scenario: Scenario, after_us: int, key: object) -> Scenario:
@@ -195,6 +203,41 @@ def resample_background(config: FleetConfig, scenario: Scenario, after_us: int, 
                       f"bg{count % traffic.stations}"))
         count += 1
     return replace(scenario, background=kept + tuple(fresh))
+
+
+def redraw_unseen(config: FleetConfig, scenario: Scenario, group: int, after_us: int, decision_tick: int,
+                  key: object) -> Scenario:
+    """Keep everything fixed by ``after_us`` and draw afresh what the leader of ``group`` has not seen.
+
+    The leader decides at ``decision_tick``. This redraws the background arrivals after ``after_us``, the
+    service and error draw of every frame another group samples after it, the leader's own decided frame and
+    later frames, and every group's disturbance innovations after the decision tick. Each has a natural law
+    independent of the past given the state at that instant. The leader's own frames sampled between the
+    instant and the decision are kept, because its processor backlog already shows their service, and so are
+    the disturbances up to the decision, which move the decided frame itself.
+
+    The construction conditions on more than the leader's history, never on less. With ``after_us`` at the
+    registration of the leader's latest request, the first-in-first-out channel has already queued every
+    grant, data frame and acknowledgement of that transaction, so later arrivals wait behind them: the queue
+    the leader meets at the decision is redrawn while its observations stay as they were, unless a newer
+    request of its own reaches the air. A redraw is accepted only if it leaves the leader's whole view and
+    history unchanged; the accepted redraws are draws of the unseen world under that same history.
+    """
+    redrawn = resample_background(config, scenario, after_us, key)
+    first = [max(0, -(-(after_us + 1 - config.sample_us(g, 0)) // config.period_us)) for g in range(config.groups)]
+    first[group] = max(first[group], decision_tick)
+    first = tuple(first)
+    disturbance = []
+    innovation = config.disturbance_mm_s2 * math.sqrt(1 - config.disturbance_rho ** 2)
+    for group, series in enumerate(scenario.disturbance):
+        draw = random.Random(derive_seed(scenario.namespace, scenario.condition, scenario.episode, "redraw-disturbance",
+                                         group, decision_tick, key)).random
+        values, w = list(series[:decision_tick + 1]), series[decision_tick]
+        for _ in range(decision_tick + 1, len(series)):
+            w = config.disturbance_rho * w + innovation * _normal(draw)
+            values.append(w)
+        disturbance.append(tuple(values))
+    return replace(redrawn, disturbance=tuple(disturbance), redrawn_from=first, redraw_key=str(key))
 
 
 def transaction_airtime(config: FleetConfig, payload: int) -> int:
@@ -440,7 +483,8 @@ def registered_backlog(waiting, physical: Physical) -> int:
 
 @dataclass(frozen=True)
 class LocalView:
-    """What a leader knows when it decides. ``queue_us`` is set only for the free-queue reference."""
+    """What a leader knows when it decides. ``queue_us`` is set only for the free-queue reference;
+    ``group`` (its sampling phase) and ``light`` (its image's brightness level) serve stratum tables."""
 
     now_us: int
     dark: bool
@@ -448,6 +492,8 @@ class LocalView:
     feedback: tuple[int, int, int] | None
     cpu_backlog_us: int
     queue_us: int | None = None
+    group: int = 0
+    light: str = ""
 
 
 @dataclass(frozen=True)
@@ -456,7 +502,13 @@ class Policy:
 
     ``kind`` selects the congestion signal: ``history`` (smoothed grant delays), ``quantized`` (latest
     feedback symbol), ``coder`` (follow the recommended action), ``oracle`` (true backlog, reference
-    only) or ``fixed``. Dark images always take the precise path, whose gate tolerates low contrast.
+    only), ``table`` or ``fixed``. Dark images always take the precise path, whose gate tolerates low
+    contrast.
+
+    A ``table`` policy takes ``low`` exactly at the keys listed in ``fast_keys`` and ``high`` elsewhere. A key
+    joins the leader's group, its image's light level and the class of its smoothed grant delay against
+    ``cuts_us``, then, by ``split``, the latest feedback symbol or the free true-backlog class against
+    ``threshold`` (reference only).
     """
 
     kind: str
@@ -464,16 +516,39 @@ class Policy:
     low: Action = Action.FAST
     high: Action = Action.PRECISE
     alpha: float = 0.5
+    fast_keys: tuple[str, ...] = ()
+    cuts_us: tuple[float, ...] = ()
+    split: str = ""
 
     def __post_init__(self) -> None:
-        if self.kind not in ("history", "quantized", "coder", "oracle", "fixed"):
+        if self.kind not in ("history", "quantized", "coder", "oracle", "table", "fixed"):
             raise ValueError(f"unknown policy kind {self.kind!r}")
+        if self.split not in ("", "symbol", "queue") or (self.kind != "table" and (self.split or self.fast_keys
+                                                                                     or self.cuts_us)):
+            raise ValueError("only a table policy has keys, cuts or a split")
+
+    @property
+    def reads_queue(self) -> bool:
+        return self.kind == "oracle" or (self.kind == "table" and self.split == "queue")
+
+    def table_key(self, view: LocalView) -> str:
+        signal = 0.0
+        for delay in view.grant_delays_us:
+            signal = self.alpha * delay + (1 - self.alpha) * signal
+        parts = [f"g{view.group}", view.light, f"smoothed_delay_us:{sum(signal >= cut for cut in self.cuts_us)}"]
+        if self.split == "symbol":
+            parts.append(f"symbol:{view.feedback[0] if view.feedback else 0}")
+        elif self.split == "queue":
+            parts.append("high" if view.queue_us >= self.threshold else "low")
+        return "|".join(parts)
 
     def decide(self, view: LocalView, progressive: bool) -> Action:
         if view.dark:
             return Action.PRECISE
         if self.kind == "fixed":
             action = self.low
+        elif self.kind == "table":
+            action = self.low if self.table_key(view) in self.fast_keys else self.high
         elif self.kind == "coder":
             action = SYMBOL_ACTION[view.feedback[0]] if view.feedback else self.low
         else:
@@ -491,8 +566,11 @@ class Policy:
         return action
 
     def describe(self) -> dict:
-        return {"kind": self.kind, "threshold": self.threshold, "low": self.low.value, "high": self.high.value,
-                "alpha": self.alpha}
+        out = {"kind": self.kind, "threshold": self.threshold, "low": self.low.value, "high": self.high.value,
+               "alpha": self.alpha}
+        if self.kind == "table":
+            out.update(fast_keys=list(self.fast_keys), cuts_us=list(self.cuts_us), split=self.split)
+        return out
 
 
 @dataclass(frozen=True)
@@ -510,7 +588,7 @@ class Method:
     def __post_init__(self) -> None:
         if self.feedback not in FEEDBACKS:
             raise ValueError(f"unknown feedback {self.feedback!r}")
-        if (self.policy.kind == "oracle") != self.oracle:
+        if self.policy.reads_queue != self.oracle:
             raise ValueError("only the reference arm may read the true queue")
 
     def describe(self) -> dict:
@@ -595,6 +673,10 @@ class _Leader:
     feedback: tuple | None = None
     last_grant_us: int | None = None
     last_ack_us: int | None = None
+    # When the arbiter registered the leader's latest request: its start on the air plus the request's fixed
+    # airtime, so a function of what the leader has seen. Everything it observes later about that
+    # transaction was queued by then.
+    last_registered_us: int | None = None
     frames: dict = field(default_factory=dict)
 
 
@@ -686,6 +768,9 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
         content = t.content() if callable(t.content) else t.content
         t.registered = True
         now = loop.now_us
+        owner = leader_of(t.station)
+        if owner is not None:
+            owner.last_registered_us = now
         channel.submit(Frame(f"t{tid}.grant", FrameKind.GRANT, "arbiter", (t.station,), now, config.header_bytes, 0,
                              Constant(0)))
         channel.submit(Frame(f"t{tid}.data", FrameKind.DATA, t.station, (t.receiver,), now, config.header_bytes,
@@ -902,7 +987,7 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
             queue = sum(phy.service_us(f.header_bytes, f.payload_bytes) for f in channel.waiting()) + (
                 in_service[1] - loop.now_us if in_service else 0)
         view = LocalView(loop.now_us, context["dark"], tuple(leader.grant_delays), leader.feedback,
-                         leader.cpu.backlog_us(), queue)
+                         leader.cpu.backlog_us(), queue, group, context["bin"].split("-")[0])
         is_forced = (group, tick) in forced
         action = forced[(group, tick)] if is_forced else method.policy.decide(view, method.progressive)
         if action is Action.PROGRESSIVE and not method.progressive:
@@ -916,7 +1001,7 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
                          "data_started": leader.data_started, "held": leader.held is not None,
                          "last_grant_us": leader.last_grant_us, "last_ack_us": leader.last_ack_us},
                 "history": {"events": log_lengths[group], "digest": logs[group].copy().hexdigest(),
-                            "last_us": last_observed[group]},
+                            "last_us": last_observed[group], "registered_us": leader.last_registered_us},
                 "backlog": backlog_parts()})
         context["action"] = action
         context["view"] = {"grant_delays_us": list(view.grant_delays_us), "feedback": view.feedback,
