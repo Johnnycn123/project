@@ -3,6 +3,8 @@
   "calibration": ["vision"],
   "channel": ["information", "kernel"],
   "cli": ["experiment"],
+  "conditional": ["calibration", "enumeration", "fleet", "study"],
+  "conditional_stats": ["stats"],
   "enumeration": [],
   "experiment": ["reference"],
   "fleet": ["calibration", "channel", "enumeration", "kernel", "vision"],
