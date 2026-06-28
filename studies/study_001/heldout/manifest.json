@@ -1,0 +1,25 @@
+{
+ "episodes_per_condition": {
+  "bursty": 450,
+  "light": 30,
+  "periodic": 30,
+  "poisson": 30,
+  "saturated": 30,
+  "slow_cpu": 30
+ },
+ "episodes_sha256": "727a87fb85d8d9310b8a60ecfe9a5bb7bce970ff4b5de4c477a3e2e67bc7be31",
+ "failed_runs": 0,
+ "freeze_commit": "15587f7fa9489b27a11fc180e5e189b9c4b9ffed",
+ "head_commit": "15587f7fa9489b27a11fc180e5e189b9c4b9ffed",
+ "outcomes_sha256": "095ef85b0609260288300673af6de5836d5c39d285d5e38d2b8cf5b6caa0cc54",
+ "peak_worker_memory_mb": 63.01953125,
+ "platform": "Windows-10-10.0.26300-SP0",
+ "profile_version": "1a3390eace8b548a",
+ "protocol_sha256": "db5cb126f9392afb2325cffee90bbabdec5d84522c7ceebd2473dbb0e5165b6c",
+ "python": "3.10.5",
+ "run_id": "294bafb45b6c439bbf0793191b126b34",
+ "runs": 6000,
+ "source_sha256": "1790801a11eed8a535b5d9fa5a1a50af20c1047026dc72a02be412ff11ee887d",
+ "wall_s": 910.9955812999979,
+ "workers": 8
+}

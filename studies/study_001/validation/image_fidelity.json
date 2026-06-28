@@ -1,0 +1,711 @@
+{
+ "episodes": [
+  0,
+  1,
+  2
+ ],
+ "image_minus_replay": {
+  "bursty/r0_quantized": {
+   "high": 0.025103112191894213,
+   "level": 0.95,
+   "low": -0.0431247407514418,
+   "mean": -0.009010814279773793,
+   "n": 3,
+   "sd": 0.013732703428760915
+  },
+  "bursty/r0_silent": {
+   "high": 0.018760190629573417,
+   "level": 0.95,
+   "low": -0.037008126431600966,
+   "mean": -0.009123967901013774,
+   "n": 3,
+   "sd": 0.01122488435270361
+  },
+  "bursty/r1_quantized": {
+   "high": 0.025103112191894213,
+   "level": 0.95,
+   "low": -0.0431247407514418,
+   "mean": -0.009010814279773793,
+   "n": 3,
+   "sd": 0.013732703428760915
+  },
+  "bursty/r1_silent": {
+   "high": 0.018760190629573417,
+   "level": 0.95,
+   "low": -0.037008126431600966,
+   "mean": -0.009123967901013774,
+   "n": 3,
+   "sd": 0.01122488435270361
+  },
+  "light/r0_quantized": {
+   "high": -0.006739682729395628,
+   "level": 0.95,
+   "low": -0.0156427828630582,
+   "mean": -0.011191232796226913,
+   "n": 3,
+   "sd": 0.001791990051829581
+  },
+  "light/r0_silent": {
+   "high": -0.006619909391994293,
+   "level": 0.95,
+   "low": -0.015920379904232167,
+   "mean": -0.01127014464811323,
+   "n": 3,
+   "sd": 0.0018719716037169198
+  },
+  "light/r1_quantized": {
+   "high": -0.006739682729395628,
+   "level": 0.95,
+   "low": -0.0156427828630582,
+   "mean": -0.011191232796226913,
+   "n": 3,
+   "sd": 0.001791990051829581
+  },
+  "light/r1_silent": {
+   "high": -0.006619909391994293,
+   "level": 0.95,
+   "low": -0.015920379904232167,
+   "mean": -0.01127014464811323,
+   "n": 3,
+   "sd": 0.0018719716037169198
+  },
+  "periodic/r0_quantized": {
+   "high": 0.004557720915905338,
+   "level": 0.95,
+   "low": -0.014854932881649331,
+   "mean": -0.005148605982871997,
+   "n": 3,
+   "sd": 0.003907322389119178
+  },
+  "periodic/r0_silent": {
+   "high": 0.005303495477023468,
+   "level": 0.95,
+   "low": -0.016872897136541276,
+   "mean": -0.005784700829758904,
+   "n": 3,
+   "sd": 0.004463599684644542
+  },
+  "periodic/r1_quantized": {
+   "high": 0.004557720915905338,
+   "level": 0.95,
+   "low": -0.014854932881649331,
+   "mean": -0.005148605982871997,
+   "n": 3,
+   "sd": 0.003907322389119178
+  },
+  "periodic/r1_silent": {
+   "high": 0.005303495477023468,
+   "level": 0.95,
+   "low": -0.016872897136541276,
+   "mean": -0.005784700829758904,
+   "n": 3,
+   "sd": 0.004463599684644542
+  },
+  "poisson/r0_quantized": {
+   "high": 0.02409928000686712,
+   "level": 0.95,
+   "low": -0.03724905132222167,
+   "mean": -0.006574885657677276,
+   "n": 3,
+   "sd": 0.01234801336473868
+  },
+  "poisson/r0_silent": {
+   "high": 0.027210934251402717,
+   "level": 0.95,
+   "low": -0.04310793075320186,
+   "mean": -0.007948498250899569,
+   "n": 3,
+   "sd": 0.014153576243375375
+  },
+  "poisson/r1_quantized": {
+   "high": 0.02409928000686712,
+   "level": 0.95,
+   "low": -0.03724905132222167,
+   "mean": -0.006574885657677276,
+   "n": 3,
+   "sd": 0.01234801336473868
+  },
+  "poisson/r1_silent": {
+   "high": 0.027210934251402717,
+   "level": 0.95,
+   "low": -0.04310793075320186,
+   "mean": -0.007948498250899569,
+   "n": 3,
+   "sd": 0.014153576243375375
+  },
+  "saturated/r0_quantized": {
+   "high": 0.010358059455137153,
+   "level": 0.95,
+   "low": -0.028406391531244052,
+   "mean": -0.00902416603805345,
+   "n": 3,
+   "sd": 0.007802395737365889
+  },
+  "saturated/r0_silent": {
+   "high": 0.0014927972173486986,
+   "level": 0.95,
+   "low": -0.03816955834134209,
+   "mean": -0.018338380561996697,
+   "n": 3,
+   "sd": 0.007983123353242893
+  },
+  "saturated/r1_quantized": {
+   "high": 0.010358059455137153,
+   "level": 0.95,
+   "low": -0.028406391531244052,
+   "mean": -0.00902416603805345,
+   "n": 3,
+   "sd": 0.007802395737365889
+  },
+  "saturated/r1_silent": {
+   "high": 0.0014927972173486986,
+   "level": 0.95,
+   "low": -0.03816955834134209,
+   "mean": -0.018338380561996697,
+   "n": 3,
+   "sd": 0.007983123353242893
+  },
+  "slow_cpu/r0_quantized": {
+   "high": -0.009628385471387415,
+   "level": 0.95,
+   "low": -0.026885123265722007,
+   "mean": -0.01825675436855471,
+   "n": 3,
+   "sd": 0.003473385898194725
+  },
+  "slow_cpu/r0_silent": {
+   "high": -0.007084004222256539,
+   "level": 0.95,
+   "low": -0.02686521819641828,
+   "mean": -0.01697461120933741,
+   "n": 3,
+   "sd": 0.003981505107505468
+  },
+  "slow_cpu/r1_quantized": {
+   "high": -0.009628385471387415,
+   "level": 0.95,
+   "low": -0.026885123265722007,
+   "mean": -0.01825675436855471,
+   "n": 3,
+   "sd": 0.003473385898194725
+  },
+  "slow_cpu/r1_silent": {
+   "high": -0.007084004222256539,
+   "level": 0.95,
+   "low": -0.02686521819641828,
+   "mean": -0.01697461120933741,
+   "n": 3,
+   "sd": 0.003981505107505468
+  }
+ },
+ "namespace": "heldout",
+ "protocol_sha256": "db5cb126f9392afb2325cffee90bbabdec5d84522c7ceebd2473dbb0e5165b6c",
+ "rows": [
+  {
+   "arm": "r0_quantized",
+   "condition": "bursty",
+   "episode": 0,
+   "image_cost": 1.1457524606391198,
+   "replay_cost": 1.1653778458010282
+  },
+  {
+   "arm": "r0_quantized",
+   "condition": "bursty",
+   "episode": 1,
+   "image_cost": 1.1551936454825917,
+   "replay_cost": 1.1690993950209012
+  },
+  {
+   "arm": "r0_quantized",
+   "condition": "bursty",
+   "episode": 2,
+   "image_cost": 1.4090335501905626,
+   "replay_cost": 1.4025348583296662
+  },
+  {
+   "arm": "r0_silent",
+   "condition": "bursty",
+   "episode": 0,
+   "image_cost": 1.1080784262236116,
+   "replay_cost": 1.1262804280154166
+  },
+  {
+   "arm": "r0_silent",
+   "condition": "bursty",
+   "episode": 1,
+   "image_cost": 1.1217644742975683,
+   "replay_cost": 1.1343612917173636
+  },
+  {
+   "arm": "r0_silent",
+   "condition": "bursty",
+   "episode": 2,
+   "image_cost": 1.3966740404928846,
+   "replay_cost": 1.3932471249843257
+  },
+  {
+   "arm": "r1_quantized",
+   "condition": "bursty",
+   "episode": 0,
+   "image_cost": 1.1457524606391198,
+   "replay_cost": 1.1653778458010282
+  },
+  {
+   "arm": "r1_quantized",
+   "condition": "bursty",
+   "episode": 1,
+   "image_cost": 1.1551936454825917,
+   "replay_cost": 1.1690993950209012
+  },
+  {
+   "arm": "r1_quantized",
+   "condition": "bursty",
+   "episode": 2,
+   "image_cost": 1.4090335501905626,
+   "replay_cost": 1.4025348583296662
+  },
+  {
+   "arm": "r1_silent",
+   "condition": "bursty",
+   "episode": 0,
+   "image_cost": 1.1080784262236116,
+   "replay_cost": 1.1262804280154166
+  },
+  {
+   "arm": "r1_silent",
+   "condition": "bursty",
+   "episode": 1,
+   "image_cost": 1.1217644742975683,
+   "replay_cost": 1.1343612917173636
+  },
+  {
+   "arm": "r1_silent",
+   "condition": "bursty",
+   "episode": 2,
+   "image_cost": 1.3966740404928846,
+   "replay_cost": 1.3932471249843257
+  },
+  {
+   "arm": "r0_quantized",
+   "condition": "light",
+   "episode": 0,
+   "image_cost": 0.9250240854508608,
+   "replay_cost": 0.9341512971583935
+  },
+  {
+   "arm": "r0_quantized",
+   "condition": "light",
+   "episode": 1,
+   "image_cost": 1.0413823895480154,
+   "replay_cost": 1.0537324834105648
+  },
+  {
+   "arm": "r0_quantized",
+   "condition": "light",
+   "episode": 2,
+   "image_cost": 1.4227936658160882,
+   "replay_cost": 1.4348900586346869
+  },
+  {
+   "arm": "r0_silent",
+   "condition": "light",
+   "episode": 0,
+   "image_cost": 0.9250240854508608,
+   "replay_cost": 0.9341512971583935
+  },
+  {
+   "arm": "r0_silent",
+   "condition": "light",
+   "episode": 1,
+   "image_cost": 1.04081984818197,
+   "replay_cost": 1.0534067275091852
+  },
+  {
+   "arm": "r0_silent",
+   "condition": "light",
+   "episode": 2,
+   "image_cost": 1.4228210682267666,
+   "replay_cost": 1.4349174111363583
+  },
+  {
+   "arm": "r1_quantized",
+   "condition": "light",
+   "episode": 0,
+   "image_cost": 0.9250240854508608,
+   "replay_cost": 0.9341512971583935
+  },
+  {
+   "arm": "r1_quantized",
+   "condition": "light",
+   "episode": 1,
+   "image_cost": 1.0413823895480154,
+   "replay_cost": 1.0537324834105648
+  },
+  {
+   "arm": "r1_quantized",
+   "condition": "light",
+   "episode": 2,
+   "image_cost": 1.4227936658160882,
+   "replay_cost": 1.4348900586346869
+  },
+  {
+   "arm": "r1_silent",
+   "condition": "light",
+   "episode": 0,
+   "image_cost": 0.9250240854508608,
+   "replay_cost": 0.9341512971583935
+  },
+  {
+   "arm": "r1_silent",
+   "condition": "light",
+   "episode": 1,
+   "image_cost": 1.04081984818197,
+   "replay_cost": 1.0534067275091852
+  },
+  {
+   "arm": "r1_silent",
+   "condition": "light",
+   "episode": 2,
+   "image_cost": 1.4228210682267666,
+   "replay_cost": 1.4349174111363583
+  },
+  {
+   "arm": "r0_quantized",
+   "condition": "periodic",
+   "episode": 0,
+   "image_cost": 0.8979402062349978,
+   "replay_cost": 0.9074594463626279
+  },
+  {
+   "arm": "r0_quantized",
+   "condition": "periodic",
+   "episode": 1,
+   "image_cost": 0.9176322065602392,
+   "replay_cost": 0.9196257861678903
+  },
+  {
+   "arm": "r0_quantized",
+   "condition": "periodic",
+   "episode": 2,
+   "image_cost": 1.3004905557355892,
+   "replay_cost": 1.3044235539489242
+  },
+  {
+   "arm": "r0_silent",
+   "condition": "periodic",
+   "episode": 0,
+   "image_cost": 0.8975353248661101,
+   "replay_cost": 0.9054056526754491
+  },
+  {
+   "arm": "r0_silent",
+   "condition": "periodic",
+   "episode": 1,
+   "image_cost": 0.9157294299712602,
+   "replay_cost": 0.9163894865673967
+  },
+  {
+   "arm": "r0_silent",
+   "condition": "periodic",
+   "episode": 2,
+   "image_cost": 1.2925144516065736,
+   "replay_cost": 1.3013381696903747
+  },
+  {
+   "arm": "r1_quantized",
+   "condition": "periodic",
+   "episode": 0,
+   "image_cost": 0.8979402062349978,
+   "replay_cost": 0.9074594463626279
+  },
+  {
+   "arm": "r1_quantized",
+   "condition": "periodic",
+   "episode": 1,
+   "image_cost": 0.9176322065602392,
+   "replay_cost": 0.9196257861678903
+  },
+  {
+   "arm": "r1_quantized",
+   "condition": "periodic",
+   "episode": 2,
+   "image_cost": 1.3004905557355892,
+   "replay_cost": 1.3044235539489242
+  },
+  {
+   "arm": "r1_silent",
+   "condition": "periodic",
+   "episode": 0,
+   "image_cost": 0.8975353248661101,
+   "replay_cost": 0.9054056526754491
+  },
+  {
+   "arm": "r1_silent",
+   "condition": "periodic",
+   "episode": 1,
+   "image_cost": 0.9157294299712602,
+   "replay_cost": 0.9163894865673967
+  },
+  {
+   "arm": "r1_silent",
+   "condition": "periodic",
+   "episode": 2,
+   "image_cost": 1.2925144516065736,
+   "replay_cost": 1.3013381696903747
+  },
+  {
+   "arm": "r0_quantized",
+   "condition": "poisson",
+   "episode": 0,
+   "image_cost": 1.1073155011448967,
+   "replay_cost": 1.1255627109437725
+  },
+  {
+   "arm": "r0_quantized",
+   "condition": "poisson",
+   "episode": 1,
+   "image_cost": 1.077074388505969,
+   "replay_cost": 1.0707214923265296
+  },
+  {
+   "arm": "r0_quantized",
+   "condition": "poisson",
+   "episode": 2,
+   "image_cost": 1.1171171753909526,
+   "replay_cost": 1.1249475187445481
+  },
+  {
+   "arm": "r0_silent",
+   "condition": "poisson",
+   "episode": 0,
+   "image_cost": 1.1059391788869384,
+   "replay_cost": 1.125532351232944
+  },
+  {
+   "arm": "r0_silent",
+   "condition": "poisson",
+   "episode": 1,
+   "image_cost": 1.074586076598454,
+   "replay_cost": 1.0667812310859075
+  },
+  {
+   "arm": "r0_silent",
+   "condition": "poisson",
+   "episode": 2,
+   "image_cost": 1.1122315469064101,
+   "replay_cost": 1.1242887148256497
+  },
+  {
+   "arm": "r1_quantized",
+   "condition": "poisson",
+   "episode": 0,
+   "image_cost": 1.1073155011448967,
+   "replay_cost": 1.1255627109437725
+  },
+  {
+   "arm": "r1_quantized",
+   "condition": "poisson",
+   "episode": 1,
+   "image_cost": 1.077074388505969,
+   "replay_cost": 1.0707214923265296
+  },
+  {
+   "arm": "r1_quantized",
+   "condition": "poisson",
+   "episode": 2,
+   "image_cost": 1.1171171753909526,
+   "replay_cost": 1.1249475187445481
+  },
+  {
+   "arm": "r1_silent",
+   "condition": "poisson",
+   "episode": 0,
+   "image_cost": 1.1059391788869384,
+   "replay_cost": 1.125532351232944
+  },
+  {
+   "arm": "r1_silent",
+   "condition": "poisson",
+   "episode": 1,
+   "image_cost": 1.074586076598454,
+   "replay_cost": 1.0667812310859075
+  },
+  {
+   "arm": "r1_silent",
+   "condition": "poisson",
+   "episode": 2,
+   "image_cost": 1.1122315469064101,
+   "replay_cost": 1.1242887148256497
+  },
+  {
+   "arm": "r0_quantized",
+   "condition": "saturated",
+   "episode": 0,
+   "image_cost": 1.4461006056460235,
+   "replay_cost": 1.4581838860687972
+  },
+  {
+   "arm": "r0_quantized",
+   "condition": "saturated",
+   "episode": 1,
+   "image_cost": 1.2947538269273036,
+   "replay_cost": 1.309587287428969
+  },
+  {
+   "arm": "r0_quantized",
+   "condition": "saturated",
+   "episode": 2,
+   "image_cost": 1.4789568204860497,
+   "replay_cost": 1.479112577675771
+  },
+  {
+   "arm": "r0_silent",
+   "condition": "saturated",
+   "episode": 0,
+   "image_cost": 1.4133544940691156,
+   "replay_cost": 1.4305232456321353
+  },
+  {
+   "arm": "r0_silent",
+   "condition": "saturated",
+   "episode": 1,
+   "image_cost": 1.2747835873913853,
+   "replay_cost": 1.3016253829906332
+  },
+  {
+   "arm": "r0_silent",
+   "condition": "saturated",
+   "episode": 2,
+   "image_cost": 1.4537174716960177,
+   "replay_cost": 1.4647220662197402
+  },
+  {
+   "arm": "r1_quantized",
+   "condition": "saturated",
+   "episode": 0,
+   "image_cost": 1.4461006056460235,
+   "replay_cost": 1.4581838860687972
+  },
+  {
+   "arm": "r1_quantized",
+   "condition": "saturated",
+   "episode": 1,
+   "image_cost": 1.2947538269273036,
+   "replay_cost": 1.309587287428969
+  },
+  {
+   "arm": "r1_quantized",
+   "condition": "saturated",
+   "episode": 2,
+   "image_cost": 1.4789568204860497,
+   "replay_cost": 1.479112577675771
+  },
+  {
+   "arm": "r1_silent",
+   "condition": "saturated",
+   "episode": 0,
+   "image_cost": 1.4133544940691156,
+   "replay_cost": 1.4305232456321353
+  },
+  {
+   "arm": "r1_silent",
+   "condition": "saturated",
+   "episode": 1,
+   "image_cost": 1.2747835873913853,
+   "replay_cost": 1.3016253829906332
+  },
+  {
+   "arm": "r1_silent",
+   "condition": "saturated",
+   "episode": 2,
+   "image_cost": 1.4537174716960177,
+   "replay_cost": 1.4647220662197402
+  },
+  {
+   "arm": "r0_quantized",
+   "condition": "slow_cpu",
+   "episode": 0,
+   "image_cost": 1.6421124994934848,
+   "replay_cost": 1.6640698912740983
+  },
+  {
+   "arm": "r0_quantized",
+   "condition": "slow_cpu",
+   "episode": 1,
+   "image_cost": 1.1384956165677071,
+   "replay_cost": 1.1562412205005148
+  },
+  {
+   "arm": "r0_quantized",
+   "condition": "slow_cpu",
+   "episode": 2,
+   "image_cost": 1.7938817501920326,
+   "replay_cost": 1.8089490175842755
+  },
+  {
+   "arm": "r0_silent",
+   "condition": "slow_cpu",
+   "episode": 0,
+   "image_cost": 1.6429944907282348,
+   "replay_cost": 1.6557809867461295
+  },
+  {
+   "arm": "r0_silent",
+   "condition": "slow_cpu",
+   "episode": 1,
+   "image_cost": 1.134664312351606,
+   "replay_cost": 1.1553752817620648
+  },
+  {
+   "arm": "r0_silent",
+   "condition": "slow_cpu",
+   "episode": 2,
+   "image_cost": 1.7876976887253775,
+   "replay_cost": 1.8051240569250362
+  },
+  {
+   "arm": "r1_quantized",
+   "condition": "slow_cpu",
+   "episode": 0,
+   "image_cost": 1.6421124994934848,
+   "replay_cost": 1.6640698912740983
+  },
+  {
+   "arm": "r1_quantized",
+   "condition": "slow_cpu",
+   "episode": 1,
+   "image_cost": 1.1384956165677071,
+   "replay_cost": 1.1562412205005148
+  },
+  {
+   "arm": "r1_quantized",
+   "condition": "slow_cpu",
+   "episode": 2,
+   "image_cost": 1.7938817501920326,
+   "replay_cost": 1.8089490175842755
+  },
+  {
+   "arm": "r1_silent",
+   "condition": "slow_cpu",
+   "episode": 0,
+   "image_cost": 1.6429944907282348,
+   "replay_cost": 1.6557809867461295
+  },
+  {
+   "arm": "r1_silent",
+   "condition": "slow_cpu",
+   "episode": 1,
+   "image_cost": 1.134664312351606,
+   "replay_cost": 1.1553752817620648
+  },
+  {
+   "arm": "r1_silent",
+   "condition": "slow_cpu",
+   "episode": 2,
+   "image_cost": 1.7876976887253775,
+   "replay_cost": 1.8051240569250362
+  }
+ ],
+ "source_sha256": "9a8f3cc16638b83633e5c3c1d1105cc105e2a316e65eefc3120958cbf276f959",
+ "wall_s": 583.0413323999965
+}

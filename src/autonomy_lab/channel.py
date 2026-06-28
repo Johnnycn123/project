@@ -42,12 +42,14 @@ class FrameKind(str, Enum):
     FEEDBACK = "feedback"
     GRANT = "grant"
     ACK = "ack"
+    REQUEST = "request"
 
 
 NOTICE_KINDS = {
     FrameKind.FEEDBACK: NoticeKind.QUEUE_FEEDBACK,
     FrameKind.GRANT: NoticeKind.GRANT,
     FrameKind.ACK: NoticeKind.ACK,
+    FrameKind.REQUEST: NoticeKind.REQUEST,
 }
 
 
@@ -158,13 +160,23 @@ class Frame:
         _check_content(self.kind, self.content, self.payload_bytes)
 
 
+def _is_encoder(content: object) -> bool:
+    """A protocol payload source: a symbol count, its largest symbol and ``compose(waiting)``."""
+    alphabet, largest = getattr(content, "alphabet", None), getattr(content, "largest", None)
+    return (callable(getattr(content, "compose", None)) and type(alphabet) is int and alphabet >= 1
+            and type(largest) is int and largest >= 0)
+
+
 def _check_content(kind: FrameKind, content: object, payload_bytes: int) -> None:
     if kind is FrameKind.DATA:
-        if content is not None:
+        if isinstance(content, bytes):
+            if not content or len(content) > payload_bytes:
+                raise ValueError("a data message must be nonempty and fit in the payload")
+        elif content is not None:
             _name(content, "data content")
         return
-    if not isinstance(content, Constant) and not (kind is FrameKind.FEEDBACK and isinstance(content, QueueBit)):
-        raise ValueError("protocol frames need a constant symbol; only feedback may carry the queue bit")
+    if not _is_encoder(content) or (kind is not FrameKind.FEEDBACK and not isinstance(content, Constant)):
+        raise ValueError("protocol frames need a constant symbol; only feedback may carry a dynamic encoder")
     if payload_bytes == 0:
         if content.alphabet > 1:
             raise ValueError(f"content with {content.alphabet} possible symbols needs a payload byte; "
@@ -243,6 +255,7 @@ class Ledger:
     feedback_us: int
     grant_us: int
     ack_us: int
+    request_us: int
     idle_us: int
 
     def busy_us(self, kind: FrameKind) -> int:
@@ -278,6 +291,7 @@ class Channel:
         self._data: dict[str, list[Delivery]] = {}
         self._received: dict[str, list[str]] = {}
         self._events: list[ChannelEvent] = []
+        self._observers: list = []
 
     @property
     def events(self) -> tuple[ChannelEvent, ...]:
@@ -319,6 +333,26 @@ class Channel:
         self._log("replace", entry, value=content)
         return True
 
+    def observe(self, callback) -> None:
+        """Call ``callback(event)`` as each event is recorded, inside the callback that executes it.
+
+        Observers act for the parties named in the event: a receiver reacting to a delivery, or a
+        source to its own transmission. Reacting to a start must not submit a frame for the same
+        microsecond, whose SAMPLE phase has passed.
+        """
+        if not callable(callback):
+            raise TypeError("observers must be callable")
+        self._observers.append(callback)
+
+    def waiting(self) -> tuple[Frame, ...]:
+        """Frames registered and not yet started, in service order. Reference-only: it is the queue
+        state that a free full-queue oracle would read, beyond any node's legal history."""
+        return tuple(entry.frame for entry in self._waiting)
+
+    def in_service(self) -> tuple[Frame, int] | None:
+        """The frame on the air and its finishing time, if any. Reference-only like ``waiting``."""
+        return None if self._busy is None else (self._busy.frame, self._busy.finish_us)
+
     def view(self, node: str) -> AgentView:
         """The node's own protocol history up to now, as a policy may read it."""
         return self._inbox(node).snapshot(self._loop.now_us)
@@ -331,12 +365,19 @@ class Channel:
         return tuple(self._received.get(receiver, ()))
 
     def records(self) -> tuple[FrameRecord, ...]:
-        return tuple(
-            FrameRecord(entry.submitted, entry.frame.content, entry.registered_us, entry.start_us,
-                        entry.end_us, entry.delivered_us, entry.wire_symbol, entry.delivered_content,
-                        tuple(entry.replacements))
-            for entry in self._entries.values()
-        )
+        return tuple(self._record(entry) for entry in self._entries.values())
+
+    def record(self, frame_id: str) -> FrameRecord:
+        """The record of one submitted frame."""
+        entry = self._entries.get(frame_id)
+        if entry is None:
+            raise ValueError(f"frame {frame_id!r} was not submitted")
+        return self._record(entry)
+
+    @staticmethod
+    def _record(entry: _Entry) -> FrameRecord:
+        return FrameRecord(entry.submitted, entry.frame.content, entry.registered_us, entry.start_us, entry.end_us,
+                           entry.delivered_us, entry.wire_symbol, entry.delivered_content, tuple(entry.replacements))
 
     def ledger(self, start_us: int = 0, end_us: int | None = None) -> Ledger:
         """Account a window that has already elapsed, counting partial service up to its end."""
@@ -361,8 +402,10 @@ class Channel:
         phase = self._loop.phase
         if phase is None:
             raise RuntimeError("channel events are recorded only inside loop callbacks")
-        self._events.append(ChannelEvent(self._loop.now_us, phase, event, entry.frame.frame_id, receiver, value,
-                                         wire_symbol))
+        logged = ChannelEvent(self._loop.now_us, phase, event, entry.frame.frame_id, receiver, value, wire_symbol)
+        self._events.append(logged)
+        for observer in self._observers:
+            observer(logged)
 
     def _at(self, phase: Phase, callback) -> None:
         self._loop.schedule(self._loop.now_us, phase, callback)
@@ -380,6 +423,8 @@ class Channel:
         frame = entry.frame
         if frame.kind is not FrameKind.DATA:
             composed = frame.content.compose(tuple(waiting.frame for waiting in self._waiting))
+            if type(composed) is not int or not 0 <= composed <= frame.content.largest:
+                raise ValueError(f"encoder returned {composed!r}, outside its declared symbols")
             entry.wire_symbol = wire_symbol(composed, frame.payload_bytes)
         entry.start_us = self._loop.now_us
         entry.finish_us = entry.start_us + self._physical.service_us(frame.header_bytes, frame.payload_bytes)
