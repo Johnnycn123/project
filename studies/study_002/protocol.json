@@ -1,0 +1,534 @@
+{
+ "analysis_entry": [
+  "python -B tools/run_study2.py heldout",
+  "python -B tools/run_study2.py analyze",
+  "python -B tools/run_study2.py tables",
+  "python -B tools/run_study2.py figures",
+  "python -B tools/run_study2.py replay"
+ ],
+ "baseline": {
+  "feedback": "silent",
+  "margin_us": 0,
+  "name": "r0_silent",
+  "oracle": false,
+  "policy": {
+   "alpha": 0.5,
+   "high": "precise",
+   "kind": "history",
+   "low": "fast",
+   "threshold": 0
+  },
+  "progressive": false,
+  "thresholds_us": []
+ },
+ "budget": {
+  "design_a_episodes": 400,
+  "full_history_decisions": 120,
+  "policy_episodes": 400,
+  "verify_episodes": 10
+ },
+ "conditions": [
+  "slow_cpu",
+  "poisson"
+ ],
+ "configs": {
+  "poisson": {
+   "control_max_mm_s2": 3000.0,
+   "control_ref_mm_s2": 500.0,
+   "cpu_scale": 1.0,
+   "defocus_px": 0.5,
+   "disturbance_mm_s2": 400.0,
+   "disturbance_rho": 0.95,
+   "exposure_s": 0.002,
+   "feedback_bytes": 1,
+   "feedback_lead_us": 1000,
+   "gap_mm": 1500.0,
+   "gate_sigmas": 5.0,
+   "groups": 3,
+   "header_bytes": 10,
+   "light_mix": [
+    [
+     "dark",
+     0.15
+    ],
+    [
+     "dim",
+     0.25
+    ],
+    [
+     "normal",
+     0.4
+    ],
+    [
+     "bright",
+     0.2
+    ]
+   ],
+   "noisy_share": 0.5,
+   "overhead_us": 40,
+   "period_us": 10000,
+   "rate_bits_per_us": 1,
+   "request_bytes": 1,
+   "speed_mm_s": 500.0,
+   "takt_gains": [
+    1.0,
+    2.0
+   ],
+   "ticks": 400,
+   "tol_position_mm": 10.0,
+   "tol_speed_mm_s": 20.0,
+   "traffic": {
+    "kind": "poisson",
+    "load": 0.35,
+    "off_ms": 75.0,
+    "on_ms": 25.0,
+    "payload_max": 300,
+    "payload_min": 100,
+    "stations": 4
+   },
+   "warmup_ticks": 50,
+   "window_us": 300000,
+   "zone_mm": [
+    400.0,
+    1200.0
+   ]
+  },
+  "slow_cpu": {
+   "control_max_mm_s2": 3000.0,
+   "control_ref_mm_s2": 500.0,
+   "cpu_scale": 8.0,
+   "defocus_px": 0.5,
+   "disturbance_mm_s2": 400.0,
+   "disturbance_rho": 0.95,
+   "exposure_s": 0.002,
+   "feedback_bytes": 1,
+   "feedback_lead_us": 1000,
+   "gap_mm": 1500.0,
+   "gate_sigmas": 5.0,
+   "groups": 3,
+   "header_bytes": 10,
+   "light_mix": [
+    [
+     "dark",
+     0.15
+    ],
+    [
+     "dim",
+     0.25
+    ],
+    [
+     "normal",
+     0.4
+    ],
+    [
+     "bright",
+     0.2
+    ]
+   ],
+   "noisy_share": 0.5,
+   "overhead_us": 40,
+   "period_us": 10000,
+   "rate_bits_per_us": 1,
+   "request_bytes": 1,
+   "speed_mm_s": 500.0,
+   "takt_gains": [
+    1.0,
+    2.0
+   ],
+   "ticks": 400,
+   "tol_position_mm": 10.0,
+   "tol_speed_mm_s": 20.0,
+   "traffic": {
+    "kind": "poisson",
+    "load": 0.35,
+    "off_ms": 75.0,
+    "on_ms": 25.0,
+    "payload_max": 300,
+    "payload_min": 100,
+    "stations": 4
+   },
+   "warmup_ticks": 50,
+   "window_us": 300000,
+   "zone_mm": [
+    400.0,
+    1200.0
+   ]
+  }
+ },
+ "control_condition": "poisson",
+ "definitions": {
+  "D": "J_window(fast) - J_window(precise): from the same prefix the fast path is forced once at the opportunity, every other decision follows the silent rule, and all groups' stage costs over the control ticks k+1..k+W are summed; the baseline run is the precise branch. A single intervention, not a whole-episode rule",
+  "H": "the leader's policy-readable history: its last eight grant delays, its latest feedback symbol, its processor backlog, whether its image is dark and the image's light level, whether a transaction is outstanding, a data frame started or a message held, the times of its last grant and acknowledgement, and the digest of every channel event it observed (request starts, grants with their delays, data starts with the sent frame, acknowledgements, feedback symbols, published results)",
+  "Q": "class of the true channel backlog at the decision instant, in microseconds of airtime: the rest of the frame on the air, every registered frame waiting (grants, data and acknowledgements of transactions the arbiter registered, the leader's own included) and every request waiting to reach the arbiter (not registered). High when at least 1000 us, more than one and a half precise transactions of 592 us; low otherwise. Recorded for evaluation only. The arbiter can register and broadcast only the registered part: the quantized feedback carries one bit of the registered remaining airtime (the frame on the air excluded) composed when the broadcast starts",
+  "S": "group (sampling phase) x light level of the image (bright, normal, dim) x smoothed grant delay (alpha 0.5) below or at least 700 us, the slow_cpu calibration median rounded to 100 us: 18 strata, all functions of H",
+  "eligibility": "cpu_skip (the overloaded processor dropped the frame, no decision), dark (always precise), warmup (tick before the warm-up ends, not charged) and end (tick + window reaches the horizon) are counted and excluded; every other opportunity is eligible",
+  "estimands": "per condition and cell (s, q): mu(s, q) = E[D | S = s, Q = q] over natural opportunities; the natural mass P(s, q) of eligible opportunities; per stratum, the natural share of each class. A stratum's expected ranking is overturned by the hidden queue when mu(s, low) and mu(s, high) have supported opposite signs",
+  "failures": "a run that raises or yields no finite cost is kept as a failed record. A failed baseline or branch removes its episode from design A, a failed redraw removes its decision from the full-history sample, and a failed policy run removes its episode from every paired policy contrast of that condition; planned, complete and failed counts are reported and every verdict of that condition reads incomplete",
+  "full_history": "for one eligible opportunity drawn uniformly per episode, the unseen world is redrawn from the registration of the leader's latest request: background arrivals, other groups' frame draws, the leader's decided and later frames and every disturbance after the decision. The leader's own earlier frames and every disturbance up to the decision are kept. A redraw is accepted only if the leader's whole view and history digest are identical field by field. Redraws run in batches until 24 are accepted and each backlog class has 12, or 96 are tried. The first 24 accepted draws estimate the class shares and the overall mean; the first 12 of each class estimate the class means. The construction conditions on more than H, never on less, so its cells are positive-probability sets of worlds sharing H. Bonferroni across decisions and classes; a class needs 8 draws",
+  "integrity": "analysis stops without output when a record names another protocol or code digest, stage, condition or namespace; when a planned episode, decision or rule run is missing, repeated or joined by an unplanned one; when an episode's branches differ from its non-empty cells; when a branch did not force the fast path from the baseline's own history; when a redraw shows another history; or when a reused rule failed its equivalence check",
+  "opportunity": "one leader's decision at one tick of a recorded silent baseline episode: STUDY-001's frozen r0_silent, which takes the precise path at every frame that is not dark",
+  "policies": "every family gets the same 12 candidates: fast exactly at the first k keys (k = 0..11) ranked by their calibration mean D, most favourable to fast first; the candidate with the lowest mean J on calibration episodes 0..59 is selected. Selected rules run whole episodes on held-out episodes, every broadcast charged, paired by scenario with always precise. Rules that coincide with an earlier rule are checked on the first 10 episodes and their results reused",
+  "policy_verdicts": "a paired contrast J(reference) - J(rule) is practically equivalent when its 95% t interval lies within (-delta_J, delta_J), a gain when its lower bound exceeds 0, a loss when its upper bound is below 0, inconclusive otherwise",
+  "seed_derivation": "SHA-256 of 'namespace/condition/episode/stream/...' as in STUDY-001; branch plans draw with random.Random('study002-heldout/<condition>/<episode>/design-a'), full-history choices with '.../full-history', redraws with keys 'full-history/<draw>'",
+  "statistics": "the episode is the unit. Design A draws one opportunity uniformly per non-empty cell and episode; mu(s, q) is the ratio sum_e N_eq D_eq / sum_e N_eq with a linearised standard error over episodes and a Student t interval with one less degree of freedom than the episodes that reach the cell. Opportunities of one episode and suffixes of one prefix never count as independent. The 36 cells of a condition form one family: Bonferroni level 1 - 0.05 / 36. Conditions are separate families; slow_cpu is the main condition, poisson its control",
+  "tau": "tau = 0.06 window-cost units: delta_J = 0.05 times the 1050 charged stage costs of an episode over the about 860 eligible opportunities per episode at W = 10 (calibration). A per-opportunity effect below tau cannot move J by delta_J even if every eligible opportunity switched",
+  "verdicts": "a cell with fewer than 10 episodes reads too few units (empty). Otherwise precise better when the interval lies above tau, fast better when below -tau, practically zero when inside (-tau, tau), undetermined otherwise. A stratum is confirmed when one class is precise better and the other fast better, excluded when both share a supported sign or either is practically zero, and possible otherwise. Masses of confirmed, possible and excluded strata carry 95% t intervals over episodes; the identifiable range of the overturned mass runs from the lower bound of the confirmed mass to the upper bound of the confirmed and possible mass",
+  "window": "W = 10 control ticks: the smallest calibrated window whose mean D reaches 95% of the 30-tick mean in both conditions"
+ },
+ "design": {
+  "alpha": 0.05,
+  "classes": [
+   "low",
+   "high"
+  ],
+  "full_history": {
+   "accepted": 24,
+   "batch": 24,
+   "cap": 96,
+   "min_draws": 8,
+   "quota": 12,
+   "salt": "full-history"
+  },
+  "min_units": 10,
+  "spec": {
+   "cuts": {
+    "smoothed_delay_us": [
+     700
+    ]
+   },
+   "group": true,
+   "light": true
+  },
+  "tau": 0.06,
+  "threshold_us": 1000,
+  "tuning": {
+   "candidates": 12,
+   "episodes": 60
+  },
+  "window": 10
+ },
+ "families": {
+  "free_q": {
+   "diagnostic": true,
+   "feedback": "silent",
+   "oracle": true,
+   "reads": "the stratum and the true backlog class at the decision at no airtime; a diagnostic of this family, not an upper bound",
+   "split": "queue",
+   "thresholds_us": []
+  },
+  "quantized": {
+   "diagnostic": false,
+   "feedback": "quantized",
+   "oracle": false,
+   "reads": "the stratum and the latest broadcast symbol: whether the registered remaining airtime is at least 1000 us when the broadcast starts, charged on the channel",
+   "split": "symbol",
+   "thresholds_us": [
+    1000
+   ]
+  },
+  "silent": {
+   "diagnostic": false,
+   "feedback": "silent",
+   "oracle": false,
+   "reads": "the stratum of the leader's legal history; no broadcast",
+   "split": "",
+   "thresholds_us": []
+  },
+  "uninformative": {
+   "diagnostic": false,
+   "feedback": "uninformative",
+   "oracle": false,
+   "reads": "the stratum, while the arbiter broadcasts a constant symbol of the quantized broadcast's length before every sample, charged on the channel",
+   "split": "",
+   "thresholds_us": []
+  }
+ },
+ "frozen_at_utc": "2026-12-08T14:22:04Z",
+ "heldout": {
+  "design_a": {
+   "episodes": [
+    0,
+    400
+   ]
+  },
+  "full_history": {
+   "episodes": [
+    0,
+    120
+   ]
+  },
+  "namespace": "study002-heldout",
+  "policies": {
+   "episodes": [
+    0,
+    400
+   ],
+   "verify_episodes": 10
+  }
+ },
+ "inputs": {
+  "calibration_sha256": {
+   "full_history_pilot.json": "be3d6163f6f18548c7becca35d8e9b7706dc4e18f82d1c2a0c3e41b7b6d5f611",
+   "poisson.json": "ceb0975e9edbfdc79c2e2590bf25bfd9f0fdb68d094e644f72625e0d1abd09a2",
+   "slow_cpu.json": "90788432fd6ae76aaf26973d76a6dabe2851b921ffa8655b47f2e7485a804eb3",
+   "summary.json": "1dbbaf2faa5b1f00cdf23cbe9b06fb0346414017c1941fd00b176ad3bedd9c70"
+  },
+  "profile_sha256": "c7c7112756413b8f8b8274fa24317cc4dabd1b7adfd03431084aba673abd70b7",
+  "profile_version": "1a3390eace8b548a",
+  "source_commit": "9c65f4450035c9f6c8c4684b75785de1e9d3c916",
+  "source_sha256": "296200ae34d75611d01284691e72b6559b5f126e77ceeaa3f3872d9fe8214b6c",
+  "study_001_protocol_sha256": "db5cb126f9392afb2325cffee90bbabdec5d84522c7ceebd2473dbb0e5165b6c",
+  "tuning_sha256": "b0f9af688782dec79b488e2f24508d15a4892a03daa2d6397351032bd81908ec"
+ },
+ "main_condition": "slow_cpu",
+ "metric": {
+  "delta_J": 0.05,
+  "name": "J",
+  "source": "STUDY-001 protocol metric"
+ },
+ "namespaces": {
+  "calibration": "study002-calibration",
+  "heldout": "study002-heldout"
+ },
+ "policies": {
+  "poisson": {
+   "free_q": {
+    "diagnostic": true,
+    "fast_keys": [],
+    "k": 0,
+    "method": {
+     "feedback": "silent",
+     "margin_us": 0,
+     "name": "free_q_0",
+     "oracle": true,
+     "policy": {
+      "alpha": 0.5,
+      "cuts_us": [
+       700.0
+      ],
+      "fast_keys": [],
+      "high": "precise",
+      "kind": "table",
+      "low": "fast",
+      "split": "queue",
+      "threshold": 1000.0
+     },
+     "progressive": false,
+     "thresholds_us": []
+    },
+    "tuning_mean_J": 1.3224988063235117
+   },
+   "quantized": {
+    "diagnostic": false,
+    "fast_keys": [],
+    "k": 0,
+    "method": {
+     "feedback": "quantized",
+     "margin_us": 0,
+     "name": "quantized_0",
+     "oracle": false,
+     "policy": {
+      "alpha": 0.5,
+      "cuts_us": [
+       700.0
+      ],
+      "fast_keys": [],
+      "high": "precise",
+      "kind": "table",
+      "low": "fast",
+      "split": "symbol",
+      "threshold": 0.0
+     },
+     "progressive": false,
+     "thresholds_us": [
+      1000
+     ]
+    },
+    "tuning_mean_J": 1.3253869677227343
+   },
+   "silent": {
+    "diagnostic": false,
+    "fast_keys": [],
+    "k": 0,
+    "method": {
+     "feedback": "silent",
+     "margin_us": 0,
+     "name": "silent_0",
+     "oracle": false,
+     "policy": {
+      "alpha": 0.5,
+      "cuts_us": [
+       700.0
+      ],
+      "fast_keys": [],
+      "high": "precise",
+      "kind": "table",
+      "low": "fast",
+      "split": "",
+      "threshold": 0.0
+     },
+     "progressive": false,
+     "thresholds_us": []
+    },
+    "tuning_mean_J": 1.3224988063235117
+   },
+   "uninformative": {
+    "diagnostic": false,
+    "fast_keys": [],
+    "k": 0,
+    "method": {
+     "feedback": "uninformative",
+     "margin_us": 0,
+     "name": "uninformative_0",
+     "oracle": false,
+     "policy": {
+      "alpha": 0.5,
+      "cuts_us": [
+       700.0
+      ],
+      "fast_keys": [],
+      "high": "precise",
+      "kind": "table",
+      "low": "fast",
+      "split": "",
+      "threshold": 0.0
+     },
+     "progressive": false,
+     "thresholds_us": []
+    },
+    "tuning_mean_J": 1.3253869677227343
+   }
+  },
+  "slow_cpu": {
+   "free_q": {
+    "diagnostic": true,
+    "fast_keys": [],
+    "k": 0,
+    "method": {
+     "feedback": "silent",
+     "margin_us": 0,
+     "name": "free_q_0",
+     "oracle": true,
+     "policy": {
+      "alpha": 0.5,
+      "cuts_us": [
+       700.0
+      ],
+      "fast_keys": [],
+      "high": "precise",
+      "kind": "table",
+      "low": "fast",
+      "split": "queue",
+      "threshold": 1000.0
+     },
+     "progressive": false,
+     "thresholds_us": []
+    },
+    "tuning_mean_J": 1.4926050262392967
+   },
+   "quantized": {
+    "diagnostic": false,
+    "fast_keys": [],
+    "k": 0,
+    "method": {
+     "feedback": "quantized",
+     "margin_us": 0,
+     "name": "quantized_0",
+     "oracle": false,
+     "policy": {
+      "alpha": 0.5,
+      "cuts_us": [
+       700.0
+      ],
+      "fast_keys": [],
+      "high": "precise",
+      "kind": "table",
+      "low": "fast",
+      "split": "symbol",
+      "threshold": 0.0
+     },
+     "progressive": false,
+     "thresholds_us": [
+      1000
+     ]
+    },
+    "tuning_mean_J": 1.4954660969593998
+   },
+   "silent": {
+    "diagnostic": false,
+    "fast_keys": [],
+    "k": 0,
+    "method": {
+     "feedback": "silent",
+     "margin_us": 0,
+     "name": "silent_0",
+     "oracle": false,
+     "policy": {
+      "alpha": 0.5,
+      "cuts_us": [
+       700.0
+      ],
+      "fast_keys": [],
+      "high": "precise",
+      "kind": "table",
+      "low": "fast",
+      "split": "",
+      "threshold": 0.0
+     },
+     "progressive": false,
+     "thresholds_us": []
+    },
+    "tuning_mean_J": 1.4926050262392967
+   },
+   "uninformative": {
+    "diagnostic": false,
+    "fast_keys": [],
+    "k": 0,
+    "method": {
+     "feedback": "uninformative",
+     "margin_us": 0,
+     "name": "uninformative_0",
+     "oracle": false,
+     "policy": {
+      "alpha": 0.5,
+      "cuts_us": [
+       700.0
+      ],
+      "fast_keys": [],
+      "high": "precise",
+      "kind": "table",
+      "low": "fast",
+      "split": "",
+      "threshold": 0.0
+     },
+     "progressive": false,
+     "thresholds_us": []
+    },
+    "tuning_mean_J": 1.4954660969593998
+   }
+  }
+ },
+ "question": "Under natural load, when does the hidden channel queue change the conditional expected cost ranking of the fast and precise paths, how much of the natural decision mass do such opportunities cover, and can legal, paid feedback improve closed-loop performance over whole episodes?",
+ "resources": {
+  "heldout_wall_estimate_s": 4270.9117747604205,
+  "memory_limit_mb": 4096,
+  "planned_runs": {
+   "poisson": {
+    "design_a_baselines": 400,
+    "design_a_branches_about": 10000,
+    "full_history_runs_about": 11400,
+    "policy_runs_at_most": 1600
+   },
+   "slow_cpu": {
+    "design_a_baselines": 400,
+    "design_a_branches_about": 10000,
+    "full_history_runs_about": 11400,
+    "policy_runs_at_most": 1600
+   }
+  },
+  "tuning_per_run_wall_s": 2.017753594375002,
+  "workers": 12
+ },
+ "schema_version": 1,
+ "study": "STUDY-002"
+}
