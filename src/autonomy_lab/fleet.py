@@ -30,9 +30,11 @@ share one NET-001 channel through a central arbiter:
 from __future__ import annotations
 
 import bisect
+import hashlib
 import math
 import random
-from dataclasses import dataclass, field
+from collections.abc import Mapping
+from dataclasses import dataclass, field, replace
 
 from . import vision
 from .calibration import ServiceProfile, derive_seed
@@ -167,6 +169,32 @@ class Scenario:
 
     def image_seed(self, group: int, tick: int) -> int:
         return derive_seed(self.namespace, self.condition, self.episode, "image", group, tick)
+
+
+def resample_background(config: FleetConfig, scenario: Scenario, after_us: int, key: object) -> Scenario:
+    """The scenario with every background arrival after ``after_us`` drawn afresh from the natural process.
+
+    Only the memoryless Poisson stream allows it: its arrivals after any instant are independent of those up
+    to it, so keeping the earlier arrivals and redrawing the later ones samples the natural law of the part
+    no node has seen yet. Station labels continue the round robin; ``key`` names the redraw.
+    """
+    traffic = config.traffic
+    if traffic.kind != "poisson" or traffic.load == 0:
+        raise ValueError("only a Poisson background can be redrawn after an instant")
+    kept = tuple(arrival for arrival in scenario.background if arrival[0] <= after_us)
+    draw = random.Random(derive_seed(scenario.namespace, scenario.condition, scenario.episode, "resample",
+                                     after_us, key)).random
+    payloads = range(traffic.payload_min, traffic.payload_max + 1)
+    rate = traffic.load / (sum(transaction_airtime(config, b) for b in payloads) / len(payloads))
+    horizon, t, count, fresh = config.ticks * config.period_us, float(after_us), len(kept), []
+    while True:
+        t += -math.log(1 - draw()) / rate
+        if t >= horizon:
+            break
+        fresh.append((max(int(t), after_us + 1), traffic.payload_min + int(draw() * len(payloads)),
+                      f"bg{count % traffic.stations}"))
+        count += 1
+    return replace(scenario, background=kept + tuple(fresh))
 
 
 def transaction_airtime(config: FleetConfig, payload: int) -> int:
@@ -579,12 +607,42 @@ class EpisodeResult:
     counts: dict
     ledger: dict
     trace: dict | None = None
+    decisions: tuple | None = None
+    stage_costs: tuple | None = None
 
 
 def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile: ServiceProfile, *,
-                fidelity: str = "replay", trace: bool = False) -> EpisodeResult:
+                fidelity: str = "replay", trace: bool = False, forced: Mapping | None = None,
+                stop_tick: int | None = None, record: bool = False) -> EpisodeResult:
+    """Run one episode.
+
+    Conditional replay (STUDY-002) adds three optional hooks, all off by default:
+
+    * ``forced`` maps (group, tick) to an action taken at that decision instead of the policy's choice; the
+      leader's view is formed exactly as usual, so only the action differs.
+    * ``stop_tick`` ends the run just before that tick's control, so the cost covers ticks before it.
+    * ``record`` returns every decision opportunity: its eligibility, the view the policy read, the action,
+      a digest of the leader's complete observation log, and, for evaluation only, the true backlog split
+      into the frame on the air, frames the arbiter registered and requests not yet received; plus the
+      per-tick stage costs of every group. Nothing recorded reaches a node.
+    """
     if fidelity not in ("replay", "image"):
         raise ValueError("fidelity is replay or image")
+    if stop_tick is not None and not config.warmup_ticks < stop_tick <= config.ticks:
+        raise ValueError("stop_tick must lie after the warm-up and within the episode")
+    forced = dict(forced or {})
+    decisions: list[dict] = []
+    logs = [hashlib.sha256() for _ in range(config.groups)]
+    log_lengths = [0] * config.groups
+    last_observed = [None] * config.groups
+
+    def observed(group: int, *event: object) -> None:
+        """An event in leader ``group``'s own history: its frames on the air and what was delivered to it."""
+        if record:
+            logs[group].update(repr(event).encode("utf-8"))
+            log_lengths[group] += 1
+            last_observed[group] = event[1]
+
     loop = EventLoop()
     phy = config.physical
     channel = Channel(loop, phy)
@@ -666,6 +724,7 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
         message = (frame_id, path, vision.encode(path, frame_id, context["sample_us"],
                                                  vision.Estimate(path, result, 0), quality))
         context["published"].append((loop.now_us, path))
+        observed(leader.group, "result", loop.now_us, frame_id, path)
         # Every result serves the leader's own estimate above. On the air, a frame goes at most once and
         # never after a newer one: a result of the frame now or last on the air, or of an older frame,
         # stays local, whether it comes before or after the acknowledgement.
@@ -700,11 +759,14 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
             leader = leader_of(t.station)
             if part == "req" and kind == "start":
                 t.request_start_us = event.at_us
+                if leader is not None:
+                    observed(leader.group, "request", event.at_us)
             elif part == "req" and kind == "deliver":
                 register(int(tid))
             elif part == "grant" and kind == "deliver":
                 t.grant_us = event.at_us
                 if leader is not None:
+                    observed(leader.group, "grant", event.at_us, t.grant_us - t.request_ready_us)
                     leader.grant_delays.append(t.grant_us - t.request_ready_us)
                     del leader.grant_delays[:-8]
             elif part == "data" and kind == "start":
@@ -713,6 +775,7 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
                     leader.data_started = True
                     # The source frame of the message actually going on the air, read from its bytes.
                     leader.sent_frame = vision.decode(channel.record(name).content)[1]
+                    observed(leader.group, "data", event.at_us, leader.sent_frame)
             elif part == "data" and kind == "deliver":
                 t.data_end_us = event.at_us
                 record = channel.record(name)
@@ -728,6 +791,7 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
                 t.ack_us = event.at_us
                 counts["transactions"] += 1
                 if leader is not None:
+                    observed(leader.group, "ack", event.at_us)
                     leader.outstanding, leader.buffer, leader.data_started = None, None, False
                     if leader.held is not None:
                         held, leader.held = leader.held, None
@@ -737,6 +801,7 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
             group = int(name[2:].split(".")[0])
             symbol = channel.record(name).wire_symbol
             leaders[group].feedback = (symbol, channel.record(name).start_us, event.at_us)
+            observed(group, "feedback", event.at_us, symbol)
 
     channel.observe(observe)
 
@@ -803,6 +868,18 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
             done()
         leader.cpu.submit(duration, finished)
 
+    def backlog_parts() -> dict:
+        """The true backlog now, for evaluation only: the rest of the frame on the air, the registered frames
+        waiting (what the arbiter knows) and the requests waiting to reach the arbiter, in microseconds."""
+        in_service = channel.in_service()
+        waiting = channel.waiting()
+        registered = sum(phy.service_us(f.header_bytes, f.payload_bytes) for f in waiting if f.kind is not FrameKind.REQUEST)
+        requests = sum(phy.service_us(f.header_bytes, f.payload_bytes) for f in waiting if f.kind is FrameKind.REQUEST)
+        on_air = in_service[1] - loop.now_us if in_service else 0
+        return {"total_us": on_air + registered + requests, "on_air_us": on_air, "registered_us": registered,
+                "requests_us": requests, "waiting_requests": sum(f.kind is FrameKind.REQUEST for f in waiting),
+                "waiting_registered": sum(f.kind is not FrameKind.REQUEST for f in waiting)}
+
     def decide(group: int, tick: int) -> None:
         leader = leaders[group]
         context = leader.frames[tick]
@@ -810,6 +887,9 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
             # A fixed local rule in every arm: an overloaded processor drops the new frame.
             context["action"] = None
             counts["skipped_cpu"] += 1
+            if record:
+                decisions.append({"group": group, "tick": tick, "sample_us": loop.now_us, "dark": context["dark"],
+                                  "skipped": True, "action": None, "forced": (group, tick) in forced})
             return
         queue = None
         if method.oracle:
@@ -819,9 +899,20 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
                 in_service[1] - loop.now_us if in_service else 0)
         view = LocalView(loop.now_us, context["dark"], tuple(leader.grant_delays), leader.feedback,
                          leader.cpu.backlog_us(), queue)
-        action = method.policy.decide(view, method.progressive)
+        is_forced = (group, tick) in forced
+        action = forced[(group, tick)] if is_forced else method.policy.decide(view, method.progressive)
         if action is Action.PROGRESSIVE and not method.progressive:
             raise ValueError("progressive refinement is not allowed in this arm")
+        if record:
+            decisions.append({
+                "group": group, "tick": tick, "sample_us": loop.now_us, "dark": context["dark"], "skipped": False,
+                "action": action.value, "forced": is_forced, "bin": context["bin"],
+                "view": {"grant_delays_us": list(view.grant_delays_us), "feedback": view.feedback,
+                         "cpu_backlog_us": view.cpu_backlog_us, "outstanding": leader.outstanding is not None,
+                         "data_started": leader.data_started, "held": leader.held is not None},
+                "history": {"events": log_lengths[group], "digest": logs[group].copy().hexdigest(),
+                            "last_us": last_observed[group]},
+                "backlog": backlog_parts()})
         context["action"] = action
         context["view"] = {"grant_delays_us": list(view.grant_delays_us), "feedback": view.feedback,
                            "cpu_backlog_us": view.cpu_backlog_us, "queue_us": queue}
@@ -885,9 +976,12 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
             loop.schedule(at, Phase.SAMPLE, lambda group=group, tick=tick: sample(group, tick))
             loop.schedule(at, Phase.DECIDE, lambda group=group, tick=tick: decide(group, tick))
     end = config.ticks * config.period_us
+    if stop_tick is not None:
+        # A stopped run ends just before its last tick's control, so that tick is not charged.
+        end = stop_tick * config.period_us - 1
     loop.run(end)
 
-    group_costs = tuple(sum(c) / len(c) for c in costs)
+    group_costs = tuple(sum(c) / len(c) if c else 0.0 for c in costs)
     window = (config.warmup_ticks * config.period_us, end)
     ledger = channel.ledger(*window)
     sensing_data = sum(max(0, min(r.end_us or end, window[1]) - max(r.start_us, window[0]))
@@ -933,7 +1027,8 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
     else:
         trace_document = None
     return EpisodeResult(method.name, scenario.condition, scenario.episode, sum(group_costs) / len(group_costs),
-                         group_costs, metrics, counts, ledger_dict, trace_document)
+                         group_costs, metrics, counts, ledger_dict, trace_document,
+                         tuple(decisions) if record else None, tuple(tuple(c) for c in costs) if record else None)
 
 
 def _group_errors(values: list[float], groups: int) -> list[list[float]]:

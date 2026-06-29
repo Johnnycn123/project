@@ -1,0 +1,127 @@
+"""Conditional replay in the closed loop: forced decisions, early stops, decision records, redrawn background."""
+
+import json
+import unittest
+from dataclasses import replace
+from pathlib import Path
+
+from autonomy_lab import fleet as f
+from autonomy_lab.calibration import ServiceProfile
+from autonomy_lab.enumeration import Action
+
+ROOT = Path(__file__).resolve().parents[1]
+PROFILE = ServiceProfile(json.loads((ROOT / "studies" / "study_001" / "calibration" / "profile.json").read_text(
+    encoding="utf-8")))
+SILENT = f.Method("silent", False, "silent", f.Policy("history", threshold=0))
+SLOW = f.FleetConfig(groups=3, ticks=60, warmup_ticks=10, cpu_scale=8.0)
+
+
+def eligible(result, after_tick=0):
+    return [d for d in result.decisions if not d["skipped"] and not d["dark"] and d["tick"] >= after_tick]
+
+
+def without_flag(decisions):
+    return [{k: v for k, v in d.items() if k != "forced"} for d in decisions]
+
+
+class ReplayTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.scenario = f.make_scenario(SLOW, "test", "replay", 0)
+        cls.base = f.run_episode(SLOW, cls.scenario, SILENT, PROFILE, record=True)
+
+    def test_recording_changes_nothing_and_a_replay_is_identical(self):
+        plain = f.run_episode(SLOW, self.scenario, SILENT, PROFILE)
+        again = f.run_episode(SLOW, self.scenario, SILENT, PROFILE, record=True)
+        self.assertEqual((plain.cost, plain.counts, plain.metrics, plain.ledger),
+                         (self.base.cost, self.base.counts, self.base.metrics, self.base.ledger))
+        self.assertIsNone(plain.decisions)
+        self.assertEqual((again.decisions, again.stage_costs), (self.base.decisions, self.base.stage_costs))
+        self.assertEqual(len(self.base.decisions), SLOW.groups * SLOW.ticks)
+        self.assertEqual([len(c) for c in self.base.stage_costs], [SLOW.ticks - SLOW.warmup_ticks] * SLOW.groups)
+
+    def test_forcing_the_baseline_action_leaves_the_episode_unchanged(self):
+        target = eligible(self.base, 20)[0]
+        same = f.run_episode(SLOW, self.scenario, SILENT, PROFILE, record=True,
+                             forced={(target["group"], target["tick"]): Action.PRECISE})
+        self.assertEqual(same.stage_costs, self.base.stage_costs)
+        self.assertEqual(without_flag(same.decisions), without_flag(self.base.decisions))
+        self.assertEqual([(d["group"], d["tick"]) for d in same.decisions if d["forced"]],
+                         [(target["group"], target["tick"])])
+
+    def test_a_forced_branch_differs_only_from_the_forced_decision_on(self):
+        target = eligible(self.base, 20)[3]
+        key = (target["group"], target["tick"])
+        fast = f.run_episode(SLOW, self.scenario, SILENT, PROFILE, record=True, forced={key: Action.FAST})
+        at = next(i for i, d in enumerate(fast.decisions) if (d["group"], d["tick"]) == key)
+        # Everything before the decision, and the view at it, is the baseline's; only the action differs.
+        self.assertEqual(fast.decisions[:at], self.base.decisions[:at])
+        forced, original = fast.decisions[at], self.base.decisions[at]
+        self.assertEqual((forced["view"], forced["history"], forced["backlog"]),
+                         (original["view"], original["history"], original["backlog"]))
+        self.assertEqual((original["action"], forced["action"], forced["forced"]), ("precise", "fast", True))
+        # Every later decision follows the policy: nothing else is forced.
+        later = fast.decisions[at + 1:]
+        self.assertTrue(all(not d["forced"] for d in later))
+        self.assertTrue(all(d["action"] == "precise" for d in later if not d["skipped"]))
+        # Control before the result can be used is identical; the branches may diverge afterwards.
+        first = target["tick"] + 1 - SLOW.warmup_ticks
+        self.assertEqual([c[:first] for c in fast.stage_costs], [c[:first] for c in self.base.stage_costs])
+        self.assertNotEqual(fast.stage_costs, self.base.stage_costs)
+
+    def test_a_stopped_run_is_the_prefix_of_the_full_run(self):
+        stopped = f.run_episode(SLOW, self.scenario, SILENT, PROFILE, record=True, stop_tick=35)
+        self.assertEqual(stopped.stage_costs, tuple(c[:35 - SLOW.warmup_ticks] for c in self.base.stage_costs))
+        self.assertEqual(stopped.decisions, tuple(d for d in self.base.decisions if d["tick"] < 35))
+        with self.assertRaises(ValueError):
+            f.run_episode(SLOW, self.scenario, SILENT, PROFILE, stop_tick=SLOW.warmup_ticks)
+
+    def test_redrawing_the_unseen_background_keeps_the_leaders_whole_history(self):
+        target = eligible(self.base, 20)[5]
+        last = target["history"]["last_us"]
+        backlogs = set()
+        for draw in range(6):
+            scenario = f.resample_background(SLOW, self.scenario, last, draw)
+            self.assertEqual([a for a in scenario.background if a[0] <= last],
+                             [a for a in self.scenario.background if a[0] <= last])
+            self.assertTrue(all(a[0] > last for a in scenario.background[len([b for b in self.scenario.background
+                                                                                   if b[0] <= last]):]))
+            run = f.run_episode(SLOW, scenario, SILENT, PROFILE, record=True, stop_tick=target["tick"] + 1)
+            decision = next(d for d in run.decisions if (d["group"], d["tick"]) == (target["group"], target["tick"]))
+            self.assertEqual((decision["view"], decision["history"]), (target["view"], target["history"]))
+            backlogs.add(decision["backlog"]["total_us"])
+        self.assertGreater(len(backlogs), 1)
+        with self.assertRaisesRegex(ValueError, "Poisson"):
+            f.resample_background(replace(SLOW, traffic=f.Traffic("bursty", 0.35)), self.scenario, last, 0)
+
+
+class ReviewedCounterfactualTests(unittest.TestCase):
+    def test_the_reviewed_single_decision_reproduces_through_forcing(self):
+        # STUDY-001's exploration: slow_cpu, scenario review-diagnostic/rank/2, group 1, frame 70 at 705000 us;
+        # four 300-byte requests 300 us before the sample stay hidden from the leader.
+        record = json.loads((ROOT / "studies" / "study_001" / "exploration" / "action_flip.json").read_text(
+            encoding="utf-8"))
+        config = f.FleetConfig(cpu_scale=8.0)
+        original = f.make_scenario(config, "review-diagnostic", "rank", 2)
+        at = config.sample_us(1, 70)
+        loaded = replace(original, background=tuple(sorted(original.background + tuple(
+            (at - 300, 300, f"bg{j}") for j in range(4)))))
+        precise = f.Method("single", False, "silent", f.Policy("fixed", low=Action.PRECISE))
+        views, signs = set(), []
+        for name, scenario in (("original background", original), ("four hidden requests", loaded)):
+            runs = {action: f.run_episode(config, scenario, precise, PROFILE, record=True,
+                                          forced={(1, 70): action})
+                    for action in (Action.FAST, Action.PRECISE)}
+            for action, run in runs.items():
+                decision = next(d for d in run.decisions if (d["group"], d["tick"]) == (1, 70))
+                self.assertEqual((decision["sample_us"], decision["action"]), (at, action.value))
+                views.add(json.dumps(decision["view"]) + decision["history"]["digest"])
+                self.assertEqual(run.cost, record["runs"][f"{name}/{action.value}"]["J"])
+            signs.append(runs[Action.FAST].cost - runs[Action.PRECISE].cost)
+        self.assertEqual(len(views), 1)
+        self.assertGreater(signs[0], 0)
+        self.assertLess(signs[1], 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
