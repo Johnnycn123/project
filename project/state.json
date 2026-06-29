@@ -37,8 +37,8 @@
     {
       "id": "STUDY-002",
       "spec": "docs/work/STUDY-002.md",
-      "status": "ready",
-      "prior_states": [],
+      "status": "in_progress",
+      "prior_states": ["ready"],
       "developer": "Claude",
       "reviewer": "Codex",
       "review_record": null
