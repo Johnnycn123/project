@@ -8,6 +8,7 @@ from pathlib import Path
 from autonomy_lab import fleet as f
 from autonomy_lab.calibration import ServiceProfile
 from autonomy_lab.enumeration import Action
+from autonomy_lab.numeric import reproduces
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE = ServiceProfile(json.loads((ROOT / "studies" / "study_001" / "calibration" / "profile.json").read_text(
@@ -124,7 +125,9 @@ class ReplayTests(unittest.TestCase):
 class ReviewedCounterfactualTests(unittest.TestCase):
     def test_the_reviewed_single_decision_reproduces_through_forcing(self):
         # STUDY-001's exploration: slow_cpu, scenario review-diagnostic/rank/2, group 1, frame 70 at 705000 us;
-        # four 300-byte requests 300 us before the sample stay hidden from the leader.
+        # four 300-byte requests 300 us before the sample stay hidden from the leader. The record was made with
+        # Python 3.10 on Windows. Its discrete part must match exactly in any environment; its costs, derived
+        # floats, must reproduce by the cross-environment criterion of ``numeric``.
         record = json.loads((ROOT / "studies" / "study_001" / "exploration" / "action_flip.json").read_text(
             encoding="utf-8"))
         config = f.FleetConfig(cpu_scale=8.0)
@@ -135,18 +138,31 @@ class ReviewedCounterfactualTests(unittest.TestCase):
         precise = f.Method("single", False, "silent", f.Policy("fixed", low=Action.PRECISE))
         views, signs = set(), []
         for name, scenario in (("original background", original), ("four hidden requests", loaded)):
-            runs = {action: f.run_episode(config, scenario, precise, PROFILE, record=True,
+            runs = {action: f.run_episode(config, scenario, precise, PROFILE, record=True, trace=True,
                                           forced={(1, 70): action})
                     for action in (Action.FAST, Action.PRECISE)}
             for action, run in runs.items():
+                recorded = record["runs"][f"{name}/{action.value}"]
                 decision = next(d for d in run.decisions if (d["group"], d["tick"]) == (1, 70))
+                frame = next(row for row in run.trace["rows"] if (row["group"], row.get("frame")) == (1, 70))
                 self.assertEqual((decision["sample_us"], decision["action"]), (at, action.value))
+                delivered = None if frame["delivered"] is None else list(frame["delivered"])
+                self.assertEqual((frame["bin"], frame["action"], frame["view"], delivered),
+                                 (recorded["bin"], recorded["action"], recorded["view"], recorded["delivered"]))
                 views.add(json.dumps(decision["view"]) + decision["history"]["digest"])
-                self.assertEqual(run.cost, record["runs"][f"{name}/{action.value}"]["J"])
+                self.assertTrue(reproduces(run.cost, recorded["J"]), f"{name}/{action.value}: J {run.cost!r} "
+                                f"does not reproduce the recorded {recorded['J']!r}")
             signs.append(runs[Action.FAST].cost - runs[Action.PRECISE].cost)
+            # The criterion tells the two branches apart: forcing the other action is a substantive change.
+            self.assertFalse(reproduces(runs[Action.FAST].cost, runs[Action.PRECISE].cost))
         self.assertEqual(len(views), 1)
         self.assertGreater(signs[0], 0)
         self.assertLess(signs[1], 0)
+        # The recorded differences carry the same signs, far outside the tolerance.
+        self.assertGreater(record["runs"]["original background/fast"]["J"]
+                           - record["runs"]["original background/precise"]["J"], 1e-4)
+        self.assertLess(record["runs"]["four hidden requests/fast"]["J"]
+                        - record["runs"]["four hidden requests/precise"]["J"], -1e-4)
 
 
 if __name__ == "__main__":

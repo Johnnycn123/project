@@ -21,6 +21,7 @@ from pathlib import Path
 from .calibration import ServiceProfile
 from .enumeration import Action
 from .fleet import FleetConfig, Method, make_scenario, redraw_unseen, resample_background, run_episode
+from .numeric import ordered_sum
 from .study import _peak_memory_mb, config_from_dict, method_from_dict
 
 _PROFILE: ServiceProfile | None = None
@@ -44,7 +45,7 @@ def window_cost(stage_costs, warmup_ticks: int, tick: int, window: int) -> float
     """All groups' stage costs over the control ticks tick+1 .. tick+window, which a result of the
     decision at ``tick`` can affect first."""
     first = tick + 1 - warmup_ticks
-    return sum(sum(costs[first:first + window]) for costs in stage_costs)
+    return ordered_sum(ordered_sum(costs[first:first + window]) for costs in stage_costs)
 
 
 def smoothed_delay(delays, alpha: float = 0.5) -> float:
