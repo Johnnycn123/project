@@ -1,6 +1,7 @@
 """Conditional replay in the closed loop: forced decisions, early stops, decision records, redrawn background."""
 
 import json
+import math
 import unittest
 from dataclasses import replace
 from pathlib import Path
@@ -9,6 +10,7 @@ from autonomy_lab import fleet as f
 from autonomy_lab.calibration import ServiceProfile
 from autonomy_lab.enumeration import Action
 from autonomy_lab.numeric import reproduces
+from autonomy_lab.study import config_for
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE = ServiceProfile(json.loads((ROOT / "studies" / "study_001" / "calibration" / "profile.json").read_text(
@@ -94,6 +96,25 @@ class ReplayTests(unittest.TestCase):
         self.assertGreater(len(backlogs), 1)
         with self.assertRaisesRegex(ValueError, "Poisson"):
             f.resample_background(replace(SLOW, traffic=f.Traffic("bursty", 0.35)), self.scenario, last, 0)
+
+    def test_a_redrawn_arrival_lands_in_the_microsecond_the_natural_stream_gives_it(self):
+        # The review's case: the Poisson condition cut to four ticks, the redraw after T = 5000 us and a first
+        # exponential gap of 1.25 us. Kept arrivals are those with continuous time below 5001, so the gap
+        # starts at 5001 and the arrival belongs to microsecond 5002, as in the natural stream; restarting
+        # at 5000 put it in 5001 and doubled the probability of the first new microsecond.
+        config = replace(config_for("poisson"), ticks=4, warmup_ticks=1)
+        scenario = f.make_scenario(config, "test", "redraw-microsecond", 0)
+        payloads = range(config.traffic.payload_min, config.traffic.payload_max + 1)
+        rate = config.traffic.load / (sum(f.transaction_airtime(config, b) for b in payloads) / len(payloads))
+        kept = [a for a in scenario.background if a[0] <= 5000]
+        # The first new microsecond takes exactly the gaps below one microsecond, the natural probability
+        # 1 - exp(-rate) of an arrival in [5001, 5002); the next one the gaps from one to two microseconds.
+        for gap_us, expected in ((1.25, 5002), (0.25, 5001), (0.999, 5001), (1.001, 5002), (2.0, 5003)):
+            with self.subTest(gap_us=gap_us):
+                draws = iter([-math.expm1(-rate * gap_us), 0.0, 1 - 1e-15])
+                redrawn = f.resample_background(config, scenario, 5000, "case", draw=lambda: next(draws))
+                self.assertEqual(list(redrawn.background[:len(kept)]), kept)
+                self.assertEqual([a[0] for a in redrawn.background[len(kept):]], [expected])
 
     def test_a_full_redraw_from_the_registration_keeps_the_view_and_redraws_the_queue_ahead(self):
         # Without a newer request of its own, everything the leader observes after its latest registration was
