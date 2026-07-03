@@ -238,3 +238,7 @@ python -B tools/run_study2.py replay                 # 重跑一个自然抽到�
 | STUDY-001 协议 SHA-256 | `db5cb126f9392afb2325cffee90bbabdec5d84522c7ceebd2473dbb0e5165b6c` |
 
 校准文件的指纹见协议 `inputs.calibration_sha256`。冻结提交是加入本文件和协议的提交，留出记录的 `freeze_commit` 字段写明该提交。
+
+## 冻结后勘误
+
+本节在冻结后加入，只更正文档描述，`protocol.json` 不变。上文写“量化族核对到无信息广播族”，实际方向相反。协议 JSON 按键名字母顺序保存各族，留出阶段因此按 free_q、quantized、silent、uninformative 的顺序处理：quantized 跑满 400 个回合，uninformative 在前 10 个回合与它逐回合相同后复用其结果。等价核对是对称的，设计与结论都不受影响。

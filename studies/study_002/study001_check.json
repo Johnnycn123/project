@@ -1,0 +1,10 @@
+{
+ "failed_runs": 0,
+ "outcomes_sha256": "9a7371b831c1bdaa96d86087fdb2fd7bb96d9b403dbbd31622866521aad78ca2",
+ "recorded_rerun_outcomes_sha256": "9a7371b831c1bdaa96d86087fdb2fd7bb96d9b403dbbd31622866521aad78ca2",
+ "runs": 6000,
+ "same": true,
+ "source_sha256": "296200ae34d75611d01284691e72b6559b5f126e77ceeaa3f3872d9fe8214b6c",
+ "wall_s": 2952.2791402000003,
+ "workers": 4
+}
