@@ -65,6 +65,66 @@ class TableRuleTests(unittest.TestCase):
             f.Policy("history", fast_keys=("a",))
 
 
+HISTORY_CUTS = (("smoothed_delay_us", (700.0,)), ("last_delay_us", (300.0,)), ("outstanding", (1.0,)),
+                ("since_ack_us", (3000.0,)))
+
+
+class InformationContractTests(unittest.TestCase):
+    """Decision 0005: under the routing contract a leader knows whether its image is dark, not the simulated
+    light level; a rule that reads the light level is an augmented-information rule."""
+
+    def view(self, light, **changes):
+        fields = dict(now_us=50_000, dark=False, grant_delays_us=(248,) * 8, feedback=None, cpu_backlog_us=0,
+                      group=0, light=light, last_grant_us=48_000, last_ack_us=48_400)
+        fields.update(changes)
+        return f.LocalView(**fields)
+
+    def test_a_frozen_table_reads_the_light_level_beyond_the_routing_contract(self):
+        # The review's check: only the light level changes, and the frozen table changes its action.
+        table = f.Policy("table", fast_keys=("g0|dim|smoothed_delay_us:0",), cuts_us=(700.0,))
+        self.assertEqual((table.decide(self.view("dim"), False), table.decide(self.view("bright"), False)),
+                         (f.Action.FAST, f.Action.PRECISE))
+        self.assertTrue(table.reads_light)
+        history = f.Policy("history_table", fast_keys=("g0|smoothed_delay_us:0|last_delay_us:0|outstanding:0|"
+                                                       "since_ack_us:0",), history_cuts=HISTORY_CUTS)
+        self.assertFalse(history.reads_light)
+        self.assertEqual({history.decide(self.view(light), False) for light in ("dim", "normal", "bright")},
+                         {f.Action.FAST})
+        self.assertEqual(history.decide(self.view("dim", dark=True), False), f.Action.PRECISE)
+        with self.assertRaisesRegex(ValueError, "legal history feature"):
+            f.Policy("history_table", history_cuts=(("queue_us", (1.0,)),))
+        with self.assertRaisesRegex(ValueError, "own cut points"):
+            f.Policy("history_table", cuts_us=(700.0,), history_cuts=HISTORY_CUTS)
+
+    def test_a_history_rule_tells_apart_two_delivered_histories_of_one_coarse_stratum(self):
+        # Two decisions of one recorded episode in the same coarse stratum (group and smoothed grant delay
+        # class, what a stratum table may read without the light level) whose delivered histories differ. A
+        # history rule going fast at the later one's key, which no earlier decision has, leaves the episode
+        # unchanged up to it: the earlier decision keeps its view and stays precise, the later one goes fast.
+        scenario = f.make_scenario(SLOW, "test", "history-rule", 0)
+        base = f.run_episode(SLOW, scenario, SILENT, PROFILE, record=True)
+        probe = f.Policy("history_table", history_cuts=HISTORY_CUTS)
+        eligible = [d for d in base.decisions if not d["skipped"] and not d["dark"]]
+        coarse = lambda d: (d["group"], c.features(d)["smoothed_delay_us"] >= 700)
+        key = lambda d: probe.table_key(c.local_view(d))
+        first_of = {}
+        for d in eligible:
+            first_of.setdefault(key(d), d)
+        pair = next((a, b) for b in first_of.values() for a in eligible
+                    if a["sample_us"] < b["sample_us"] and coarse(a) == coarse(b) and key(a) != key(b))
+        earlier, later = pair
+        self.assertNotEqual((earlier["view"], earlier["history"]["digest"]), (later["view"], later["history"]["digest"]))
+        rule = f.Method("history", False, "silent", f.Policy("history_table", fast_keys=(key(later),),
+                                                              history_cuts=HISTORY_CUTS))
+        run = f.run_episode(SLOW, scenario, rule, PROFILE, record=True)
+        seen = {(d["group"], d["tick"]): d for d in run.decisions}
+        self.assertEqual(seen[(earlier["group"], earlier["tick"])]["view"], earlier["view"])
+        self.assertEqual((seen[(earlier["group"], earlier["tick"])]["action"],
+                          seen[(later["group"], later["tick"])]["action"]), ("precise", "fast"))
+        # The method round-trips through its description, so a frozen protocol can hold it.
+        self.assertEqual(method_from_dict(rule.describe()).describe(), rule.describe())
+
+
 # --- the analysis entry on generated records with known truth ----------------------------------------
 
 TRUTH = {("bright", "low"): 2.0, ("bright", "high"): -2.0, ("normal", "low"): 1.0, ("normal", "high"): 1.0,

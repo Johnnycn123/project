@@ -20,7 +20,8 @@ from pathlib import Path
 
 from .calibration import ServiceProfile
 from .enumeration import Action
-from .fleet import FleetConfig, Method, make_scenario, redraw_unseen, resample_background, run_episode
+from .fleet import (FleetConfig, LocalView, Method, legal_features, make_scenario, redraw_unseen,
+                    resample_background, run_episode)
 from .numeric import ordered_sum
 from .study import _peak_memory_mb, config_from_dict, method_from_dict
 
@@ -56,16 +57,19 @@ def smoothed_delay(delays, alpha: float = 0.5) -> float:
     return signal
 
 
+def local_view(decision: dict) -> LocalView:
+    """The view a rule reads at a recorded decision, rebuilt from the record. ``light`` is the frame's
+    simulated light level, augmented information that only the frozen table rules read."""
+    view = decision["view"]
+    return LocalView(decision["sample_us"], decision["dark"], tuple(view["grant_delays_us"]),
+                     None if view["feedback"] is None else tuple(view["feedback"]), view["cpu_backlog_us"], None,
+                     decision["group"], (decision.get("bin") or "").split("-")[0], view["last_grant_us"],
+                     view["last_ack_us"], view["outstanding"], view["data_started"], view["held"])
+
+
 def features(decision: dict) -> dict:
     """What a stratum may read: functions of the leader's own legal history at the decision."""
-    view = decision["view"]
-    delays = view["grant_delays_us"]
-    now = decision["sample_us"]
-    return {"smoothed_delay_us": smoothed_delay(delays), "last_delay_us": delays[-1] if delays else None,
-            "cpu_backlog_us": view["cpu_backlog_us"], "outstanding": view["outstanding"],
-            "data_started": view["data_started"], "held": view["held"],
-            "since_grant_us": None if view["last_grant_us"] is None else now - view["last_grant_us"],
-            "since_ack_us": None if view["last_ack_us"] is None else now - view["last_ack_us"]}
+    return legal_features(local_view(decision))
 
 
 # --- parallel runs ---------------------------------------------------------------------------------
