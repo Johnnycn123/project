@@ -180,28 +180,33 @@ class Scenario:
                            *self._redrawn(group, tick))
 
 
-def resample_background(config: FleetConfig, scenario: Scenario, after_us: int, key: object) -> Scenario:
+def resample_background(config: FleetConfig, scenario: Scenario, after_us: int, key: object,
+                        draw=None) -> Scenario:
     """The scenario with every background arrival after ``after_us`` drawn afresh from the natural process.
 
     Only the memoryless Poisson stream allows it: its arrivals after any instant are independent of those up
     to it, so keeping the earlier arrivals and redrawing the later ones samples the natural law of the part
-    no node has seen yet. Station labels continue the round robin; ``key`` names the redraw.
+    no node has seen yet. The natural stream records an arrival at continuous time t in microsecond int(t),
+    so the arrivals recorded at or before ``after_us`` are exactly those with t < after_us + 1. The redraw
+    keeps them and restarts the stream at after_us + 1, recording new arrivals in int(t) as well; each new
+    microsecond then has its natural probability. Station labels continue the round robin; ``key`` names the
+    redraw, and ``draw`` may replace its uniform stream.
     """
     traffic = config.traffic
     if traffic.kind != "poisson" or traffic.load == 0:
         raise ValueError("only a Poisson background can be redrawn after an instant")
     kept = tuple(arrival for arrival in scenario.background if arrival[0] <= after_us)
-    draw = random.Random(derive_seed(scenario.namespace, scenario.condition, scenario.episode, "resample",
-                                     after_us, key)).random
+    if draw is None:
+        draw = random.Random(derive_seed(scenario.namespace, scenario.condition, scenario.episode, "resample",
+                                         after_us, key)).random
     payloads = range(traffic.payload_min, traffic.payload_max + 1)
     rate = traffic.load / (sum(transaction_airtime(config, b) for b in payloads) / len(payloads))
-    horizon, t, count, fresh = config.ticks * config.period_us, float(after_us), len(kept), []
+    horizon, t, count, fresh = config.ticks * config.period_us, float(after_us + 1), len(kept), []
     while True:
         t += -math.log(1 - draw()) / rate
         if t >= horizon:
             break
-        fresh.append((max(int(t), after_us + 1), traffic.payload_min + int(draw() * len(payloads)),
-                      f"bg{count % traffic.stations}"))
+        fresh.append((int(t), traffic.payload_min + int(draw() * len(payloads)), f"bg{count % traffic.stations}"))
         count += 1
     return replace(scenario, background=kept + tuple(fresh))
 
