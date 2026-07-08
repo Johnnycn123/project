@@ -28,6 +28,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
 from . import vision
+from .numeric import ordered_sum
 
 PROFILE_SCHEMA = 1
 DEFAULT_BINS = tuple(
@@ -184,7 +185,7 @@ class ServiceProfile:
             groups = [self._records[bin_name]] if bin_name is not None else list(self._records.values())
             errors = [r[path]["error_mm"] for records in groups for r in records
                       if r[path]["ok"] and not r[path]["gross"]]
-            self._variances[key] = (max(sum(e * e for e in errors) / len(errors), floor_mm * floor_mm) if errors
+            self._variances[key] = (max(ordered_sum(e * e for e in errors) / len(errors), floor_mm * floor_mm) if errors
                                     else self.error_variance(path, None, floor_mm))
         return self._variances[key]
 
@@ -232,10 +233,10 @@ def summarise(document: dict) -> dict:
         for path in vision.PATHS:
             times = [r[path]["ns"] / 1000 for r in records]
             errors = [r[path]["error_mm"] for r in records if not r[path]["gross"]]
-            mean = sum(errors) / len(errors) if errors else None
+            mean = ordered_sum(errors) / len(errors) if errors else None
             entry[path] = {
                 "time_us_p10_p50_p90": [round(t, 1) for t in quantiles(times)],
-                "error_rms_mm": None if not errors else math.sqrt(sum(e * e for e in errors) / len(errors)),
+                "error_rms_mm": None if not errors else math.sqrt(ordered_sum(e * e for e in errors) / len(errors)),
                 "error_mean_mm": mean,
                 "failure_share": sum(r[path]["gross"] for r in records) / len(records),
             }

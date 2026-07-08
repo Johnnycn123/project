@@ -41,6 +41,7 @@ from .calibration import ServiceProfile, derive_seed
 from .channel import Channel, Constant, Frame, FrameKind, Physical
 from .enumeration import Action
 from .kernel import EventLoop, Phase
+from .numeric import ordered_sum
 
 LIGHT_GAIN = {"dark": 10.0, "dim": 25.0, "normal": 130.0, "bright": 220.0}
 NOISE_LEVEL = {"clean": 2.0, "noisy": 8.0}
@@ -313,7 +314,7 @@ def make_scenario(config: FleetConfig, namespace: str, condition: str, episode: 
 
 
 def _pick(options, weights, u: float):
-    total, accumulated = sum(weights), 0.0
+    total, accumulated = ordered_sum(weights), 0.0
     for option, weight in zip(options, weights):
         accumulated += weight / total
         if u < accumulated:
@@ -1071,7 +1072,7 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
         end = stop_tick * config.period_us - 1
     loop.run(end)
 
-    group_costs = tuple(sum(c) / len(c) if c else 0.0 for c in costs)
+    group_costs = tuple(ordered_sum(c) / len(c) if c else 0.0 for c in costs)
     window = (config.warmup_ticks * config.period_us, end)
     ledger = channel.ledger(*window)
     sensing_data = sum(max(0, min(r.end_us or end, window[1]) - max(r.start_us, window[0]))
@@ -1084,7 +1085,7 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
     for tracker in follower_trackers:
         for key, value in tracker.counts.items():
             counts[f"measurements_{key}"] = counts.get(f"measurements_{key}", 0) + value
-    rms = lambda values: math.sqrt(sum(x * x for x in values) / len(values)) if values else 0.0
+    rms = lambda values: math.sqrt(ordered_sum(x * x for x in values) / len(values)) if values else 0.0
     metrics = {"rms_position_mm": rms(errors["position"]), "rms_speed_mm_s": rms(errors["speed"]),
                "rms_control_mm_s2": rms(errors["control"]),
                "max_abs_position_mm": max((abs(e) for e in errors["position"]), default=0.0),
@@ -1116,7 +1117,7 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
             for tid, t in transactions.items()], "frames": [frame_entry(r) for r in channel.records()]}
     else:
         trace_document = None
-    return EpisodeResult(method.name, scenario.condition, scenario.episode, sum(group_costs) / len(group_costs),
+    return EpisodeResult(method.name, scenario.condition, scenario.episode, ordered_sum(group_costs) / len(group_costs),
                          group_costs, metrics, counts, ledger_dict, trace_document,
                          tuple(decisions) if record else None, tuple(tuple(c) for c in costs) if record else None)
 

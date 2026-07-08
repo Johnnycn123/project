@@ -6,6 +6,8 @@ import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from .numeric import ordered_sum
+
 
 def _beta_continued_fraction(a: float, b: float, x: float) -> float:
     """Lentz's evaluation of the continued fraction for the incomplete beta function."""
@@ -87,8 +89,8 @@ def mean_interval(values: Sequence[float], level: float = 0.95) -> Interval:
     n = len(values)
     if n < 2:
         raise ValueError("an interval needs at least two values")
-    mean = sum(values) / n
-    sd = math.sqrt(sum((v - mean) ** 2 for v in values) / (n - 1))
+    mean = ordered_sum(values) / n
+    sd = math.sqrt(ordered_sum((v - mean) ** 2 for v in values) / (n - 1))
     half = t_quantile(0.5 + level / 2, n - 1) * sd / math.sqrt(n)
     return Interval(n, mean, sd, mean - half, mean + half, level)
 
