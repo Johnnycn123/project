@@ -97,6 +97,44 @@ class ErrorTests(unittest.TestCase):
         self.assertEqual(result["cells"][("s", "high")]["verdict"], cs.EMPTY)
         self.assertEqual(result["strata"]["s"]["status"], cs.POSSIBLE)
 
+    def test_a_class_no_episode_reaches_reports_its_denominators_instead_of_failing(self):
+        # The review's case: ten episodes, each with one opportunity in (s, low) and D = 1; nothing in (s, high).
+        counts = {e: {("s", "low"): 1} for e in range(10)}
+        result = cs.stratified(counts, {(e, "s", "low"): 1.0 for e in range(10)}, ["s"], ["low", "high"],
+                               tau=0.06, alpha=0.05, min_units=10)
+        low, high = result["cells"][("s", "low")], result["cells"][("s", "high")]
+        self.assertEqual((low["units"], low["support"], low["mean"], low["verdict"]), (10, "ok", 1.0, cs.PRECISE_BETTER))
+        self.assertEqual((high["units"], high["opportunities"], high["support"], high["mean"], high["low"],
+                          high["verdict"], high["mass"]), (0, 0, "empty", None, None, cs.EMPTY, 0.0))
+        stratum = result["strata"]["s"]
+        # The frozen rule: a stratum with a class short of units is neither confirmed nor excluded.
+        self.assertEqual((stratum["status"], stratum["pooled_mean"], stratum["class_share"]),
+                         (cs.POSSIBLE, 1.0, {"low": 1.0, "high": 0.0}))
+        self.assertEqual((result["episodes"], result["opportunities"], result["support_counts"]),
+                         (10, 10, {"ok": 1, "low": 0, "empty": 1}))
+        # Low support keeps its mean and says so; an empty sample has no estimate at all.
+        few = cs.stratified({e: {("s", "low"): 2} for e in range(3)}, {(e, "s", "low"): 0.5 for e in range(3)},
+                            ["s"], ["low", "high"], tau=0.06, alpha=0.05, min_units=10)
+        self.assertEqual((few["cells"][("s", "low")]["support"], few["cells"][("s", "low")]["mean"],
+                          few["cells"][("s", "low")]["verdict"]), ("low", 0.5, cs.EMPTY))
+        nothing = cs.stratified({}, {}, ["s"], ["low", "high"], tau=0.06, alpha=0.05, min_units=10)
+        self.assertEqual((nothing["episodes"], nothing["strata"]["s"]["mass"], nothing["identifiable_range"]),
+                         (0, None, None))
+
+    def test_finer_cells_merge_into_coarser_ones_with_the_episode_as_the_unit(self):
+        # Two light levels inside one coarse stratum, one branch each per episode: the merged estimate weighs
+        # each branch by the opportunities it stands for.
+        counts = {0: {("a|x", "low"): 3, ("b|x", "low"): 1}, 1: {("a|x", "low"): 1, ("b|x", "low"): 1}}
+        sums = {0: {("a|x", "low"): 3 * 2.0, ("b|x", "low"): 1 * 6.0}, 1: {("a|x", "low"): 1.0, ("b|x", "low"): 3.0}}
+        merged_counts, merged_sums = cs.merge_cells(counts, sums, lambda cell: (cell[0].split("|")[1], cell[1]))
+        self.assertEqual(merged_counts, {0: {("x", "low"): 4}, 1: {("x", "low"): 2}})
+        self.assertEqual(merged_sums, {0: {("x", "low"): 12.0}, 1: {("x", "low"): 4.0}})
+        result = cs.stratified_sums(merged_counts, merged_sums, ["x"], ["low", "high"], tau=0.06, alpha=0.05,
+                                    min_units=1)
+        self.assertAlmostEqual(result["cells"][("x", "low")]["mean"], 16.0 / 6.0)
+        with self.assertRaisesRegex(cs.IntegrityError, "outside the design"):
+            cs.stratified_sums(counts, sums, ["x"], ["low", "high"], tau=0.06, alpha=0.05, min_units=1)
+
     def test_a_lost_paired_row_stops_the_estimate(self):
         counts, differences = cs.two_state_sample(PLAN, STRATA, 20, 10, 0.1, 3)
         lost = dict(differences)

@@ -30,6 +30,7 @@ import math
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
+from .numeric import ordered_sum
 from .stats import t_quantile
 
 PRECISE_BETTER, FAST_BETTER, ZERO, UNDETERMINED, EMPTY = (
@@ -58,16 +59,21 @@ class Ratio:
 
 def ratio(pairs: Sequence[tuple[float, float]]) -> Ratio:
     """``pairs`` holds (w, y) for every unit of the sample, zero weights included."""
-    total_w = sum(w for w, _ in pairs)
+    total_w = ordered_sum(w for w, _ in pairs)
     reached = sum(1 for w, _ in pairs if w > 0)
     if total_w <= 0:
         return Ratio(reached, None, None)
-    estimate = sum(y for _, y in pairs) / total_w
+    estimate = ordered_sum(y for _, y in pairs) / total_w
     n = len(pairs)
     if n < 2:
         return Ratio(reached, estimate, None)
-    residual = sum((y - estimate * w) ** 2 for w, y in pairs)
+    residual = ordered_sum((y - estimate * w) ** 2 for w, y in pairs)
     return Ratio(reached, estimate, math.sqrt(n / (n - 1) * residual) / total_w)
+
+
+def support(units: int, min_units: int) -> str:
+    """How many episodes reach a cell: none (a true empty cell), fewer than the frozen minimum, or enough."""
+    return "empty" if units == 0 else ("low" if units < min_units else "ok")
 
 
 def verdict(estimate: Ratio, tau: float, level: float, min_units: int) -> str:
@@ -125,17 +131,60 @@ def stratified(counts: Mapping[int, Mapping[tuple, int]], differences: Mapping[t
     episodes = sorted(counts)
     plan = [(e, s, q) for e in episodes for (s, q), n in counts[e].items() if n > 0]
     check_pairs(plan, differences)
+    sums = {e: {cell: n * differences[(e, *cell)] for cell, n in counts[e].items() if n > 0} for e in episodes}
+    return dict(stratified_sums(counts, sums, strata, classes, tau=tau, alpha=alpha, min_units=min_units),
+                branches=len(plan))
+
+
+def merge_cells(counts: Mapping[int, Mapping[tuple, int]], sums: Mapping[int, Mapping[tuple, float]],
+                coarse) -> tuple[dict, dict]:
+    """Counts and estimated sums of coarser cells: ``coarse`` maps a cell to the cell that contains it.
+
+    An episode's estimated sum over a coarse cell is the sum of its finer cells' estimates, each unbiased for
+    its own sum, so the merged ratio still estimates the coarse cell's mean with the episode as the unit."""
+    merged_counts, merged_sums = {}, {}
+    for e in counts:
+        merged_counts[e], merged_sums[e] = {}, {}
+        for cell, n in counts[e].items():
+            if n <= 0:
+                continue
+            target = coarse(cell)
+            merged_counts[e][target] = merged_counts[e].get(target, 0) + n
+            merged_sums[e][target] = merged_sums[e].get(target, 0.0) + sums[e][cell]
+    return merged_counts, merged_sums
+
+
+def stratified_sums(counts: Mapping[int, Mapping[tuple, int]], sums: Mapping[int, Mapping[tuple, float]],
+                    strata: Sequence[object], classes: Sequence[object], *, tau: float, alpha: float,
+                    min_units: int) -> dict:
+    """Cell means, verdicts and masses from each episode's opportunity counts and estimated sums of D.
+
+    ``sums[e][(s, q)]`` estimates the sum of D over episode e's opportunities in cell (s, q); every non-empty
+    cell of an episode needs one. A cell no episode reaches reads ``too few units`` with no mean and its
+    support says ``empty``; one reached by fewer than ``min_units`` episodes keeps its mean and reads ``low``.
+    Every estimate states its denominators: the episodes of the sample, the episodes that reach the cell, and
+    the opportunities counted.
+    """
+    episodes = sorted(counts)
+    missing = [(e, cell) for e in episodes for cell, n in counts[e].items()
+               if n > 0 and not (isinstance(sums[e].get(cell), (int, float)) and math.isfinite(sums[e][cell]))]
+    if missing:
+        raise IntegrityError(f"{len(missing)} non-empty cells have no finite estimated sum, first {missing[:3]}")
     cells = [(s, q) for s in strata for q in classes]
+    unknown = sorted({cell for e in episodes for cell, n in counts[e].items() if n > 0} - set(cells), key=str)
+    if unknown:
+        raise IntegrityError(f"opportunities fall in cells outside the design, first {unknown[:3]}")
     level = 1 - alpha / len(cells)
     totals = [sum(counts[e].values()) for e in episodes]
     result_cells, result_strata = {}, {}
     for s, q in cells:
         weights = [counts[e].get((s, q), 0) for e in episodes]
-        estimate = ratio([(w, w * differences[(e, s, q)] if w else 0.0) for e, w in zip(episodes, weights)])
+        estimate = ratio([(w, sums[e][(s, q)] if w else 0.0) for e, w in zip(episodes, weights)])
         mass = ratio([(n, w) for n, w in zip(totals, weights)])
         interval = estimate.interval(level)
-        result_cells[(s, q)] = {"units": estimate.units, "mean": estimate.estimate, "se": estimate.se,
-                                "low": None if interval is None else interval[0],
+        result_cells[(s, q)] = {"units": estimate.units, "opportunities": sum(weights),
+                                "support": support(estimate.units, min_units), "mean": estimate.estimate,
+                                "se": estimate.se, "low": None if interval is None else interval[0],
                                 "high": None if interval is None else interval[1],
                                 "verdict": verdict(estimate, tau, level, min_units),
                                 "mass": mass.estimate, "mass_se": mass.se}
@@ -143,15 +192,17 @@ def stratified(counts: Mapping[int, Mapping[tuple, int]], differences: Mapping[t
         first, second = (result_cells[(s, q)] for q in classes[:2])
         in_stratum = [sum(counts[e].get((s, q), 0) for q in classes) for e in episodes]
         mass = ratio([(n, w) for n, w in zip(totals, in_stratum)])
-        weights = [result_cells[(s, q)]["mass"] or 0.0 for q in classes]
-        means = [result_cells[(s, q)]["mean"] for q in classes]
-        pooled = (sum(w * m for w, m in zip(weights, means)) / sum(weights)
-                  if sum(weights) > 0 and all(m is not None for m, w in zip(means, weights) if w > 0) else None)
+        # The pooled mean weighs each class by its natural mass; a class without opportunities adds nothing.
+        present = [(result_cells[(s, q)]["mass"], result_cells[(s, q)]["mean"]) for q in classes
+                   if result_cells[(s, q)]["units"] > 0 and result_cells[(s, q)]["mass"]]
+        weight = ordered_sum(w for w, _ in present)
+        pooled = ordered_sum(w * m for w, m in present) / weight if present and weight > 0 else None
         result_strata[s] = {"status": pair_status(first["verdict"], second["verdict"]), "mass": mass.estimate,
-                            "mass_se": mass.se, "class_share": {q: (result_cells[(s, q)]["mass"] or 0.0) / mass.estimate
-                                                                if mass.estimate else None for q in classes},
+                            "mass_se": mass.se, "opportunities": sum(in_stratum),
+                            "class_share": {q: (result_cells[(s, q)]["mass"] or 0.0) / mass.estimate
+                                            if mass.estimate else None for q in classes},
                             "pooled_mean": pooled}
-    summary = {status: sum(v["mass"] or 0.0 for v in result_strata.values() if v["status"] == status)
+    summary = {status: ordered_sum(v["mass"] or 0.0 for v in result_strata.values() if v["status"] == status)
                for status in (CONFIRMED, POSSIBLE, EXCLUDED)}
 
     def mass_of(statuses) -> Ratio:
@@ -174,11 +225,13 @@ def stratified(counts: Mapping[int, Mapping[tuple, int]], differences: Mapping[t
     for s, entry in result_strata.items():
         if entry["status"] == CONFIRMED and entry["pooled_mean"] is not None:
             blind = PRECISE_BETTER if entry["pooled_mean"] > 0 else FAST_BETTER
-            reversal += sum(result_cells[(s, q)]["mass"] or 0.0 for q in classes
-                            if result_cells[(s, q)]["verdict"] not in (blind,))
-    return {"level": level, "tau": tau, "episodes": len(episodes), "branches": len(plan), "cells": result_cells,
-            "strata": result_strata, "mass": summary, "mass_interval": mass_interval,
-            "identifiable_range": identifiable, "reversal_mass": reversal}
+            reversal += ordered_sum(result_cells[(s, q)]["mass"] or 0.0 for q in classes
+                                    if result_cells[(s, q)]["verdict"] not in (blind,))
+    supports = [cell["support"] for cell in result_cells.values()]
+    return {"level": level, "tau": tau, "episodes": len(episodes), "opportunities": sum(totals),
+            "cells": result_cells, "strata": result_strata, "mass": summary, "mass_interval": mass_interval,
+            "identifiable_range": identifiable, "reversal_mass": reversal,
+            "support_counts": {k: supports.count(k) for k in ("ok", "low", "empty")}}
 
 
 # --- identical full histories ----------------------------------------------------------------------
