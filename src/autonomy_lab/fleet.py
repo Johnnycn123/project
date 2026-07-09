@@ -489,8 +489,14 @@ def registered_backlog(waiting, physical: Physical) -> int:
 
 @dataclass(frozen=True)
 class LocalView:
-    """What a leader knows when it decides. ``queue_us`` is set only for the free-queue reference;
-    ``group`` (its sampling phase) and ``light`` (its image's brightness level) serve stratum tables."""
+    """What a leader knows when it decides.
+
+    The routing contract of STUDY-001 and decision 0005: the leader's identity (``group``, its sampling
+    phase), its clock, its own history (grant delays, the latest feedback symbol, its last grant and
+    acknowledgement, whether a transaction of its own is outstanding, its data frame started or a message
+    held), its processor backlog and whether the current image is dark. ``queue_us`` is set only for the
+    free-queue reference. ``light``, the simulated light level of the image, is augmented information: only
+    STUDY-002's frozen ``table`` rules read it."""
 
     now_us: int
     dark: bool
@@ -500,6 +506,34 @@ class LocalView:
     queue_us: int | None = None
     group: int = 0
     light: str = ""
+    last_grant_us: int | None = None
+    last_ack_us: int | None = None
+    outstanding: bool = False
+    data_started: bool = False
+    held: bool = False
+
+
+LEGAL_FEATURES = ("smoothed_delay_us", "last_delay_us", "cpu_backlog_us", "outstanding", "data_started", "held",
+                  "since_grant_us", "since_ack_us")
+
+
+def legal_features(view: LocalView, alpha: float = 0.5) -> dict:
+    """Functions of the leader's own history under the routing contract: the smoothed and latest grant delay,
+    its processor backlog, its transaction state, and the time since its last grant and acknowledgement."""
+    signal = 0.0
+    for delay in view.grant_delays_us:
+        signal = alpha * delay + (1 - alpha) * signal
+    delays = view.grant_delays_us
+    return {"smoothed_delay_us": signal, "last_delay_us": delays[-1] if delays else None,
+            "cpu_backlog_us": view.cpu_backlog_us, "outstanding": view.outstanding,
+            "data_started": view.data_started, "held": view.held,
+            "since_grant_us": None if view.last_grant_us is None else view.now_us - view.last_grant_us,
+            "since_ack_us": None if view.last_ack_us is None else view.now_us - view.last_ack_us}
+
+
+def feature_class(value, cuts) -> int:
+    """The class of a feature against cut points; a missing value (nothing seen yet) takes the top class."""
+    return sum((value if value is not None else float("inf")) >= cut for cut in cuts)
 
 
 @dataclass(frozen=True)
@@ -514,7 +548,13 @@ class Policy:
     A ``table`` policy takes ``low`` exactly at the keys listed in ``fast_keys`` and ``high`` elsewhere. A key
     joins the leader's group, its image's light level and the class of its smoothed grant delay against
     ``cuts_us``, then, by ``split``, the latest feedback symbol or the free true-backlog class against
-    ``threshold`` (reference only).
+    ``threshold`` (reference only). The light level is augmented information (decision 0005): these are
+    STUDY-002's frozen augmented-information rules.
+
+    A ``history_table`` policy reads only the routing contract. Its key joins the leader's group with the
+    class of each legal history feature named in ``history_cuts`` (pairs of a feature of ``legal_features``
+    and its cut points), then the same ``split``. Two histories of one coarse stratum, group and smoothed
+    grant delay class, can thus take different actions.
     """
 
     kind: str
@@ -525,35 +565,55 @@ class Policy:
     fast_keys: tuple[str, ...] = ()
     cuts_us: tuple[float, ...] = ()
     split: str = ""
+    history_cuts: tuple[tuple[str, tuple[float, ...]], ...] = ()
 
     def __post_init__(self) -> None:
-        if self.kind not in ("history", "quantized", "coder", "oracle", "table", "fixed"):
+        if self.kind not in ("history", "quantized", "coder", "oracle", "table", "history_table", "fixed"):
             raise ValueError(f"unknown policy kind {self.kind!r}")
-        if self.split not in ("", "symbol", "queue") or (self.kind != "table" and (self.split or self.fast_keys
-                                                                                     or self.cuts_us)):
+        tables = ("table", "history_table")
+        if self.split not in ("", "symbol", "queue") or (self.kind not in tables and (self.split or self.fast_keys
+                                                                                        or self.cuts_us)):
             raise ValueError("only a table policy has keys, cuts or a split")
+        if (self.kind == "history_table") != bool(self.history_cuts) or (self.kind == "history_table" and self.cuts_us):
+            raise ValueError("a history table, and only it, reads history features by their own cut points")
+        unknown = [name for name, _ in self.history_cuts if name not in LEGAL_FEATURES]
+        if unknown:
+            raise ValueError(f"not a legal history feature: {unknown}")
 
     @property
     def reads_queue(self) -> bool:
-        return self.kind == "oracle" or (self.kind == "table" and self.split == "queue")
+        return self.kind == "oracle" or (self.kind in ("table", "history_table") and self.split == "queue")
+
+    @property
+    def reads_light(self) -> bool:
+        """Whether the rule reads the simulated light level, information beyond the routing contract."""
+        return self.kind == "table"
+
+    def _split(self, view: LocalView) -> list[str]:
+        if self.split == "symbol":
+            return [f"symbol:{view.feedback[0] if view.feedback else 0}"]
+        if self.split == "queue":
+            return ["high" if view.queue_us >= self.threshold else "low"]
+        return []
 
     def table_key(self, view: LocalView) -> str:
+        if self.kind == "history_table":
+            values = legal_features(view, self.alpha)
+            parts = [f"g{view.group}", *(f"{name}:{feature_class(values[name], cuts)}"
+                                         for name, cuts in self.history_cuts)]
+            return "|".join(parts + self._split(view))
         signal = 0.0
         for delay in view.grant_delays_us:
             signal = self.alpha * delay + (1 - self.alpha) * signal
         parts = [f"g{view.group}", view.light, f"smoothed_delay_us:{sum(signal >= cut for cut in self.cuts_us)}"]
-        if self.split == "symbol":
-            parts.append(f"symbol:{view.feedback[0] if view.feedback else 0}")
-        elif self.split == "queue":
-            parts.append("high" if view.queue_us >= self.threshold else "low")
-        return "|".join(parts)
+        return "|".join(parts + self._split(view))
 
     def decide(self, view: LocalView, progressive: bool) -> Action:
         if view.dark:
             return Action.PRECISE
         if self.kind == "fixed":
             action = self.low
-        elif self.kind == "table":
+        elif self.kind in ("table", "history_table"):
             action = self.low if self.table_key(view) in self.fast_keys else self.high
         elif self.kind == "coder":
             action = SYMBOL_ACTION[view.feedback[0]] if view.feedback else self.low
@@ -576,6 +636,9 @@ class Policy:
                "alpha": self.alpha}
         if self.kind == "table":
             out.update(fast_keys=list(self.fast_keys), cuts_us=list(self.cuts_us), split=self.split)
+        elif self.kind == "history_table":
+            out.update(fast_keys=list(self.fast_keys), split=self.split,
+                       history_cuts=[[name, list(cuts)] for name, cuts in self.history_cuts])
         return out
 
 
@@ -993,7 +1056,9 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
             queue = sum(phy.service_us(f.header_bytes, f.payload_bytes) for f in channel.waiting()) + (
                 in_service[1] - loop.now_us if in_service else 0)
         view = LocalView(loop.now_us, context["dark"], tuple(leader.grant_delays), leader.feedback,
-                         leader.cpu.backlog_us(), queue, group, context["bin"].split("-")[0])
+                         leader.cpu.backlog_us(), queue, group, context["bin"].split("-")[0], leader.last_grant_us,
+                         leader.last_ack_us, leader.outstanding is not None, leader.data_started,
+                         leader.held is not None)
         is_forced = (group, tick) in forced
         action = forced[(group, tick)] if is_forced else method.policy.decide(view, method.progressive)
         if action is Action.PROGRESSIVE and not method.progressive:
