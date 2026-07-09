@@ -17,6 +17,7 @@
   "stats": ["numeric"],
   "study": ["calibration", "enumeration", "fleet", "stats", "svgplot"],
   "study2": ["conditional", "conditional_stats", "fleet", "numeric", "stats", "study", "svgplot"],
+  "study2_revision": ["conditional", "conditional_stats", "fleet", "numeric", "study", "study2", "svgplot"],
   "svgplot": [],
   "vision": ["numeric"]
 }
