@@ -36,6 +36,7 @@ from . import conditional as c
 from . import conditional_stats as cs
 from . import svgplot
 from .fleet import Method, Policy
+from .numeric import ordered_sum, reproduces
 from .stats import mean_interval, t_quantile
 from .study import (PROFILE_PATH, _peak_memory_mb, config_for, config_from_dict, config_to_dict, digest, git,
                     read_json, sha256_file, source_digest, unchanged, write_json)
@@ -44,6 +45,7 @@ STUDY_DIR = Path("studies") / "study_002"
 RUNS_DIR = Path("runs") / "study_002"
 PROTOCOL_PATH = STUDY_DIR / "protocol.json"
 HELDOUT_DIR = STUDY_DIR / "heldout"
+REVISION_DIR = STUDY_DIR / "revision"    # the corrections and comparisons after the 2026-12-08 review
 STUDY_001_PROTOCOL = Path("studies") / "study_001" / "protocol.json"
 CALIBRATION = "study002-calibration"
 HELDOUT = "study002-heldout"
@@ -315,7 +317,7 @@ def summarize_sample(rows: list[dict], decisions: dict, config, spec: dict, thre
     statuses = {s: cs.pair_status(out[(s, "low")]["verdict"], out[(s, "high")]["verdict"]) for s in names}
     return {"strata": len(names), "cells": {f"{'|'.join(s)}#{q}": v for (s, q), v in out.items()}, "status": {
         "|".join(s): st for s, st in statuses.items()}, "mass_by_status": {
-        status: sum((out[(s, "low")]["mass"] or 0) + (out[(s, "high")]["mass"] or 0)
+        status: ordered_sum((out[(s, "low")]["mass"] or 0) + (out[(s, "high")]["mass"] or 0)
                     for s, st in statuses.items() if st == status) for status in (cs.CONFIRMED, cs.POSSIBLE, cs.EXCLUDED)}}
 
 
@@ -331,8 +333,8 @@ def command_calibration_summary(args: argparse.Namespace) -> int:
         windows = {}
         for w in sample["windows"]:
             values = [r["D"][str(w)] for r in rows]
-            mean = sum(values) / len(values)
-            sd = (sum((v - mean) ** 2 for v in values) / (len(values) - 1)) ** 0.5
+            mean = ordered_sum(values) / len(values)
+            sd = (ordered_sum((v - mean) ** 2 for v in values) / (len(values) - 1)) ** 0.5
             windows[str(w)] = {"mean": mean, "sd": sd, "negative_share": sum(v < 0 for v in values) / len(values)}
         window_means[condition] = {w: v["mean"] for w, v in windows.items()}
         eligible = [d for ds in decisions.values() for d in ds if c.eligibility(d, config, args.window) is None]
@@ -555,7 +557,7 @@ def rank_keys(rows: list[dict], family: dict, design: dict) -> list[dict]:
     groups = {}
     for row in rows:
         groups.setdefault(family_key(row, family, design), []).append(row["D"][window])
-    ranked = [{"key": k, "mean_D": sum(v) / len(v), "rows": len(v)} for k, v in groups.items()]
+    ranked = [{"key": k, "mean_D": ordered_sum(v) / len(v), "rows": len(v)} for k, v in groups.items()]
     return sorted(ranked, key=lambda item: (item["mean_D"], item["key"]))
 
 
@@ -602,7 +604,7 @@ def command_tune(args: argparse.Namespace) -> int:
             for candidate in entry["candidates"]:
                 mine = [runs[(name, candidate["k"], e)] for e in episodes]
                 candidate["costs"] = [r["cost"] for r in mine]
-                candidate["mean_J"] = sum(candidate["costs"]) / len(mine)
+                candidate["mean_J"] = ordered_sum(candidate["costs"]) / len(mine)
                 candidate["resources"] = resources(mine)
             entry["selected"] = min(entry["candidates"], key=lambda x: (x["mean_J"], x["k"]))["k"]
         baseline = [calibration["baseline_costs"][str(e)] for e in episodes]
@@ -864,25 +866,21 @@ def rule_signature(method: dict) -> tuple:
     """Rules with one signature make the same decisions on the same channel: an empty table is always
     precise, whatever it would read, and two broadcasts of one length load the channel alike."""
     policy = method["policy"]
-    if policy["kind"] == "table" and not policy["fast_keys"]:
+    if policy["kind"] in ("table", "history_table") and not policy["fast_keys"]:
         return ("always precise", method["feedback"] != "silent")
     return ("rule", json.dumps({k: v for k, v in method.items() if k != "name"}, sort_keys=True))
 
 
 def run_policies(protocol: dict, condition: str, workers: int, heldout_dir: Path) -> tuple[list[dict], list[dict], dict]:
-    """Whole held-out episodes of every selected rule; always precise is design A's baseline. A rule whose
-    signature an earlier rule already has is run on the first episodes only and reused if identical."""
+    """Whole held-out episodes of every selected rule, in the protocol's order. Always precise is design A's
+    baseline when the design has one and runs the frozen baseline method otherwise. A rule whose signature an
+    earlier rule already has is run on the verification episodes only and reused if every outcome is
+    identical; the verification keeps those outcomes, so the analysis can compare them again."""
     first, last = protocol["heldout"]["policies"]["episodes"]
     verify = protocol["heldout"]["policies"]["verify_episodes"]
     episodes = list(range(first, last))
     common = {"config": protocol["configs"][condition], "namespace": protocol["heldout"]["namespace"],
               "condition": condition, "record": False}
-    design_a = {r["episode"]: r for r in read_json(heldout_dir / f"{condition}_design_a.json")["records"]}
-    results = {"always_precise": {e: {"status": design_a[e]["status"], "cost": design_a[e].get("cost"),
-                                      "ledger": design_a[e].get("ledger"), "counts": design_a[e].get("run_counts")}
-                                  for e in episodes}}
-    records = [{"rule": "always_precise", "episode": e, "reused_from": "design_a"} for e in episodes]
-    signatures = {("always precise", False): "always_precise"}
     verification, stats = {}, []
 
     def summary(run: dict) -> dict:
@@ -891,8 +889,22 @@ def run_policies(protocol: dict, condition: str, workers: int, heldout_dir: Path
             return {"status": "failed", "error": run["error"]}
         return {"status": "ok", "cost": run["cost"], "ledger": run["ledger"], "counts": run["counts"]}
 
-    for name, entry in protocol["policies"][condition].items():
-        method = entry["method"]
+    if "design_a" in protocol["heldout"]:
+        design_a = {r["episode"]: r for r in read_json(heldout_dir / f"{condition}_design_a.json")["records"]}
+        results = {"always_precise": {e: {"status": design_a[e]["status"], "cost": design_a[e].get("cost"),
+                                          "ledger": design_a[e].get("ledger"), "counts": design_a[e].get("run_counts")}
+                                      for e in episodes}}
+        records = [{"rule": "always_precise", "episode": e, "reused_from": "design_a"} for e in episodes]
+    else:
+        runs = c.run_pool([dict(common, key=e, episode=e, method=protocol["baseline"]) for e in episodes], workers,
+                          PROFILE_PATH, allow_failures=True)
+        results = {"always_precise": {run["key"]: summary(run) for run in runs}}
+        records = [dict(results["always_precise"][e], rule="always_precise", episode=e) for e in episodes]
+        print(f"  {condition} always_precise: {len(runs)} episodes run", flush=True)
+    signatures = {("always precise", False): "always_precise"}
+    order = protocol.get("rule_order", {}).get(condition) or list(protocol["policies"][condition])
+    for name in order:
+        method = protocol["policies"][condition][name]["method"]
         signature = rule_signature(method)
         source = signatures.get(signature)
         if source is not None:
@@ -901,8 +913,7 @@ def run_policies(protocol: dict, condition: str, workers: int, heldout_dir: Path
             checks = []
             for run in runs:
                 mine, theirs = summary(run), results[source][run["key"]]
-                checks.append({"episode": run["key"], "same": mine["status"] == "ok" and theirs["status"] == "ok"
-                               and (mine["cost"], mine["ledger"], mine["counts"]) == (theirs["cost"], theirs["ledger"], theirs["counts"])})
+                checks.append(dict(mine, episode=run["key"], same=_same_outcome(_outcome(mine), _outcome(theirs))))
             verification[name] = {"equivalent_to": source, "episodes": checks,
                                   "passed": all(check["same"] for check in checks)}
             if verification[name]["passed"]:
@@ -1023,6 +1034,7 @@ def analyze_design_a(protocol: dict, condition: str, document: dict) -> dict:
             flow[reason] = flow.get(reason, 0) + n
     result = cs.stratified(counts, differences, strata, classes, tau=design["tau"], alpha=design["alpha"],
                            min_units=design["min_units"])
+    legal = legal_strata(design, protocol["configs"][condition]["groups"], counts, differences)
     total = sum(flow.values())
     eligible = flow.get("eligible", 0)
     # Composition of the backlog in each class, weighted by the opportunities each branch stands for.
@@ -1040,7 +1052,7 @@ def analyze_design_a(protocol: dict, condition: str, document: dict) -> dict:
     class_means = {}
     for q in classes:
         estimate = cs.ratio([(sum(n for (s, qq), n in counts[e].items() if qq == q),
-                              sum(n * differences[(e, s, qq)] for (s, qq), n in counts[e].items() if qq == q and n))
+                              ordered_sum(n * differences[(e, s, qq)] for (s, qq), n in counts[e].items() if qq == q and n))
                              for e in sorted(counts)])
         class_means[q] = {"mean": estimate.estimate, "se": estimate.se, "interval": estimate.interval(0.95)}
     verdict_mass = {}
@@ -1082,15 +1094,132 @@ def analyze_design_a(protocol: dict, condition: str, document: dict) -> dict:
                            for v in (cs.PRECISE_BETTER, cs.FAST_BETTER, cs.ZERO, cs.UNDETERMINED, cs.EMPTY)},
         "composition": composition, "class_means": class_means, "verdict_mass": verdict_mass,
         "within_stratum_contrast": within_contrast,
+        "opportunities": result["opportunities"], "support_counts": result["support_counts"],
         "single_suffixes": {"branches": len(branches), "negative": sum(b["D"] < 0 for b in branches),
+                            # Two denominators: drawn branches, each counted once, and the eligible opportunities
+                            # each branch stands for (its cell's count in its episode).
+                            "negative_share_of_branches": (sum(b["D"] < 0 for b in branches) / len(branches)
+                                                           if branches else None),
+                            "negative_share_of_opportunities": (
+                                sum(b["weight"] for b in branches if b["D"] < 0) / sum(b["weight"] for b in branches)
+                                if branches else None),
                             "in_precise_better_cells": len(in_precise),
                             "negative_in_precise_better_cells": sum(b["D"] < 0 for b in in_precise),
                             "most_favourable_to_fast": None if worst is None else {
                                 k: worst[k] for k in ("episode", "stratum", "class", "group", "tick", "bin", "D", "backlog")}},
+        "legal_strata": legal,
     }
 
 
-def analyze_full_history(protocol: dict, condition: str, document: dict) -> dict:
+def legal_strata(design: dict, groups: int, counts: dict, differences: dict) -> dict | None:
+    """The design-A estimates on the coarse strata the routing contract can read (decision 0005): the light
+    level of the image is merged out by the opportunities each branch stands for, the episode staying the unit.
+    None when the frozen strata do not read the light level."""
+    spec = dict(design["spec"], groups=groups)
+    if not spec.get("light"):
+        return None
+    coarse_spec = dict(spec, light=False)
+    position = 1 if spec.get("group") else 0
+
+    def coarse(cell):
+        parts = cell[0].split("|")
+        return ("|".join(parts[:position] + parts[position + 1:]), cell[1])
+
+    sums = {e: {cell: n * differences[(e, *cell)] for cell, n in counts[e].items() if n > 0} for e in counts}
+    merged_counts, merged_sums = cs.merge_cells(counts, sums, coarse)
+    names = ["|".join(s) for s in c.strata(coarse_spec)]
+    result = cs.stratified_sums(merged_counts, merged_sums, names, design["classes"], tau=design["tau"],
+                                alpha=design["alpha"], min_units=design["min_units"])
+    return {"spec": {k: v for k, v in coarse_spec.items() if k != "groups"}, "level": result["level"],
+            "cells": {f"{s}#{q}": v for (s, q), v in result["cells"].items()}, "strata": result["strata"],
+            "mass": result["mass"], "mass_interval": result["mass_interval"],
+            "identifiable_range": result["identifiable_range"], "support_counts": result["support_counts"],
+            "verdict_counts": {v: sum(cell["verdict"] == v for cell in result["cells"].values())
+                               for v in (cs.PRECISE_BETTER, cs.FAST_BETTER, cs.ZERO, cs.UNDETERMINED, cs.EMPTY)}}
+
+
+def _is_int(value) -> bool:
+    return type(value) is int
+
+
+def _is_finite(value) -> bool:
+    return type(value) in (int, float) and math.isfinite(value)
+
+
+def check_redraws(record: dict, plan: dict, threshold_us: int, what: str) -> None:
+    """One decision's redraw records must be what the frozen procedure produces, or the analysis stops.
+
+    Draw numbers are distinct integers below the number tried; accepted, rejected and failed precise draws
+    add up to it; the batches stop at the first batch after which the accepted draws satisfy the quotas, or
+    at the cap. The record's identity is the digest of its own view and history and every kept draw shows
+    it. Each draw's class is the frozen class of its backlog, whose parts add up. The share sample is the
+    first accepted draws by number, each class sample the first draws of its class, and every sampled draw
+    has a finite paired difference unless its fast branch is a recorded failure."""
+    draws, tried = record["draws"], record["tried"]
+    numbers = [d["draw"] for d in draws]
+    if not all(_is_int(n) for n in numbers) or len(set(numbers)) != len(numbers):
+        raise cs.IntegrityError(f"{what}: kept draws repeat a draw number or lack one")
+    if not (_is_int(tried) and 0 < tried <= plan["cap"]) or any(not 0 <= n < tried for n in numbers):
+        raise cs.IntegrityError(f"{what}: draws lie outside the {tried!r} tried, cap {plan['cap']}")
+    failures = record["failures"]
+    precise_failed = [f["draw"] for f in failures if f.get("branch") == "precise"]
+    fast_failed = [f["draw"] for f in failures if f.get("branch") == "fast"]
+    if len(precise_failed) + len(fast_failed) != len(failures) or len(set(precise_failed)) != len(precise_failed) \
+            or set(precise_failed) & set(numbers) or not set(fast_failed) <= set(numbers) \
+            or any(not (_is_int(n) and 0 <= n < tried) for n in precise_failed):
+        raise cs.IntegrityError(f"{what}: failed draws are not distinct draws of their branch")
+    rejected = record["rejected"]
+    if not all(_is_int(v) and v > 0 for v in rejected.values()) or record["accepted"] != len(draws) \
+            or tried != len(draws) + sum(rejected.values()) + len(precise_failed):
+        raise cs.IntegrityError(f"{what}: {len(draws)} kept, {sum(rejected.values())} rejected and "
+                                f"{len(precise_failed)} failed draws do not make the {tried} tried")
+    if digest({"view": record["view"], "history": record["history"]}) != record["identity"] \
+            or any(d["identity"] != record["identity"] for d in draws):
+        raise cs.IntegrityError(f"{what}: a kept redraw shows the leader another history")
+    for d in draws:
+        backlog = d["backlog"]
+        parts = [backlog.get(k) for k in ("on_air_us", "registered_us", "requests_us", "total_us")]
+        if not all(_is_int(v) for v in parts) or parts[3] != sum(parts[:3]) or d["backlog_us"] != parts[3] \
+                or d["class"] != c.backlog_class(parts[3], threshold_us):
+            raise cs.IntegrityError(f"{what}: draw {d['draw']} has a backlog or class the frozen rule does not give")
+    ordered = sorted(draws, key=lambda d: d["draw"])
+
+    def satisfied(upto: int) -> bool:
+        classes = [d["class"] for d in ordered if d["draw"] < upto]
+        return len(classes) >= plan["accepted"] and all(classes.count(q) >= plan["quota"] for q in ("low", "high"))
+
+    expected, done = None, 0
+    while expected is None:
+        done = min(done + plan["batch"], plan["cap"])
+        if satisfied(done) or done == plan["cap"]:
+            expected = done
+    if tried != expected:
+        raise cs.IntegrityError(f"{what}: {tried} draws were tried where the frozen batches stop at {expected}")
+    share = {d["draw"] for d in ordered[:plan["accepted"]]}
+    by_class = {}
+    for d in ordered:
+        by_class.setdefault(d["class"], []).append(d["draw"])
+    quota = {n for members in by_class.values() for n in members[:plan["quota"]]}
+    if {d["draw"] for d in draws if d["in_share_sample"] is True} != share \
+            or {d["draw"] for d in draws if d["in_class_sample"] is True} != quota:
+        raise cs.IntegrityError(f"{what}: the share or class sample is not the first accepted draws by number")
+    for d in draws:
+        sampled = d["draw"] in share or d["draw"] in quota
+        if sampled and d["draw"] not in fast_failed and not _is_finite(d.get("D")):
+            raise cs.IntegrityError(f"{what}: sampled draw {d['draw']} has no finite paired difference")
+        if not sampled and "D" in d:
+            raise cs.IntegrityError(f"{what}: draw {d['draw']} has a paired difference outside the samples")
+        if (d.get("status") == "failed") != (d["draw"] in fast_failed):
+            raise cs.IntegrityError(f"{what}: draw {d['draw']} and the failure list disagree")
+
+
+def analyze_full_history(protocol: dict, condition: str, document: dict, design_a: dict | None = None) -> dict:
+    """The fixed-prefix redraw: per natural decision, the means of D in each backlog class over redraws of the
+    unseen world that keep the leader's view and history and a fixed extra world state (the past hidden
+    state, the zone maps, the other groups' earlier frames and every disturbance up to the decision). Its
+    statuses are detections of the frozen procedure, not the natural rate at which the hidden queue overturns
+    the expected ranking given the legal history alone. ``design_a`` supplies each episode's eligible
+    opportunities, for shares that weigh decisions by the opportunities they stand for."""
     design = protocol["design"]
     plan = design["full_history"]
     first, last = protocol["heldout"]["full_history"]["episodes"]
@@ -1102,17 +1231,11 @@ def analyze_full_history(protocol: dict, condition: str, document: dict) -> dict
         if record["status"] != "ok":
             failed.append({"episode": e, "stage": "baseline", "error": record.get("error")})
             continue
-        if any(d["identity"] != record["identity"] for d in record["draws"]):
-            raise cs.IntegrityError(f"{condition} decision {e}: a kept redraw shows the leader another history")
+        check_redraws(record, plan, design["threshold_us"], f"{condition} decision {e}")
         sampled = [d for d in record["draws"] if d["in_share_sample"] or d["in_class_sample"]]
         if record["failures"] or any(d.get("status") == "failed" for d in sampled):
             failed.append({"episode": e, "stage": "redraw", "error": record["failures"][:1]})
             continue
-        if any("D" not in d for d in sampled):
-            raise cs.IntegrityError(f"{condition} decision {e}: a sampled redraw lost its paired difference")
-        shared = [d for d in record["draws"] if d["in_share_sample"]]
-        if len(shared) != min(plan["accepted"], record["accepted"]):
-            raise cs.IntegrityError(f"{condition} decision {e}: the share sample is not the first accepted draws")
         decisions[e] = [{"decision": e, "draw": d["draw"], "identity": d["identity"], "backlog_us": d["backlog_us"],
                          "D": d["D"], "in_share_sample": d["in_share_sample"],
                          "in_class_sample": d["in_class_sample"]} for d in sampled]
@@ -1137,7 +1260,30 @@ def analyze_full_history(protocol: dict, condition: str, document: dict) -> dict
                    "row": rows[e], "first_draw_of_each_class": firsts}
     fast_rows = [e for e in rows if rows[e]["overall"]["verdict"] == cs.FAST_BETTER]
     strongest = min(fast_rows, key=lambda e: rows[e]["overall"]["mean"]) if fast_rows else None
+    # Denominators. Each decision is one opportunity drawn uniformly from its episode's eligible opportunities
+    # after a registration of the leader's own request, so shares over decisions weigh episodes equally. The
+    # share of all such opportunities weighs each decision by its episode's count of them, with the episode
+    # as the unit.
+    min_draws = plan["min_draws"]
+    support = {"both_classes_with_min_draws": sum(all(rows[e]["cells"][q]["draws"] >= min_draws
+                                                      for q in design["classes"]) for e in rows),
+               "both_classes_with_two_draws": sum(all(rows[e]["cells"][q]["draws"] >= 2 for q in design["classes"])
+                                                  for e in rows),
+               "decisions": len(rows)}
+    weighted = None
+    if design_a is not None:
+        eligible = {r["episode"]: r["flow"].get("eligible", 0) for r in design_a["records"] if r["status"] == "ok"}
+        if all(e in eligible for e in rows):
+            weights = {e: eligible[e] - by_episode[e].get("lacking_registration", 0) for e in rows}
+            weighted = {"opportunities": sum(weights.values()), "share": {}, "share_interval": {}}
+            for status in (cs.CONFIRMED, cs.POSSIBLE, cs.EXCLUDED):
+                estimate = cs.ratio([(weights[e], weights[e] * (rows[e]["status"] == status)) for e in sorted(rows)])
+                weighted["share"][status] = estimate.estimate
+                weighted["share_interval"][status] = estimate.interval(0.95)
     return dict(result, planned=last - first, complete=len(decisions), failed=failed,
+                procedure="fixed-prefix redraw: detections of the frozen procedure under a fixed extra world state, "
+                          "not the natural rate of overturned expected rankings given the legal history",
+                support=support, opportunity_weighted=weighted,
                 acceptance={"tried": sum(tried), "accepted": sum(accepted),
                             "rate": sum(accepted) / sum(tried) if sum(tried) else None,
                             "decisions_below_share_sample": sum(a < plan["accepted"] for a in accepted),
@@ -1172,37 +1318,107 @@ def policy_verdict(interval: dict, delta: float) -> str:
     return "inconclusive"
 
 
-def analyze_policies(protocol: dict, condition: str, document: dict, design_a: dict) -> dict:
+BASELINE_SIGNATURE = ("always precise", False)
+OUTCOME_KEYS = ("status", "cost", "ledger", "counts")
+
+
+def _outcome(record: dict) -> dict:
+    return {k: record.get(k) for k in OUTCOME_KEYS}
+
+
+def _same_outcome(mine: dict, theirs: dict) -> bool:
+    return mine["status"] == "ok" and theirs["status"] == "ok" and all(mine[k] == theirs[k] for k in OUTCOME_KEYS)
+
+
+def resolve_policy_runs(protocol: dict, condition: str, document: dict, design_a: dict | None,
+                        audit: dict | None = None) -> tuple[list[str], dict, dict]:
+    """Every planned (rule, episode) outcome of a policy stage, with every reuse checked; or the analysis stops.
+
+    Rules run in the frozen order of the protocol, after always precise. A rule's records are all its own
+    runs or all reused from one source. Only always precise may come from design A's baselines, and only when
+    design A is part of the design. Any other source must be an earlier rule with runs of its own, so reuse
+    never chains or loops; both must make the same decisions on the same channel by their frozen methods
+    (one rule signature); and the rule's verification must hold its own outcomes on exactly the frozen
+    verification episodes, each equal to the source's. Outcomes missing from the records may come from an
+    audit that reran those episodes with the frozen code; a verification without outcomes fails."""
     first, last = protocol["heldout"]["policies"]["episodes"]
     episodes = list(range(first, last))
-    rules = ["always_precise", *protocol["policies"][condition]]
+    verify_episodes = episodes[:protocol["heldout"]["policies"]["verify_episodes"]]
+    order = ["always_precise", *(protocol.get("rule_order", {}).get(condition) or protocol["policies"][condition])]
     entries = {}
     for record in document["records"]:
         key = (record["rule"], record["episode"])
         if key in entries:
             raise cs.IntegrityError(f"{condition} policies: {key} is repeated")
-        if record["rule"] not in rules or record["episode"] not in episodes:
+        if record["rule"] not in order or record["episode"] not in episodes:
             raise cs.IntegrityError(f"{condition} policies: {key} is not planned")
         entries[key] = record
-    base = {r["episode"]: r for r in design_a["records"]}
-    verification = document.get("verification", {})
+    missing = [(rule, e) for rule in order for e in episodes if (rule, e) not in entries]
+    if missing:
+        raise cs.IntegrityError(f"{condition} policies: {len(missing)} planned runs are missing, first {missing[:3]}")
+    verification = document.get("verification") or {}
+    audited = (audit or {}).get("rules", {})
 
-    def resolve(rule: str, e: int) -> dict:
-        record = entries.get((rule, e))
-        if record is None:
-            raise cs.IntegrityError(f"{condition} policies: {rule} lacks episode {e}")
-        source = record.get("reused_from")
+    def signature(rule: str) -> tuple:
+        return BASELINE_SIGNATURE if rule == "always_precise" else rule_signature(protocol["policies"][condition][rule]["method"])
+
+    table, sources = {}, {}
+    for index, rule in enumerate(order):
+        mine = {entries[(rule, e)].get("reused_from") for e in episodes}
+        if len(mine) != 1:
+            raise cs.IntegrityError(f"{condition} policies: {rule} mixes its own runs with reused ones ({sorted(map(str, mine))})")
+        source = mine.pop()
+        sources[rule] = source
+        if source is None:
+            for e in episodes:
+                outcome = _outcome(entries[(rule, e)])
+                if outcome["status"] not in ("ok", "failed") or (outcome["status"] == "ok" and not (
+                        _is_finite(outcome["cost"]) and isinstance(outcome["ledger"], dict)
+                        and isinstance(outcome["counts"], dict))):
+                    raise cs.IntegrityError(f"{condition} policies: {rule} episode {e} has no complete outcome")
+                table.setdefault(rule, {})[e] = outcome
+            continue
         if source == "design_a":
-            b = base[e]
-            return {"status": b["status"], "cost": b.get("cost"), "ledger": b.get("ledger"), "counts": b.get("run_counts")}
-        if source is not None:
-            check = verification.get(rule)
-            if not check or check["equivalent_to"] != source or not check["passed"]:
-                raise cs.IntegrityError(f"{condition} policies: {rule} reuses {source} without a passed check")
-            return resolve(source, e)
-        return record
+            if rule != "always_precise" or design_a is None:
+                raise cs.IntegrityError(f"{condition} policies: only always precise may reuse design A's baselines")
+            base = {r["episode"]: r for r in design_a["records"]}
+            table[rule] = {e: {"status": base[e]["status"], "cost": base[e].get("cost"), "ledger": base[e].get("ledger"),
+                               "counts": base[e].get("run_counts")} for e in episodes}
+            continue
+        if source not in order[:index] or sources.get(source) not in (None, "design_a"):
+            raise cs.IntegrityError(f"{condition} policies: {rule} reuses {source!r}, not an earlier rule with "
+                                    f"runs of its own")
+        if signature(rule) != signature(source):
+            raise cs.IntegrityError(f"{condition} policies: {rule} and {source} do not make the same decisions on "
+                                    f"the same channel by their frozen methods")
+        check = verification.get(rule) or {}
+        if check.get("equivalent_to") != source:
+            raise cs.IntegrityError(f"{condition} policies: {rule} reuses {source} without a verification")
+        runs = check.get("episodes") or []
+        if [r.get("episode") for r in runs] != verify_episodes:
+            raise cs.IntegrityError(f"{condition} policies: {rule}'s verification does not cover the frozen "
+                                    f"episodes {verify_episodes}")
+        if not all(r.get("status") for r in runs):
+            # Outcomes the stage did not keep, from a rerun of the frozen code on the same episodes.
+            rerun = audited.get(rule) or {}
+            runs = rerun.get("episodes") or []
+            if rerun.get("equivalent_to") != source or [r.get("episode") for r in runs] != verify_episodes:
+                raise cs.IntegrityError(f"{condition} policies: {rule}'s verification keeps no outcomes and no "
+                                        f"audit supplies them")
+        failed = [r["episode"] for r in runs if not _same_outcome(_outcome(r), table[source][r["episode"]])]
+        if failed:
+            raise cs.IntegrityError(f"{condition} policies: {rule} differs from {source} on verification "
+                                    f"episodes {failed}")
+        table[rule] = table[source]
+    return order, table, sources
 
-    table = {rule: {e: resolve(rule, e) for e in episodes} for rule in rules}
+
+def analyze_policies(protocol: dict, condition: str, document: dict, design_a: dict | None,
+                     audit: dict | None = None) -> dict:
+    first, last = protocol["heldout"]["policies"]["episodes"]
+    episodes = list(range(first, last))
+    rules, table, sources = resolve_policy_runs(protocol, condition, document, design_a, audit)
+    verification = document.get("verification", {})
     complete = [e for e in episodes if all(table[rule][e]["status"] == "ok" for rule in rules)]
     failed = [{"episode": e, "rules": [rule for rule in rules if table[rule][e]["status"] != "ok"]}
               for e in episodes if e not in complete]
@@ -1210,14 +1426,16 @@ def analyze_policies(protocol: dict, condition: str, document: dict, design_a: d
     for rule in rules:
         runs = [table[rule][e] for e in complete]
         costs = [r["cost"] for r in runs]
-        reused = {entries[(rule, e)].get("reused_from") for e in episodes} - {None}
-        out_rules[rule] = {"episodes": len(runs), "mean_J": sum(costs) / len(costs) if costs else None,
+        entry = protocol["policies"][condition].get(rule, {})
+        policy = (entry.get("method") or {}).get("policy") or {}
+        out_rules[rule] = {"episodes": len(runs), "mean_J": ordered_sum(costs) / len(costs) if costs else None,
                            "J_interval": interval_or_none(costs), "resources": resources(runs) if runs else None,
-                           "reused_from": sorted(reused)[0] if reused else None,
-                           "diagnostic": protocol["policies"][condition].get(rule, {}).get("diagnostic", False),
-                           "fast_keys": protocol["policies"][condition].get(rule, {}).get("fast_keys", [])}
+                           "reused_from": sources[rule], "diagnostic": entry.get("diagnostic", False),
+                           "fast_keys": entry.get("fast_keys", []),
+                           "reads_light": policy.get("kind") == "table",
+                           "information": "augmented" if policy.get("kind") == "table" else "routing contract"}
     contrasts = {}
-    for rule, reference, meaning in POLICY_CONTRASTS:
+    for rule, reference, meaning in policy_contrasts(protocol, condition):
         if rule not in table or reference not in table:
             continue
         gains = [table[reference][e]["cost"] - table[rule][e]["cost"] for e in complete]
@@ -1230,7 +1448,14 @@ def analyze_policies(protocol: dict, condition: str, document: dict, design_a: d
             "rules": out_rules, "contrasts": contrasts, "verification": verification}
 
 
-def analyze(protocol: dict, protocol_sha: str, heldout_dir: Path = HELDOUT_DIR) -> dict:
+def policy_contrasts(protocol: dict, condition: str) -> tuple:
+    """The frozen contrasts, or a protocol's own list."""
+    return tuple(tuple(x) for x in protocol.get("contrasts", POLICY_CONTRASTS))
+
+
+def analyze(protocol: dict, protocol_sha: str, heldout_dir: Path = HELDOUT_DIR, audit_dir: Path | None = None) -> dict:
+    """Every estimate of the frozen design from its committed records. ``audit_dir`` holds the frozen-code
+    reruns of the policy verification episodes, whose outcomes the policy stage did not keep."""
     results = {"study": "STUDY-002", "protocol_sha256": protocol_sha,
                "source_sha256": protocol["inputs"]["source_sha256"], "delta_J": DELTA_J,
                "design": protocol["design"], "conditions": {}}
@@ -1239,9 +1464,15 @@ def analyze(protocol: dict, protocol_sha: str, heldout_dir: Path = HELDOUT_DIR) 
         for stage in ("design-a", "full-history", "policies"):
             documents[stage] = read_json(heldout_dir / f"{condition}_{stage.replace('-', '_')}.json")
             check_head(documents[stage], protocol_sha, protocol, condition, stage)
+        audit = None
+        if audit_dir is not None and (Path(audit_dir) / f"{condition}_policy_verification.json").exists():
+            audit = read_json(Path(audit_dir) / f"{condition}_policy_verification.json")
+            if (audit.get("protocol_sha256"), audit.get("source_sha256"), audit.get("condition")) != (
+                    protocol_sha, protocol["inputs"]["source_sha256"], condition):
+                raise cs.IntegrityError(f"{condition}: the verification audit names another protocol, code or condition")
         design_a = analyze_design_a(protocol, condition, documents["design-a"])
-        full = analyze_full_history(protocol, condition, documents["full-history"])
-        policies = analyze_policies(protocol, condition, documents["policies"], documents["design-a"])
+        full = analyze_full_history(protocol, condition, documents["full-history"], documents["design-a"])
+        policies = analyze_policies(protocol, condition, documents["policies"], documents["design-a"], audit)
         incomplete = design_a["failed"] or full["failed"] or policies["failed"]
         runs = {stage: {k: documents[stage].get(k) for k in ("run_id", "freeze_commit", "head_commit", "wall_s",
                                                               "workers", "runs", "failed_runs", "run_wall_s",
@@ -1253,21 +1484,33 @@ def analyze(protocol: dict, protocol_sha: str, heldout_dir: Path = HELDOUT_DIR) 
     return results
 
 
+def _fmt(value, spec: str = "+.5f") -> str:
+    return "—" if value is None else format(value, spec)
+
+
+def print_summary(results: dict) -> None:
+    for condition, entry in results["conditions"].items():
+        a, f, p = entry.get("design_a"), entry.get("full_history"), entry.get("policies")
+        print(f"{condition} ({entry['status']})")
+        if a:
+            print(f"  design A: {a['complete_episodes']} of {a['planned_episodes']} episodes, {a['branches']} branches; "
+                  f"verdicts {a['verdict_counts']}; identifiable range {a['identifiable_range']}")
+        if f:
+            print(f"  fixed-prefix redraw: {f['complete']} of {f['planned']} decisions, detections {f['counts']}, "
+                  f"overall {f['overall_counts']}, acceptance {_fmt(f['acceptance']['rate'], '.3f')}")
+        if p:
+            for name, contrast in p["contrasts"].items():
+                i = contrast["interval"] or {}
+                print(f"  {name:40s} {_fmt(i.get('mean'))} [{_fmt(i.get('low'))}, {_fmt(i.get('high'))}] "
+                      f"{contrast['verdict']}" + (" (identical)" if contrast["identical"] else ""))
+
+
 def command_analyze(args: argparse.Namespace) -> int:
     protocol = read_json(Path(args.protocol))
-    results = analyze(protocol, sha256_file(Path(args.protocol)), Path(args.heldout))
+    results = analyze(protocol, sha256_file(Path(args.protocol)), Path(args.heldout),
+                      Path(args.audit) if args.audit else None)
     write_json(Path(args.out), results)
-    for condition, entry in results["conditions"].items():
-        a, f, p = entry["design_a"], entry["full_history"], entry["policies"]
-        print(f"{condition} ({entry['status']}): design A {a['complete_episodes']} episodes, {a['branches']} branches; "
-              f"verdicts {a['verdict_counts']}; mass {({k: round(v, 4) for k, v in a['mass'].items()})}; "
-              f"identifiable range {a['identifiable_range']}")
-        print(f"  full history: {f['complete']} decisions, statuses {f['counts']}, overall {f['overall_counts']}, "
-              f"acceptance {f['acceptance']['rate']:.3f}")
-        for name, contrast in p["contrasts"].items():
-            i = contrast["interval"]
-            print(f"  {name:32s} {i['mean']:+.5f} [{i['low']:+.5f}, {i['high']:+.5f}] {contrast['verdict']}"
-                  + (" (identical)" if contrast["identical"] else ""))
+    print_summary(results)
     print(f"results -> {args.out}")
     return 0
 
@@ -1292,79 +1535,114 @@ def _range(pair, digits: int = 3) -> str:
 
 
 def render_tables(results: dict) -> str:
-    lines = ["# STUDY-002 留出结果表", "",
+    lines = ["# STUDY-002 冻结设计的结果表", "",
              f"由 `python -B tools/run_study2.py analyze` 与 `tables` 从提交的回合记录重建。协议 SHA-256 "
-             f"`{results['protocol_sha256']}`，源码摘要 `{results['source_sha256']}`。D 为窗口代价差 "
+             f"`{results['protocol_sha256']}`，冻结源码摘要 `{results['source_sha256']}`。D 为窗口代价差 "
              f"J(快速) − J(精确)，单位为 3 组 × 10 拍阶段代价之和；τ = {results['design']['tau']}。", ""]
     for condition, entry in results["conditions"].items():
         a, f, p = entry["design_a"], entry["full_history"], entry["policies"]
-        lines += [f"## {condition}（{'完整' if entry['status'] == 'complete' else '不完整'}）", "",
-                  "### 样本流", "", "| 去向 | 机会数 | 份额 |", "|---|---:|---:|"]
-        for reason in ("warmup", "dark", "cpu_skip", "end", "eligible"):
-            n = a["flow"]["counts"].get(reason, 0)
-            lines.append(f"| {reason} | {n} | {n / a['flow']['total']:.4f} |")
-        lines += ["", f"计划回合 {a['planned_episodes']}，完整 {a['complete_episodes']}，失败 {len(a['failed'])}；"
-                      f"分支 {a['branches']} 条。每格区间为 Bonferroni 水平 {a['level']:.5f} 的 t 区间。", "",
-                  "### 主表：按可见历史层与积压类的条件期望差", "",
-                  "| 层 S | 自然质量 | 高 Q 份额 | 低 Q：E[D] [区间] | 判定 | 回合 | 高 Q：E[D] [区间] | 判定 | 回合 | 状态 |",
-                  "|---|---:|---:|---|---|---:|---|---|---:|---|"]
-        for s, stratum in a["strata"].items():
-            low, high = a["cells"][f"{s}#low"], a["cells"][f"{s}#high"]
-            cell = lambda x: (f"{_num(x['mean'])} [{_num(x['low'])}, {_num(x['high'])}]"
-                              if x["low"] is not None else _num(x["mean"]))
-            lines.append(f"| {_short(s)} | {_num(stratum['mass'], 4, False)} | {_num(stratum['class_share']['high'], 3, False)} | "
-                         f"{cell(low)} | {VERDICT_ZH[low['verdict']]} | {low['units']} | {cell(high)} | "
-                         f"{VERDICT_ZH[high['verdict']]} | {high['units']} | {STATUS_ZH[stratum['status']]} |")
-        lines += ["", "### 反转质量", "", "| 状态 | 自然质量 | 95% 区间 |", "|---|---:|---|"]
-        for status in (cs.CONFIRMED, cs.POSSIBLE, cs.EXCLUDED):
-            lines.append(f"| {STATUS_ZH[status]} | {a['mass'][status]:.4f} | {_range(a['mass_interval'][status], 4)} |")
-        lines += ["", f"可识别范围（被隐藏队列反转的自然质量）：{_range(a['identifiable_range'], 4)}；"
-                      f"确认层中逆转盲选的质量 {a['reversal_mass']:.4f}。", "",
-                  f"单条后缀：{a['single_suffixes']['branches']} 条中 {a['single_suffixes']['negative']} 条 D < 0；"
-                  f"在精确更优格的 {a['single_suffixes']['in_precise_better_cells']} 条中仍有 "
-                  f"{a['single_suffixes']['negative_in_precise_better_cells']} 条 D < 0。", "",
-                  "### 积压构成（按机会加权，µs）", "", "| 类 | 质量 | 在空 | 已登记 | 未登记请求 | 合计 |",
-                  "|---|---:|---:|---:|---:|---:|"]
-        for q, comp in a["composition"].items():
-            lines.append(f"| {q} | {_num(comp['mass'], 4, False)} | {_num(comp['on_air_us'], 0, False)} | "
-                         f"{_num(comp['registered_us'], 0, False)} | {_num(comp['requests_us'], 0, False)} | "
-                         f"{_num(comp['total_us'], 0, False)} |")
-        acc = f["acceptance"]
-        lines += ["", "### 相同完整历史", "",
-                  f"{f['planned']} 个自然机会，完整 {f['complete']}，失败 {len(f['failed'])}；重抽 {acc['tried']} 次，"
-                  f"接受 {acc['accepted']}（{_num(acc['rate'], 3, False)}）；高 Q 类达到 {design_min_draws(results)} "
-                  f"次抽样的决策 {acc['decisions_with_high_class_sample']} 个。", "",
-                  "| 结论 | 决策数 | 份额 | 95% 精确区间 |", "|---|---:|---:|---|"]
-        for status in (cs.CONFIRMED, cs.POSSIBLE, cs.EXCLUDED):
-            lines.append(f"| {STATUS_ZH[status]} | {f['counts'][status]} | {_num(f['share'][status], 3, False)} | "
-                         f"{_range(f['share_interval'][status])} |")
-        lines += ["", "| 整体 E[D∣H] 判定 | 决策数 | 95% 精确区间 |", "|---|---:|---|"]
-        for v, n in f["overall_counts"].items():
-            lines.append(f"| {VERDICT_ZH[v]} | {n} | {_range(f['overall_share_interval'][v])} |")
-        contrast = f["contrast"]
-        lines += ["", f"同一历史内高 Q 减低 Q 的平均差（{contrast['decisions']} 个两类均有抽样的决策）："
-                      f"{_num(contrast['mean'], 3)} {_range(contrast['interval'])}。", "",
-                  "### 策略整回合对照（按场景配对，收益 = J(参照) − J(规则)，正值有利于规则）", "",
-                  "| 规则 | 回合 | 平均 J | 快速表键数 | 复用 | 广播 µs/回合 | 数据 µs/回合 | 快速/精确 | CPU 跳帧 |",
-                  "|---|---:|---:|---:|---|---:|---:|---|---:|"]
-        for rule, r in p["rules"].items():
-            res = r["resources"] or {}
-            lines.append(f"| {rule}{'（诊断）' if r['diagnostic'] else ''} | {r['episodes']} | {_num(r['mean_J'], 5, False)} | "
-                         f"{len(r['fast_keys'])} | {r['reused_from'] or '—'} | {_num(res.get('feedback_us'), 0, False)} | "
-                         f"{_num(res.get('data_us'), 0, False)} | {_num(res.get('fast'), 1, False)}/{_num(res.get('precise'), 1, False)} | "
-                         f"{_num(res.get('skipped_cpu'), 2, False)} |")
-        lines += ["", "| 对照 | 含义 | 平均收益 [95% 区间] | 判定 |", "|---|---|---|---|"]
-        for name, contrast in p["contrasts"].items():
-            i = contrast["interval"]
-            text = "—" if i is None else f"{_num(i['mean'], 5)} [{_num(i['low'], 5)}, {_num(i['high'], 5)}]"
-            verdict = "—" if contrast["verdict"] is None else POLICY_ZH[contrast["verdict"]]
-            lines.append(f"| {name} | {contrast['meaning']} | {text}{'（逐回合相同）' if contrast['identical'] else ''} | {verdict} |")
-        lines.append("")
+        lines += [f"## {condition}（{'完整' if entry['status'] == 'complete' else '不完整'}）", ""]
+        lines += design_a_lines(a) + [""] + redraw_lines(f, results["design"]["full_history"]["min_draws"])
+        lines += [""] + policy_lines(p) + [""]
     return "\n".join(lines)
 
 
-def design_min_draws(results: dict) -> int:
-    return results["design"]["full_history"]["min_draws"]
+def design_a_lines(a: dict) -> list[str]:
+    total = a["flow"]["total"]
+    lines = ["### 样本流", "", "| 去向 | 机会数 | 份额 |", "|---|---:|---:|"]
+    for reason in ("warmup", "dark", "cpu_skip", "end", "eligible"):
+        n = a["flow"]["counts"].get(reason, 0)
+        lines.append(f"| {reason} | {n} | {_num(n / total if total else None, 4, False)} |")
+    lines += ["", f"计划回合 {a['planned_episodes']}，完整 {a['complete_episodes']}，失败 {len(a['failed'])}；"
+                  f"分支 {a['branches']} 条，代表 {a.get('opportunities', '—')} 个合格机会。", ""]
+    lines += strata_lines(a, "### 增广信息层：组 × 细光照档 × 平滑许可时延（细光照档不属于选路信息契约，裁决 0005）")
+    legal = a.get("legal_strata")
+    if legal:
+        lines += [""] + strata_lines(legal, "### 合法粗层：组 × 平滑许可时延（细光照层按实际抽样权重合并，回合为单位）")
+    s = a["single_suffixes"]
+    lines += ["", f"单条后缀：{s['branches']} 条中 {s['negative']} 条 D < 0，按分支计 "
+                  f"{_num(s.get('negative_share_of_branches'), 4, False)}，按每条代表的合格机会数加权 "
+                  f"{_num(s.get('negative_share_of_opportunities'), 4, False)}；在精确更优格的 "
+                  f"{s['in_precise_better_cells']} 条中仍有 {s['negative_in_precise_better_cells']} 条 D < 0。", "",
+              "### 积压构成（按机会加权，µs）", "", "| 类 | 质量 | 在空 | 已登记 | 未登记请求 | 合计 |",
+              "|---|---:|---:|---:|---:|---:|"]
+    for q, comp in a["composition"].items():
+        lines.append(f"| {q} | {_num(comp['mass'], 4, False)} | {_num(comp['on_air_us'], 0, False)} | "
+                     f"{_num(comp['registered_us'], 0, False)} | {_num(comp['requests_us'], 0, False)} | "
+                     f"{_num(comp['total_us'], 0, False)} |")
+    return lines
+
+
+def strata_lines(a: dict, title: str) -> list[str]:
+    """A stratum table, its masses by status and its identifiable range; empty and thin cells show their
+    denominators and dashes instead of failing."""
+    lines = [title, "", f"每格区间为 Bonferroni 水平 {_num(a['level'], 5, False)} 的 t 区间；“回合”为到达该格的回合数"
+                        f"（分母），支持：ok 至少 10 个回合，low 不足，empty 无。", "",
+             "| 层 S | 自然质量 | 高 Q 份额 | 低 Q：E[D] [区间] | 判定 | 回合 | 高 Q：E[D] [区间] | 判定 | 回合 | 状态 |",
+             "|---|---:|---:|---|---|---:|---|---|---:|---|"]
+
+    def cell(x):
+        text = f"{_num(x['mean'])} [{_num(x['low'])}, {_num(x['high'])}]" if x["low"] is not None else _num(x["mean"])
+        return text + ("" if x.get("support", "ok") == "ok" else f"（{x['support']}）")
+
+    for s, stratum in a["strata"].items():
+        low, high = a["cells"][f"{s}#low"], a["cells"][f"{s}#high"]
+        lines.append(f"| {_short(s)} | {_num(stratum['mass'], 4, False)} | {_num(stratum['class_share']['high'], 3, False)} | "
+                     f"{cell(low)} | {VERDICT_ZH[low['verdict']]} | {low['units']} | {cell(high)} | "
+                     f"{VERDICT_ZH[high['verdict']]} | {high['units']} | {STATUS_ZH[stratum['status']]} |")
+    lines += ["", "| 状态 | 自然质量 | 95% 区间 |", "|---|---:|---|"]
+    for status in (cs.CONFIRMED, cs.POSSIBLE, cs.EXCLUDED):
+        lines.append(f"| {STATUS_ZH[status]} | {_num(a['mass'][status], 4, False)} | {_range(a['mass_interval'][status], 4)} |")
+    lines += ["", f"被隐藏队列反转的自然质量的可识别范围：{_range(a['identifiable_range'], 4)}。"]
+    return lines
+
+
+def redraw_lines(f: dict, min_draws: int) -> list[str]:
+    """The fixed-prefix redraw: detections of the frozen procedure, with their denominators."""
+    acc, support = f["acceptance"], f.get("support") or {}
+    lines = ["### 固定前缀重抽（检出程序）", "",
+             "每个自然决策固定引导者的视图与历史，并固定额外世界状态 Z（决定前的隐藏状态、区域地图、其他组更早的帧与决定前的"
+             "扰动），只重抽其后的世界。下列份额是冻结检出程序的结果，按决策等权；它们不是仅给定合法历史 H 时隐藏队列翻转"
+             "期望排序的自然比率，后者未被识别。", "",
+             f"{f['planned']} 个自然决策，完整 {f['complete']}，失败 {len(f['failed'])}；重抽 {acc['tried']} 次，"
+             f"接受 {acc['accepted']}（{_num(acc['rate'], 3, False)}）；两类都达到 {min_draws} 次抽样的决策 "
+             f"{support.get('both_classes_with_min_draws', '—')} 个，两类都至少 2 次的 "
+             f"{support.get('both_classes_with_two_draws', '—')} 个。", "",
+             "| 检出结论 | 决策数 | 份额（决策等权） | 95% 精确区间 | 份额（按合格机会加权） | 95% 区间 |",
+             "|---|---:|---:|---|---:|---|"]
+    weighted = f.get("opportunity_weighted") or {}
+    for status in (cs.CONFIRMED, cs.POSSIBLE, cs.EXCLUDED):
+        lines.append(f"| {STATUS_ZH[status]} | {f['counts'][status]} | {_num(f['share'][status], 3, False)} | "
+                     f"{_range(f['share_interval'][status])} | {_num((weighted.get('share') or {}).get(status), 3, False)} | "
+                     f"{_range((weighted.get('share_interval') or {}).get(status))} |")
+    lines += ["", "| 固定前缀下整体 E[D] 判定 | 决策数 | 95% 精确区间 |", "|---|---:|---|"]
+    for v, n in f["overall_counts"].items():
+        lines.append(f"| {VERDICT_ZH[v]} | {n} | {_range(f['overall_share_interval'][v])} |")
+    contrast = f["contrast"]
+    lines += ["", f"同一固定前缀内高 Q 减低 Q 的平均差：{_num(contrast['mean'], 3)} {_range(contrast['interval'])}，"
+                  f"只针对两类都至少有 2 次抽样的 {contrast['decisions']} 个决策。"]
+    return lines
+
+
+def policy_lines(p: dict) -> list[str]:
+    lines = ["### 策略整回合对照（按场景配对，收益 = J(参照) − J(规则)，正值有利于规则）", "",
+             f"计划回合 {p['planned_episodes']}，完整 {p['complete_episodes']}，失败 {len(p['failed'])}。", "",
+             "| 规则 | 信息 | 回合 | 平均 J | 快速表键数 | 复用 | 广播 µs/回合 | 数据 µs/回合 | 快速/精确 | CPU 跳帧 |",
+             "|---|---|---:|---:|---:|---|---:|---:|---|---:|"]
+    information = {"augmented": "增广（读细光照）", "routing contract": "选路契约"}
+    for rule, r in p["rules"].items():
+        res = r["resources"] or {}
+        lines.append(f"| {rule}{'（诊断）' if r['diagnostic'] else ''} | {information.get(r.get('information'), '—') if rule != 'always_precise' else '—'} | "
+                     f"{r['episodes']} | {_num(r['mean_J'], 5, False)} | {len(r['fast_keys'])} | {r['reused_from'] or '—'} | "
+                     f"{_num(res.get('feedback_us'), 0, False)} | {_num(res.get('data_us'), 0, False)} | "
+                     f"{_num(res.get('fast'), 1, False)}/{_num(res.get('precise'), 1, False)} | {_num(res.get('skipped_cpu'), 2, False)} |")
+    lines += ["", "| 对照 | 含义 | 平均收益 [95% 区间] | 判定 |", "|---|---|---|---|"]
+    for name, contrast in p["contrasts"].items():
+        i = contrast["interval"]
+        text = "—" if i is None else f"{_num(i['mean'], 5)} [{_num(i['low'], 5)}, {_num(i['high'], 5)}]"
+        verdict = "—" if contrast["verdict"] is None else POLICY_ZH[contrast["verdict"]]
+        lines.append(f"| {name} | {contrast['meaning']} | {text}{'（逐回合相同）' if contrast['identical'] else ''} | {verdict} |")
+    return lines
 
 
 def command_tables(args: argparse.Namespace) -> int:
@@ -1375,9 +1653,14 @@ def command_tables(args: argparse.Namespace) -> int:
 
 
 def _short(stratum: str) -> str:
-    """A stratum key for tables and figures: group, light level and smoothed delay class, without bars."""
-    group, light, delay = stratum.split("|")
-    return f"{group} {light} {'d≥700' if delay.endswith(':1') else 'd<700'}"
+    """A stratum key for tables and figures without bars: its group, light level and smoothed delay class."""
+    out = []
+    for part in stratum.split("|"):
+        if part.startswith("smoothed_delay_us:"):
+            out.append("d≥700" if part.endswith(":1") else "d<700")
+        else:
+            out.append(part)
+    return " ".join(out)
 
 
 def cells_figure(results: dict) -> str:
@@ -1396,18 +1679,19 @@ def cells_figure(results: dict) -> str:
                                                       f"{cell['units']} episodes, {cell['verdict']}"})
             panels.append({"title": f"{condition}, {q} backlog", "rows": rows})
     return svgplot.interval_panels(
-        panels, title="Conditional expected window cost difference by history stratum and backlog class",
-        subtitle=f"E[D | S, Q], D = J(fast) - J(precise) over 10 ticks; Bonferroni t intervals across 36 cells; "
-                 f"band: within ±tau = {results['design']['tau']}; positive favours the precise path",
+        panels, title="Conditional expected window cost difference by augmented stratum and backlog class",
+        subtitle=f"E[D | S, Q] with S = group x simulated light level x smoothed grant delay (the light level is "
+                 f"augmented information); Bonferroni t intervals across 36 cells; band: within ±tau = "
+                 f"{results['design']['tau']}; positive favours the precise path",
         x_label="E[D] (window cost units)", band=results["design"]["tau"],
         legend=[(0, "backlog below 1000 us"), (1, "backlog of at least 1000 us")])
 
 
-def full_history_figure(results: dict) -> str:
+def full_history_figure(results: dict, key: str = "full_history") -> str:
     panels = []
     for condition, entry in results["conditions"].items():
         points = []
-        for e, row in entry["full_history"]["rows"].items():
+        for e, row in entry[key]["rows"].items():
             low, high = row["cells"]["low"], row["cells"]["high"]
             if low["draws"] < 2 or high["draws"] < 2:
                 continue
@@ -1416,10 +1700,12 @@ def full_history_figure(results: dict) -> str:
                            "tip": f"{condition} decision {e} ({row['bin']}): low {low['mean']:+.2f} "
                                   f"({low['draws']} draws), high {high['mean']:+.2f} ({high['draws']} draws), "
                                   f"{row['status']}"})
-        panels.append({"title": f"{condition}: {len(points)} histories with both classes", "points": points})
+        panels.append({"title": f"{condition}: {len(points)} fixed prefixes with two draws in each class",
+                       "points": points})
     return svgplot.scatter_panels(
-        panels, title="Same full history, different hidden queue",
-        subtitle="Mean D over redraws that keep the leader's whole view; opposite-sign quadrants = overturned",
+        panels, title="Fixed-prefix redraw: the hidden queue under one fixed prefix",
+        subtitle="Mean D over redraws that keep the leader's view and history and a fixed extra world state; "
+                 "detections of this procedure, not the natural rate given the legal history",
         x_label="mean D, backlog below 1000 us", y_label="mean D, backlog of at least 1000 us",
         legend=[(0, "same sign"), (1, "opposite point estimates")])
 
@@ -1433,7 +1719,7 @@ def policy_figure(results: dict) -> str:
             if i is None:
                 continue
             rows.append({"label": f"{contrast['rule']} − {contrast['reference']}"[:30], "mean": i["mean"],
-                         "low": i["low"], "high": i["high"], "series": 3 if contrast["rule"] == "free_q" else 0,
+                         "low": i["low"], "high": i["high"], "series": 3 if contrast["rule"].endswith("free_q") else 0,
                          "tip": f"{condition}, {contrast['meaning']}: {i['mean']:+.5f} [{i['low']:+.5f}, "
                                 f"{i['high']:+.5f}], n = {i['n']}"})
         panels.append({"title": f"{condition} ({entry['policies']['complete_episodes']} episodes)", "rows": rows})
@@ -1488,23 +1774,32 @@ def command_replay(args: argparse.Namespace) -> int:
     planned = plan[(c.stratum(decision, spec), cell[1])]
     difference = c.paired_difference(base["stage_costs"], fork["stage_costs"], config.warmup_ticks, branch["tick"],
                                      design["window"])
+    # D is the difference of two window costs; rounding scales with them, not with D.
+    scale = (c.window_cost(base["stage_costs"], config.warmup_ticks, branch["tick"], design["window"])
+             + c.window_cost(fork["stage_costs"], config.warmup_ticks, branch["tick"], design["window"]))
     counts = {}
     for (s, q), members in cells.items():
         counts.setdefault("|".join(s), {})[q] = len(members)
+    # Discrete records must match exactly in any environment; the derived floats J and D by the criterion of
+    # ``numeric.reproduces`` (see that module for its basis).
     checks = {"decision table digest": table_digest(base["decisions"]) == record["decisions_sha256"],
-              "baseline cost": base["cost"] == record["cost"],
+              "airtime ledger and event counts": (base["ledger"], base["counts"]) == (record["ledger"],
+                                                                                       record["run_counts"]),
               "cell counts": counts == record["counts"],
               "cell of the opportunity": cell == (branch["stratum"], branch["class"]),
               "drawn by the frozen plan": (planned["group"], planned["tick"]) == (branch["group"], branch["tick"]),
               "true backlog": decision["backlog"] == branch["backlog"],
               "fast path forced from the same history": fork["decisions"][0]["action"] == "fast"
               and digest(identity(fork["decisions"][0])) == digest(identity(decision)),
-              "paired difference": difference == branch["D"]}
+              "baseline cost": reproduces(base["cost"], record["cost"]),
+              "paired difference": reproduces(difference, branch["D"], scale)}
     print(f"{args.condition} episode {episode}: leader g{branch['group']} tick {branch['tick']} ({branch['bin']}), "
           f"cell {cell[0]} / {cell[1]} backlog {decision['backlog']['total_us']} us")
     print(f"  view: {json.dumps(identity(decision)['view'], sort_keys=True)}")
     print(f"  D = J(fast) - J(precise) over ticks {branch['tick'] + 1}..{branch['tick'] + design['window']}: "
-          f"{difference:+.6f} (record {branch['D']:+.6f})")
+          f"{difference:+.6f} (record {branch['D']:+.6f}; off by {difference - branch['D']:.1e}, window costs "
+          f"{scale:.3f})")
+    print(f"  J of the baseline: {base['cost']!r} (record {record['cost']!r}; off by {base['cost'] - record['cost']:.1e})")
     for name, ok in checks.items():
         print(f"  {'ok  ' if ok else 'FAIL'} {name}")
     return 0 if all(checks.values()) else 1
@@ -1576,7 +1871,9 @@ def main(argv: list[str] | None = None) -> int:
     analyze_parser = commands.add_parser("analyze", help="rebuild every estimate from the committed episode records")
     analyze_parser.add_argument("--protocol", default=str(PROTOCOL_PATH))
     analyze_parser.add_argument("--heldout", default=str(HELDOUT_DIR))
-    analyze_parser.add_argument("--out", default=str(STUDY_DIR / "results.json"))
+    analyze_parser.add_argument("--audit", default=str(REVISION_DIR / "audit"),
+                                help="frozen-code reruns of the policy verification episodes ('' for none)")
+    analyze_parser.add_argument("--out", default=str(REVISION_DIR / "reanalysis.json"))
     analyze_parser.set_defaults(run=command_analyze)
     tables = commands.add_parser("tables", help="render the result tables")
     tables.add_argument("--results", default=str(STUDY_DIR / "results.json"))
