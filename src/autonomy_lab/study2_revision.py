@@ -558,12 +558,14 @@ def comparison_lines(comparison: dict) -> list[str]:
     for status in (cs.CONFIRMED, cs.POSSIBLE, cs.EXCLUDED):
         lines.append(f"| {s2.STATUS_ZH[status]} | {before[status]} | {after[status]} |")
     overall_before, overall_after = comparison["overall_counts"]["before"], comparison["overall_counts"]["after"]
-    for verdict in overall_before:
+    for verdict in s2.VERDICT_ZH:
         lines.append(f"| 整体 E[D]：{s2.VERDICT_ZH[verdict]} | {overall_before[verdict]} | {overall_after[verdict]} |")
     contrast_before, contrast_after = comparison["contrast"]["before"], comparison["contrast"]["after"]
     acc_before, acc_after = comparison["acceptance"]["before"], comparison["acceptance"]["after"]
     shift = comparison["class_mean_shift"]
-    transitions = "；".join(f"{k} {v}" for k, v in sorted(comparison["status_transitions"].items()))
+    status = {cs.CONFIRMED: "确认", cs.POSSIBLE: "可能", cs.EXCLUDED: "排除"}
+    transitions = "；".join(f"{status[a]} → {status[b]} {v}" for (a, b), v in sorted(
+        (tuple(k.split(" -> ")), v) for k, v in comparison["status_transitions"].items()))
     lines += ["", f"同一批 {comparison['decisions']} 个决策，选中决策逐项相同。接受率 {s2._num(acc_before['rate'], 3, False)} → "
                   f"{s2._num(acc_after['rate'], 3, False)}；高 Q 减低 Q 的平均差 {s2._num(contrast_before['mean'], 3)}"
                   f"（{contrast_before['decisions']} 个决策）→ {s2._num(contrast_after['mean'], 3)}（{contrast_after['decisions']} 个）。"
@@ -629,9 +631,10 @@ def command_figures(args: argparse.Namespace) -> int:
     results = read_json(Path(args.results))
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
+    order = sorted(results["conditions"], key=lambda x: (x != "slow_cpu", x))
     frozen = {"design": results["design"],
-              "conditions": {k: dict(v["frozen"], corrected_redraw=v["corrected_redraw"])
-                             for k, v in results["conditions"].items()}}
+              "conditions": {k: dict(results["conditions"][k]["frozen"],
+                                     corrected_redraw=results["conditions"][k]["corrected_redraw"]) for k in order}}
     figures = {"study002_cells.svg": s2.cells_figure(frozen),
                "study002_legal_strata.svg": legal_cells_figure(results),
                "study002_full_history.svg": s2.full_history_figure(frozen, "corrected_redraw"),
