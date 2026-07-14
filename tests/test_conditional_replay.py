@@ -97,6 +97,25 @@ class ReplayTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Poisson"):
             f.resample_background(replace(SLOW, traffic=f.Traffic("bursty", 0.35)), self.scenario, last, 0)
 
+    def test_the_registration_instant_follows_from_what_the_leader_observed_and_public_timing(self):
+        # Decision 0005: a survey field the redraw starts from must name its source. The arbiter registers a
+        # request when it has received it: the start of the request on the air, an event the leader observes,
+        # plus the request frame's fixed airtime, which is public. So the recorded registration instant is
+        # always that sum for the leader's latest request that started on the air before the decision.
+        run = f.run_episode(SLOW, self.scenario, SILENT, PROFILE, record=True, trace=True)
+        airtime = SLOW.physical.service_us(SLOW.header_bytes, SLOW.request_bytes)
+        checked = 0
+        for d in run.decisions:
+            if d["skipped"]:
+                continue
+            starts = [t["request_start_us"] for t in run.trace["transactions"]
+                      if t["station"] == f"leader{d['group']}" and t["request_start_us"] is not None
+                      and t["request_start_us"] + airtime <= d["sample_us"]]
+            registered = d["history"]["registered_us"]
+            self.assertEqual(registered, max(starts) + airtime if starts else None, (d["group"], d["tick"]))
+            checked += registered is not None
+        self.assertGreater(checked, 100)
+
     def test_a_redrawn_arrival_lands_in_the_microsecond_the_natural_stream_gives_it(self):
         # The review's case: the Poisson condition cut to four ticks, the redraw after T = 5000 us and a first
         # exponential gap of 1.25 us. Kept arrivals are those with continuous time below 5001, so the gap
