@@ -2,8 +2,10 @@
 corrected recheck recorded (studies/study_001/corrected/heldout_comparison.json).
 
 STUDY-002 extends the fleet model (a stratum-table policy, the light level and group in the local view, the
-registration time of a leader's request in decision records, recording hooks). None of it may change a run of
-STUDY-001's arms; equal digests show that every cost, metric, count and resource ledger is unchanged.
+registration time of a leader's request in decision records, recording hooks), and its revision adds the
+routing view's history fields, a history-table policy, the corrected background redraw and float sums that do
+not depend on the Python version. None of it may change a run of STUDY-001's arms; equal digests show that
+every cost, metric, count and resource ledger is unchanged.
 
 Run from the repository root:  python -B studies/study_002/check_study001.py --workers 8
 """
