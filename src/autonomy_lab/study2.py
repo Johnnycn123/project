@@ -1616,8 +1616,8 @@ def redraw_lines(f: dict, min_draws: int) -> list[str]:
                      f"{_range(f['share_interval'][status])} | {_num((weighted.get('share') or {}).get(status), 3, False)} | "
                      f"{_range((weighted.get('share_interval') or {}).get(status))} |")
     lines += ["", "| 固定前缀下整体 E[D] 判定 | 决策数 | 95% 精确区间 |", "|---|---:|---|"]
-    for v, n in f["overall_counts"].items():
-        lines.append(f"| {VERDICT_ZH[v]} | {n} | {_range(f['overall_share_interval'][v])} |")
+    for v in VERDICT_ZH:
+        lines.append(f"| {VERDICT_ZH[v]} | {f['overall_counts'][v]} | {_range(f['overall_share_interval'][v])} |")
     contrast = f["contrast"]
     lines += ["", f"同一固定前缀内高 Q 减低 Q 的平均差：{_num(contrast['mean'], 3)} {_range(contrast['interval'])}，"
                   f"只针对两类都至少有 2 次抽样的 {contrast['decisions']} 个决策。"]
@@ -1680,9 +1680,8 @@ def cells_figure(results: dict) -> str:
             panels.append({"title": f"{condition}, {q} backlog", "rows": rows})
     return svgplot.interval_panels(
         panels, title="Conditional expected window cost difference by augmented stratum and backlog class",
-        subtitle=f"E[D | S, Q] with S = group x simulated light level x smoothed grant delay (the light level is "
-                 f"augmented information); Bonferroni t intervals across 36 cells; band: within ±tau = "
-                 f"{results['design']['tau']}; positive favours the precise path",
+        subtitle=f"E[D | S, Q], S = group x light level (augmented information) x smoothed grant delay; "
+                 f"36-cell Bonferroni t intervals; band ±tau = {results['design']['tau']}",
         x_label="E[D] (window cost units)", band=results["design"]["tau"],
         legend=[(0, "backlog below 1000 us"), (1, "backlog of at least 1000 us")])
 
@@ -1700,12 +1699,10 @@ def full_history_figure(results: dict, key: str = "full_history") -> str:
                            "tip": f"{condition} decision {e} ({row['bin']}): low {low['mean']:+.2f} "
                                   f"({low['draws']} draws), high {high['mean']:+.2f} ({high['draws']} draws), "
                                   f"{row['status']}"})
-        panels.append({"title": f"{condition}: {len(points)} fixed prefixes with two draws in each class",
-                       "points": points})
+        panels.append({"title": f"{condition}: {len(points)} prefixes, 2+ draws per class", "points": points})
     return svgplot.scatter_panels(
         panels, title="Fixed-prefix redraw: the hidden queue under one fixed prefix",
-        subtitle="Mean D over redraws that keep the leader's view and history and a fixed extra world state; "
-                 "detections of this procedure, not the natural rate given the legal history",
+        subtitle="Mean D with the history and the extra world state Z fixed; not a natural rate given H",
         x_label="mean D, backlog below 1000 us", y_label="mean D, backlog of at least 1000 us",
         legend=[(0, "same sign"), (1, "opposite point estimates")])
 
