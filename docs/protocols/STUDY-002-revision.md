@@ -94,3 +94,7 @@ python -B tools/run_study2_revision.py figures
 | STUDY-001 协议 SHA-256 | `db5cb126f9392afb2325cffee90bbabdec5d84522c7ceebd2473dbb0e5165b6c` |
 
 校准文件与复用审计文件的指纹见协议 `inputs`。冻结提交是加入本文件与修订协议的提交，留出记录的 `freeze_commit` 字段写明该提交。冻结前，命名空间 `study002-revision` 中的回合没有被运行或查看过；`study002-heldout` 中固定前缀重抽的冻结记录在审查中已公开，修正重跑沿用冻结设计，不再做任何选择。
+
+## 冻结后的改动
+
+冻结之后，`src` 只在提交 `e5e3797` 改过一次，内容是表图的排版文字：两幅图的副标题和分面标题缩短，slow_cpu 排在前面，判定按冻结顺序列出，状态转移改用中文。估计不受影响：用冻结的修订代码与改动后的代码分别运行 `analyze`，`results.json` 逐字节相同。改动后的包源码摘要为 `967c5e7d80eddbb3ab914c44849afe5ccd9de190d9b62eb2c4b712e96540b6a4`。重跑修订留出需要检出冻结提交 `770d7aa`；分析、主表与图在头提交上直接复跑。
