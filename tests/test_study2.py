@@ -417,6 +417,19 @@ class CommittedRecordTests(unittest.TestCase):
         with self.assertRaisesRegex(cs.IntegrityError, "decision 119: kept draws repeat a draw number"):
             study2.analyze_full_history(self.protocol, "slow_cpu", document)
 
+    def test_sample_flags_must_be_booleans_even_outside_the_quota(self):
+        record = self.document("slow_cpu_full_history.json")["records"][0]
+        plan = self.protocol["design"]["full_history"]
+        threshold = self.protocol["design"]["threshold_us"]
+        for field in ("in_class_sample", "in_share_sample"):
+            draw = next(d for d in record["draws"] if not d[field])
+            for value in ("false", 0, None):
+                with self.subTest(field=field, value=value):
+                    draw[field] = value
+                    with self.assertRaisesRegex(cs.IntegrityError, "share or class sample"):
+                        study2.check_redraws(record, plan, threshold, "flag regression")
+            draw[field] = False
+
     def test_a_paid_rule_passed_off_as_design_a_is_refused_from_the_command_line(self):
         import io
         import shutil
