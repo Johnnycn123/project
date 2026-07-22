@@ -1,4 +1,4 @@
-"""Static SVG figures for the STUDY-001 report, written with the standard library only.
+"""Static SVG figures for the study reports, written with the standard library only.
 
 Marks follow one recessive style: hairline solid grid and axes, 8 px dots with a 2 px surface ring,
 2 px lines, thin interval whiskers, text in text inks only and colour carried by the marks. Every mark
@@ -123,6 +123,65 @@ def interval_panels(panels: list[dict], *, title: str, subtitle: str, x_label: s
                         f'<circle class="ring" cx="{scale(row["mean"]):.1f}" cy="{y:.1f}" r="4" fill="{colour}"/>'
                         f'<rect x="{px0}" y="{y - row_height / 2:.1f}" width="{plot_width}" height="{row_height}" '
                         f'fill="transparent"/></g>')
+    return _document(width, height, title, body, description or subtitle)
+
+
+def scatter_panels(panels: list[dict], *, title: str, subtitle: str, x_label: str, y_label: str,
+                   legend: list[tuple[int, str]] | None = None, columns: int = 2, description: str = "") -> str:
+    """Small multiples of points on one shared square scale, with zero lines and the diagonal.
+
+    ``panels`` holds ``{"title", "points": [{"x", "y", "series", "tip"}]}``.
+    """
+    size, left, bottom = 280, 58, 46
+    panel_width, panel_height = left + size + 30, 30 + size + bottom
+    top = 70 + (22 if legend else 0)
+    columns = min(columns, max(1, len(panels)))
+    width = 20 + columns * panel_width
+    height = top + math.ceil(len(panels) / columns) * panel_height + 10
+    values = [v for p in panels for point in p["points"] for v in (point["x"], point["y"])] + [0.0]
+    low, high = min(values), max(values)
+    pad = (high - low) * 0.06 or 0.5
+    ticks = nice_ticks(low - pad, high + pad, 5)
+    low, high = min(low - pad, ticks[0]), max(high + pad, ticks[-1])
+    body = [f'<text x="20" y="26" font-size="16" font-weight="600">{escape(title)}</text>',
+            f'<text x="20" y="46" font-size="12" class="ink2">{escape(subtitle)}</text>']
+    if legend:
+        x = 20
+        for series, name in legend:
+            body.append(f'<circle cx="{x + 5}" cy="{top - 18}" r="4" fill="var(--s{series})"/>')
+            body.append(f'<text x="{x + 14}" y="{top - 14}" font-size="12" class="ink2">{escape(name)}</text>')
+            x += 24 + 7 * len(name)
+    for index, panel in enumerate(panels):
+        ox = 20 + (index % columns) * panel_width
+        oy = top + (index // columns) * panel_height
+        x0, y0, y1 = ox + left, oy + 26, oy + 26 + size
+
+        def sx(v: float) -> float:
+            return x0 + (v - low) / (high - low) * size
+
+        def sy(v: float) -> float:
+            return y1 - (v - low) / (high - low) * size
+
+        body.append(f'<text x="{ox}" y="{oy + 14}" font-size="13" font-weight="600">{escape(panel["title"])}</text>')
+        for tick in ticks:
+            kind = "axis" if tick == 0 else "grid"
+            body.append(f'<line class="{kind}" x1="{sx(tick):.1f}" x2="{sx(tick):.1f}" y1="{y0}" y2="{y1}"/>')
+            body.append(f'<line class="{kind}" x1="{x0}" x2="{x0 + size}" y1="{sy(tick):.1f}" y2="{sy(tick):.1f}"/>')
+            body.append(f'<text class="ink2 tab" x="{sx(tick):.1f}" y="{y1 + 14}" font-size="10" '
+                        f'text-anchor="middle">{_format(tick)}</text>')
+            body.append(f'<text class="ink2 tab" x="{x0 - 6}" y="{sy(tick) + 3:.1f}" font-size="10" '
+                        f'text-anchor="end">{_format(tick)}</text>')
+        body.append(f'<line class="grid" x1="{sx(low):.1f}" y1="{sy(low):.1f}" x2="{sx(high):.1f}" y2="{sy(high):.1f}" '
+                    f'stroke-dasharray="4 4"/>')
+        body.append(f'<text class="ink2" x="{x0 + size / 2:.1f}" y="{y1 + 30}" font-size="10" '
+                    f'text-anchor="middle">{escape(x_label)}</text>')
+        body.append(f'<text class="ink2" x="{ox + 12}" y="{y0 + size / 2:.1f}" font-size="10" text-anchor="middle" '
+                    f'transform="rotate(-90 {ox + 12} {y0 + size / 2:.1f})">{escape(y_label)}</text>')
+        for point in panel["points"]:
+            body.append(f'<g><title>{escape(point.get("tip", ""))}</title>'
+                        f'<circle class="ring" cx="{sx(point["x"]):.1f}" cy="{sy(point["y"]):.1f}" r="4" '
+                        f'fill="var(--s{point.get("series", 0)})"/>'
+                        f'<circle cx="{sx(point["x"]):.1f}" cy="{sy(point["y"]):.1f}" r="9" fill="transparent"/></g>')
     return _document(width, height, title, body, description or subtitle)
 
 

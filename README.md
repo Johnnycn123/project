@@ -20,6 +20,8 @@ python -B tools/run_replay.py examples/paid_feedback.json --summary
 
 `python -B tools/run_study.py offline --episodes 2` 用本机校准的服务轮廓重放三组车的闭环，打印两个留出回合中四个主格的代价。从校准、调参、冻结到留出分析的全部阶段命令、冻结协议和结论见 [STUDY-001 研究报告](docs/reports/STUDY-001.md)。
 
+`python -B tools/run_study2.py replay` 重跑 STUDY-002 的一个自然抽样决策机会：同一前缀上一次走快路径、一次走精路径，离散记录逐位核对，代价与配对差按跨环境判据核对。`python -B tools/run_study2_revision.py analyze` 由入库的回合记录重算冻结设计、审查后修正的固定前缀重抽和选路契约下的规则族，`tables` 与 `figures` 生成修订后的主表和图。各阶段命令、冻结与修订协议和结论见 [STUDY-002 研究报告](docs/reports/STUDY-002.md)。
+
 ## 继续开发
 
 | 工作 | 入口 |

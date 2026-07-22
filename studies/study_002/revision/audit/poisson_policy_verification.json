@@ -1,0 +1,1332 @@
+{
+ "code_commit": "175cce8dfb875ce18d9b51f03caaee995f106ca5",
+ "condition": "poisson",
+ "episodes": [
+  0,
+  1,
+  2,
+  3,
+  4,
+  5,
+  6,
+  7,
+  8,
+  9
+ ],
+ "platform": "Windows-10-10.0.26300-SP0",
+ "protocol_sha256": "c61104ad3eb117ff10e7174c4ee26fce1a8af2e7435cbdbf765492ff10349c01",
+ "purpose": "frozen-code reruns of the policy verification episodes, whose outcomes the policy stage did not keep; the analysis compares them with the source rules' records",
+ "python": "3.10.5",
+ "rules": {
+  "free_q": {
+   "episodes": [
+    {
+     "cost": 1.4258755670454315,
+     "counts": {
+      "declared_failures": 0,
+      "fast": 0,
+      "frames": 1200,
+      "held_sends": 0,
+      "measurements_duplicate": 0,
+      "measurements_fused": 1197,
+      "measurements_gated": 0,
+      "measurements_late": 0,
+      "missed_ticks": 89,
+      "precise": 1200,
+      "progressive": 0,
+      "refine_dropped": 0,
+      "refine_replaced": 0,
+      "results": 1200,
+      "skipped_cpu": 0,
+      "superseded": 0,
+      "transactions": 1889
+     },
+     "episode": 0,
+     "error": null,
+     "ledger": {
+      "ack": 201000,
+      "cpu_busy": [
+       289971,
+       291643,
+       281280
+      ],
+      "data": 1326611,
+      "feedback": 0,
+      "grant": 201120,
+      "idle": 1556741,
+      "request": 214528,
+      "sensing_data": 234587,
+      "window_us": [
+       500000,
+       4000000
+      ]
+     },
+     "status": "ok"
+    },
+    {
+     "cost": 1.2132902820594909,
+     "counts": {
+      "declared_failures": 0,
+      "fast": 0,
+      "frames": 1200,
+      "held_sends": 0,
+      "measurements_duplicate": 0,
+      "measurements_fused": 1198,
+      "measurements_gated": 0,
+      "measurements_late": 0,
+      "missed_ticks": 91,
+      "precise": 1200,
+      "progressive": 0,
+      "refine_dropped": 0,
+      "refine_replaced": 0,
+      "results": 1200,
+      "skipped_cpu": 0,
+      "superseded": 1,
+      "transactions": 1874
+     },
+     "episode": 1,
+     "error": null,
+     "ledger": {
+      "ack": 196800,
+      "cpu_busy": [
+       286146,
+       286213,
+       295368
+      ],
+      "data": 1277790,
+      "feedback": 0,
+      "grant": 196920,
+      "idle": 1618442,
+      "request": 210048,
+      "sensing_data": 234752,
+      "window_us": [
+       500000,
+       4000000
+      ]
+     },
+     "status": "ok"
+    },
+    {
+     "cost": 1.3951790439567777,
+     "counts": {
+      "declared_failures": 0,
+      "fast": 0,
+      "frames": 1200,
+      "held_sends": 0,
+      "measurements_duplicate": 0,
+      "measurements_fused": 1200,
+      "measurements_gated": 0,
+      "measurements_late": 0,
+      "missed_ticks": 91,
+      "precise": 1200,
+      "progressive": 0,
+      "refine_dropped": 0,
+      "refine_replaced": 0,
+      "results": 1200,
+      "skipped_cpu": 0,
+      "superseded": 0,
+      "transactions": 1845
+     },
+     "episode": 2,
+     "error": null,
+     "ledger": {
+      "ack": 194400,
+      "cpu_busy": [
+       289256,
+       288054,
+       285421
+      ],
+      "data": 1220296,
+      "feedback": 0,
+      "grant": 194400,
+      "idle": 1683544,
+      "request": 207360,
+      "sensing_data": 235200,
+      "window_us": [
+       500000,
+       4000000
+      ]
+     },
+     "status": "ok"
+    },
+    {
+     "cost": 1.5165075909858274,
+     "counts": {
+      "declared_failures": 0,
+      "fast": 0,
+      "frames": 1200,
+      "held_sends": 0,
+      "measurements_duplicate": 0,
+      "measurements_fused": 1199,
+      "measurements_gated": 0,
+      "measurements_late": 0,
+      "missed_ticks": 102,
+      "precise": 1200,
+      "progressive": 0,
+      "refine_dropped": 0,
+      "refine_replaced": 0,
+      "results": 1200,
+      "skipped_cpu": 0,
+      "superseded": 0,
+      "transactions": 1869
+     },
+     "episode": 3,
+     "error": null,
+     "ledger": {
+      "ack": 197640,
+      "cpu_busy": [
+       289269,
+       282621,
+       296797
+      ],
+      "data": 1247457,
+      "feedback": 0,
+      "grant": 197640,
+      "idle": 1646447,
+      "request": 210816,
+      "sensing_data": 235200,
+      "window_us": [
+       500000,
+       4000000
+      ]
+     },
+     "status": "ok"
+    },
+    {
+     "cost": 0.9934579711735658,
+     "counts": {
+      "declared_failures": 0,
+      "fast": 0,
+      "frames": 1200,
+      "held_sends": 0,
+      "measurements_duplicate": 0,
+      "measurements_fused": 1199,
+      "measurements_gated": 0,
+      "measurements_late": 0,
+      "missed_ticks": 97,
+      "precise": 1200,
+      "progressive": 0,
+      "refine_dropped": 0,
+      "refine_replaced": 0,
+      "results": 1200,
+      "skipped_cpu": 0,
+      "superseded": 0,
+      "transactions": 1882
+     },
+     "episode": 4,
+     "error": null,
+     "ledger": {
+      "ack": 195240,
+      "cpu_busy": [
+       299648,
+       281798,
+       283223
+      ],
+      "data": 1236631,
+      "feedback": 0,
+      "grant": 195240,
+      "idle": 1664633,
+      "request": 208256,
+      "sensing_data": 235200,
+      "window_us": [
+       500000,
+       4000000
+      ]
+     },
+     "status": "ok"
+    },
+    {
+     "cost": 1.050734057556832,
+     "counts": {
+      "declared_failures": 0,
+      "fast": 0,
+      "frames": 1200,
+      "held_sends": 0,
+      "measurements_duplicate": 0,
+      "measurements_fused": 1198,
+      "measurements_gated": 0,
+      "measurements_late": 0,
+      "missed_ticks": 77,
+      "precise": 1200,
+      "progressive": 0,
+      "refine_dropped": 0,
+      "refine_replaced": 0,
+      "results": 1200,
+      "skipped_cpu": 0,
+      "superseded": 0,
+      "transactions": 1863
+     },
+     "episode": 5,
+     "error": null,
+     "ledger": {
+      "ack": 196920,
+      "cpu_busy": [
+       289514,
+       288294,
+       286638
+      ],
+      "data": 1260992,
+      "feedback": 0,
+      "grant": 197032,
+      "idle": 1634880,
+      "request": 210176,
+      "sensing_data": 234752,
+      "window_us": [
+       500000,
+       4000000
+      ]
+     },
+     "status": "ok"
+    },
+    {
+     "cost": 1.4825017202700472,
+     "counts": {
+      "declared_failures": 0,
+      "fast": 0,
+      "frames": 1200,
+      "held_sends": 0,
+      "measurements_duplicate": 0,
+      "measurements_fused": 1200,
+      "measurements_gated": 0,
+      "measurements_late": 0,
+      "missed_ticks": 85,
+      "precise": 1200,
+      "progressive": 0,
+      "refine_dropped": 0,
+      "refine_replaced": 0,
+      "results": 1200,
+      "skipped_cpu": 0,
+      "superseded": 0,
+      "transactions": 1877
+     },
+     "episode": 6,
+     "error": null,
+     "ledger": {
+      "ack": 196440,
+      "cpu_busy": [
+       286550,
+       295378,
+       289327
+      ],
+      "data": 1251138,
+      "feedback": 0,
+      "grant": 196440,
+      "idle": 1646574,
+      "request": 209408,
+      "sensing_data": 235424,
+      "window_us": [
+       500000,
+       4000000
+      ]
+     },
+     "status": "ok"
+    },
+    {
+     "cost": 1.104689786740219,
+     "counts": {
+      "declared_failures": 0,
+      "fast": 0,
+      "frames": 1200,
+      "held_sends": 1,
+      "measurements_duplicate": 0,
+      "measurements_fused": 1199,
+      "measurements_gated": 0,
+      "measurements_late": 0,
+      "missed_ticks": 103,
+      "precise": 1200,
+      "progressive": 0,
+      "refine_dropped": 0,
+      "refine_replaced": 0,
+      "results": 1200,
+      "skipped_cpu": 0,
+      "superseded": 0,
+      "transactions": 1883
+     },
+     "episode": 7,
+     "error": null,
+     "ledger": {
+      "ack": 199080,
+      "cpu_busy": [
+       281556,
+       290147,
+       285098
+      ],
+      "data": 1256262,
+      "feedback": 0,
+      "grant": 199200,
+      "idle": 1632978,
+      "request": 212480,
+      "sensing_data": 234976,
+      "window_us": [
+       500000,
+       4000000
+      ]
+     },
+     "status": "ok"
+    },
+    {
+     "cost": 1.24784204109474,
+     "counts": {
+      "declared_failures": 0,
+      "fast": 0,
+      "frames": 1200,
+      "held_sends": 0,
+      "measurements_duplicate": 0,
+      "measurements_fused": 1198,
+      "measurements_gated": 0,
+      "measurements_late": 0,
+      "missed_ticks": 94,
+      "precise": 1200,
+      "progressive": 0,
+      "refine_dropped": 0,
+      "refine_replaced": 0,
+      "results": 1200,
+      "skipped_cpu": 0,
+      "superseded": 1,
+      "transactions": 1844
+     },
+     "episode": 8,
+     "error": null,
+     "ledger": {
+      "ack": 193560,
+      "cpu_busy": [
+       284379,
+       288091,
+       295780
+      ],
+      "data": 1206916,
+      "feedback": 0,
+      "grant": 193560,
+      "idle": 1699500,
+      "request": 206464,
+      "sensing_data": 234752,
+      "window_us": [
+       500000,
+       4000000
+      ]
+     },
+     "status": "ok"
+    },
+    {
+     "cost": 1.1567547517065455,
+     "counts": {
+      "declared_failures": 0,
+      "fast": 0,
+      "frames": 1200,
+      "held_sends": 1,
+      "measurements_duplicate": 0,
+      "measurements_fused": 1199,
+      "measurements_gated": 0,
+      "measurements_late": 0,
+      "missed_ticks": 87,
+      "precise": 1200,
+      "progressive": 0,
+      "refine_dropped": 0,
+      "refine_replaced": 0,
+      "results": 1200,
+      "skipped_cpu": 0,
+      "superseded": 0,
+      "transactions": 1870
+     },
+     "episode": 9,
+     "error": null,
+     "ledger": {
+      "ack": 195480,
+      "cpu_busy": [
+       282494,
+       282490,
+       282337
+      ],
+      "data": 1230651,
+      "feedback": 0,
+      "grant": 195600,
+      "idle": 1669629,
+      "request": 208640,
+      "sensing_data": 234976,
+      "window_us": [
+       500000,
+       4000000
+      ]
+     },
+     "status": "ok"
+    }
+   ],
+   "equivalent_to": "always_precise",
+   "recorded_passed": true
+  },
+  "silent": {
+   "episodes": [
+    {
+     "cost": 1.4258755670454315,
+     "counts": {
+      "declared_failures": 0,
+      "fast": 0,
+      "frames": 1200,
+      "held_sends": 0,
+      "measurements_duplicate": 0,
+      "measurements_fused": 1197,
+      "measurements_gated": 0,
+      "measurements_late": 0,
+      "missed_ticks": 89,
+      "precise": 1200,
+      "progressive": 0,
+      "refine_dropped": 0,
+      "refine_replaced": 0,
+      "results": 1200,
+      "skipped_cpu": 0,
+      "superseded": 0,
+      "transactions": 1889
+     },
+     "episode": 0,
+     "error": null,
+     "ledger": {
+      "ack": 201000,
+      "cpu_busy": [
+       289971,
+       291643,
+       281280
+      ],
+      "data": 1326611,
+      "feedback": 0,
+      "grant": 201120,
+      "idle": 1556741,
+      "request": 214528,
+      "sensing_data": 234587,
+      "window_us": [
+       500000,
+       4000000
+      ]
+     },
+     "status": "ok"
+    },
+    {
+     "cost": 1.2132902820594909,
+     "counts": {
+      "declared_failures": 0,
+      "fast": 0,
+      "frames": 1200,
+      "held_sends": 0,
+      "measurements_duplicate": 0,
+      "measurements_fused": 1198,
+      "measurements_gated": 0,
+      "measurements_late": 0,
+      "missed_ticks": 91,
+      "precise": 1200,
+      "progressive": 0,
+      "refine_dropped": 0,
+      "refine_replaced": 0,
+      "results": 1200,
+      "skipped_cpu": 0,
+      "superseded": 1,
+      "transactions": 1874
+     },
+     "episode": 1,
+     "error": null,
+     "ledger": {
+      "ack": 196800,
+      "cpu_busy": [
+       286146,
+       286213,
+       295368
+      ],
+      "data": 1277790,
+      "feedback": 0,
+      "grant": 196920,
+      "idle": 1618442,
+      "request": 210048,
+      "sensing_data": 234752,
+      "window_us": [
+       500000,
+       4000000
+      ]
+     },
+     "status": "ok"
+    },
+    {
+     "cost": 1.3951790439567777,
+     "counts": {
+      "declared_failures": 0,
+      "fast": 0,
+      "frames": 1200,
+      "held_sends": 0,
+      "measurements_duplicate": 0,
+      "measurements_fused": 1200,
+      "measurements_gated": 0,
+      "measurements_late": 0,
+      "missed_ticks": 91,
+      "precise": 1200,
+      "progressive": 0,
+      "refine_dropped": 0,
+      "refine_replaced": 0,
+      "results": 1200,
+      "skipped_cpu": 0,
+      "superseded": 0,
+      "transactions": 1845
+     },
+     "episode": 2,
+     "error": null,
+     "ledger": {
+      "ack": 194400,
+      "cpu_busy": [
+       289256,
+       288054,
+       285421
+      ],
+      "data": 1220296,
+      "feedback": 0,
+      "grant": 194400,
+      "idle": 1683544,
+      "request": 207360,
+      "sensing_data": 235200,
+      "window_us": [
+       500000,
+       4000000
+      ]
+     },
+     "status": "ok"
+    },
+    {
+     "cost": 1.5165075909858274,
+     "counts": {
+      "declared_failures": 0,
+      "fast": 0,
+      "frames": 1200,
+      "held_sends": 0,
+      "measurements_duplicate": 0,
+      "measurements_fused": 1199,
+      "measurements_gated": 0,
+      "measurements_late": 0,
+      "missed_ticks": 102,
+      "precise": 1200,
+      "progressive": 0,
+      "refine_dropped": 0,
+      "refine_replaced": 0,
+      "results": 1200,
+      "skipped_cpu": 0,
+      "superseded": 0,
+      "transactions": 1869
+     },
+     "episode": 3,
+     "error": null,
+     "ledger": {
+      "ack": 197640,
+      "cpu_busy": [
+       289269,
+       282621,
+       296797
+      ],
+      "data": 1247457,
+      "feedback": 0,
+      "grant": 197640,
+      "idle": 1646447,
+      "request": 210816,
+      "sensing_data": 235200,
+      "window_us": [
+       500000,
+       4000000
+      ]
+     },
+     "status": "ok"
+    },
+    {
+     "cost": 0.9934579711735658,
+     "counts": {
+      "declared_failures": 0,
+      "fast": 0,
+      "frames": 1200,
+      "held_sends": 0,
+      "measurements_duplicate": 0,
+      "measurements_fused": 1199,
+      "measurements_gated": 0,
+      "measurements_late": 0,
+      "missed_ticks": 97,
+      "precise": 1200,
+      "progressive": 0,
+      "refine_dropped": 0,
+      "refine_replaced": 0,
+      "results": 1200,
+      "skipped_cpu": 0,
+      "superseded": 0,
+      "transactions": 1882
+     },
+     "episode": 4,
+     "error": null,
+     "ledger": {
+      "ack": 195240,
+      "cpu_busy": [
+       299648,
+       281798,
+       283223
+      ],
+      "data": 1236631,
+      "feedback": 0,
+      "grant": 195240,
+      "idle": 1664633,
+      "request": 208256,
+      "sensing_data": 235200,
+      "window_us": [
+       500000,
+       4000000
+      ]
+     },
+     "status": "ok"
+    },
+    {
+     "cost": 1.050734057556832,
+     "counts": {
+      "declared_failures": 0,
+      "fast": 0,
+      "frames": 1200,
+      "held_sends": 0,
+      "measurements_duplicate": 0,
+      "measurements_fused": 1198,
+      "measurements_gated": 0,
+      "measurements_late": 0,
+      "missed_ticks": 77,
+      "precise": 1200,
+      "progressive": 0,
+      "refine_dropped": 0,
+      "refine_replaced": 0,
+      "results": 1200,
+      "skipped_cpu": 0,
+      "superseded": 0,
+      "transactions": 1863
+     },
+     "episode": 5,
+     "error": null,
+     "ledger": {
+      "ack": 196920,
+      "cpu_busy": [
+       289514,
+       288294,
+       286638
+      ],
+      "data": 1260992,
+      "feedback": 0,
+      "grant": 197032,
+      "idle": 1634880,
+      "request": 210176,
+      "sensing_data": 234752,
+      "window_us": [
+       500000,
+       4000000
+      ]
+     },
+     "status": "ok"
+    },
+    {
+     "cost": 1.4825017202700472,
+     "counts": {
+      "declared_failures": 0,
+      "fast": 0,
+      "frames": 1200,
+      "held_sends": 0,
+      "measurements_duplicate": 0,
+      "measurements_fused": 1200,
+      "measurements_gated": 0,
+      "measurements_late": 0,
+      "missed_ticks": 85,
+      "precise": 1200,
+      "progressive": 0,
+      "refine_dropped": 0,
+      "refine_replaced": 0,
+      "results": 1200,
+      "skipped_cpu": 0,
+      "superseded": 0,
+      "transactions": 1877
+     },
+     "episode": 6,
+     "error": null,
+     "ledger": {
+      "ack": 196440,
+      "cpu_busy": [
+       286550,
+       295378,
+       289327
+      ],
+      "data": 1251138,
+      "feedback": 0,
+      "grant": 196440,
+      "idle": 1646574,
+      "request": 209408,
+      "sensing_data": 235424,
+      "window_us": [
+       500000,
+       4000000
+      ]
+     },
+     "status": "ok"
+    },
+    {
+     "cost": 1.104689786740219,
+     "counts": {
+      "declared_failures": 0,
+      "fast": 0,
+      "frames": 1200,
+      "held_sends": 1,
+      "measurements_duplicate": 0,
+      "measurements_fused": 1199,
+      "measurements_gated": 0,
+      "measurements_late": 0,
+      "missed_ticks": 103,
+      "precise": 1200,
+      "progressive": 0,
+      "refine_dropped": 0,
+      "refine_replaced": 0,
+      "results": 1200,
+      "skipped_cpu": 0,
+      "superseded": 0,
+      "transactions": 1883
+     },
+     "episode": 7,
+     "error": null,
+     "ledger": {
+      "ack": 199080,
+      "cpu_busy": [
+       281556,
+       290147,
+       285098
+      ],
+      "data": 1256262,
+      "feedback": 0,
+      "grant": 199200,
+      "idle": 1632978,
+      "request": 212480,
+      "sensing_data": 234976,
+      "window_us": [
+       500000,
+       4000000
+      ]
+     },
+     "status": "ok"
+    },
+    {
+     "cost": 1.24784204109474,
+     "counts": {
+      "declared_failures": 0,
+      "fast": 0,
+      "frames": 1200,
+      "held_sends": 0,
+      "measurements_duplicate": 0,
+      "measurements_fused": 1198,
+      "measurements_gated": 0,
+      "measurements_late": 0,
+      "missed_ticks": 94,
+      "precise": 1200,
+      "progressive": 0,
+      "refine_dropped": 0,
+      "refine_replaced": 0,
+      "results": 1200,
+      "skipped_cpu": 0,
+      "superseded": 1,
+      "transactions": 1844
+     },
+     "episode": 8,
+     "error": null,
+     "ledger": {
+      "ack": 193560,
+      "cpu_busy": [
+       284379,
+       288091,
+       295780
+      ],
+      "data": 1206916,
+      "feedback": 0,
+      "grant": 193560,
+      "idle": 1699500,
+      "request": 206464,
+      "sensing_data": 234752,
+      "window_us": [
+       500000,
+       4000000
+      ]
+     },
+     "status": "ok"
+    },
+    {
+     "cost": 1.1567547517065455,
+     "counts": {
+      "declared_failures": 0,
+      "fast": 0,
+      "frames": 1200,
+      "held_sends": 1,
+      "measurements_duplicate": 0,
+      "measurements_fused": 1199,
+      "measurements_gated": 0,
+      "measurements_late": 0,
+      "missed_ticks": 87,
+      "precise": 1200,
+      "progressive": 0,
+      "refine_dropped": 0,
+      "refine_replaced": 0,
+      "results": 1200,
+      "skipped_cpu": 0,
+      "superseded": 0,
+      "transactions": 1870
+     },
+     "episode": 9,
+     "error": null,
+     "ledger": {
+      "ack": 195480,
+      "cpu_busy": [
+       282494,
+       282490,
+       282337
+      ],
+      "data": 1230651,
+      "feedback": 0,
+      "grant": 195600,
+      "idle": 1669629,
+      "request": 208640,
+      "sensing_data": 234976,
+      "window_us": [
+       500000,
+       4000000
+      ]
+     },
+     "status": "ok"
+    }
+   ],
+   "equivalent_to": "always_precise",
+   "recorded_passed": true
+  },
+  "uninformative": {
+   "episodes": [
+    {
+     "cost": 1.4336605176192323,
+     "counts": {
+      "declared_failures": 0,
+      "fast": 0,
+      "frames": 1200,
+      "held_sends": 0,
+      "measurements_duplicate": 0,
+      "measurements_fused": 1197,
+      "measurements_gated": 0,
+      "measurements_late": 0,
+      "missed_ticks": 96,
+      "precise": 1200,
+      "progressive": 0,
+      "refine_dropped": 0,
+      "refine_replaced": 0,
+      "results": 1200,
+      "skipped_cpu": 0,
+      "superseded": 0,
+      "transactions": 1889
+     },
+     "episode": 0,
+     "error": null,
+     "ledger": {
+      "ack": 201000,
+      "cpu_busy": [
+       289971,
+       291643,
+       281280
+      ],
+      "data": 1326552,
+      "feedback": 134144,
+      "grant": 201051,
+      "idle": 1422725,
+      "request": 214528,
+      "sensing_data": 234528,
+      "window_us": [
+       500000,
+       4000000
+      ]
+     },
+     "status": "ok"
+    },
+    {
+     "cost": 1.2160016850854427,
+     "counts": {
+      "declared_failures": 0,
+      "fast": 0,
+      "frames": 1200,
+      "held_sends": 0,
+      "measurements_duplicate": 0,
+      "measurements_fused": 1198,
+      "measurements_gated": 0,
+      "measurements_late": 0,
+      "missed_ticks": 98,
+      "precise": 1200,
+      "progressive": 0,
+      "refine_dropped": 0,
+      "refine_replaced": 0,
+      "results": 1200,
+      "skipped_cpu": 0,
+      "superseded": 1,
+      "transactions": 1874
+     },
+     "episode": 1,
+     "error": null,
+     "ledger": {
+      "ack": 196800,
+      "cpu_busy": [
+       286146,
+       286213,
+       295368
+      ],
+      "data": 1277662,
+      "feedback": 134400,
+      "grant": 196920,
+      "idle": 1484170,
+      "request": 210048,
+      "sensing_data": 234752,
+      "window_us": [
+       500000,
+       4000000
+      ]
+     },
+     "status": "ok"
+    },
+    {
+     "cost": 1.4018803443609962,
+     "counts": {
+      "declared_failures": 0,
+      "fast": 0,
+      "frames": 1200,
+      "held_sends": 0,
+      "measurements_duplicate": 0,
+      "measurements_fused": 1200,
+      "measurements_gated": 0,
+      "measurements_late": 0,
+      "missed_ticks": 98,
+      "precise": 1200,
+      "progressive": 0,
+      "refine_dropped": 0,
+      "refine_replaced": 0,
+      "results": 1200,
+      "skipped_cpu": 0,
+      "superseded": 0,
+      "transactions": 1845
+     },
+     "episode": 2,
+     "error": null,
+     "ledger": {
+      "ack": 194400,
+      "cpu_busy": [
+       289256,
+       288054,
+       285421
+      ],
+      "data": 1220296,
+      "feedback": 134400,
+      "grant": 194400,
+      "idle": 1549144,
+      "request": 207360,
+      "sensing_data": 235200,
+      "window_us": [
+       500000,
+       4000000
+      ]
+     },
+     "status": "ok"
+    },
+    {
+     "cost": 1.5181484104166902,
+     "counts": {
+      "declared_failures": 0,
+      "fast": 0,
+      "frames": 1200,
+      "held_sends": 0,
+      "measurements_duplicate": 0,
+      "measurements_fused": 1199,
+      "measurements_gated": 0,
+      "measurements_late": 0,
+      "missed_ticks": 106,
+      "precise": 1200,
+      "progressive": 0,
+      "refine_dropped": 0,
+      "refine_replaced": 0,
+      "results": 1200,
+      "skipped_cpu": 0,
+      "superseded": 0,
+      "transactions": 1869
+     },
+     "episode": 3,
+     "error": null,
+     "ledger": {
+      "ack": 197640,
+      "cpu_busy": [
+       289269,
+       282621,
+       296797
+      ],
+      "data": 1247457,
+      "feedback": 134400,
+      "grant": 197640,
+      "idle": 1512047,
+      "request": 210816,
+      "sensing_data": 235200,
+      "window_us": [
+       500000,
+       4000000
+      ]
+     },
+     "status": "ok"
+    },
+    {
+     "cost": 0.9938890992894952,
+     "counts": {
+      "declared_failures": 0,
+      "fast": 0,
+      "frames": 1200,
+      "held_sends": 0,
+      "measurements_duplicate": 0,
+      "measurements_fused": 1198,
+      "measurements_gated": 0,
+      "measurements_late": 0,
+      "missed_ticks": 98,
+      "precise": 1200,
+      "progressive": 0,
+      "refine_dropped": 0,
+      "refine_replaced": 0,
+      "results": 1200,
+      "skipped_cpu": 0,
+      "superseded": 1,
+      "transactions": 1881
+     },
+     "episode": 4,
+     "error": null,
+     "ledger": {
+      "ack": 195120,
+      "cpu_busy": [
+       299648,
+       281798,
+       283223
+      ],
+      "data": 1236663,
+      "feedback": 134400,
+      "grant": 195120,
+      "idle": 1530569,
+      "request": 208128,
+      "sensing_data": 234976,
+      "window_us": [
+       500000,
+       4000000
+      ]
+     },
+     "status": "ok"
+    },
+    {
+     "cost": 1.0543854527944088,
+     "counts": {
+      "declared_failures": 0,
+      "fast": 0,
+      "frames": 1200,
+      "held_sends": 0,
+      "measurements_duplicate": 0,
+      "measurements_fused": 1198,
+      "measurements_gated": 0,
+      "measurements_late": 0,
+      "missed_ticks": 83,
+      "precise": 1200,
+      "progressive": 0,
+      "refine_dropped": 0,
+      "refine_replaced": 0,
+      "results": 1200,
+      "skipped_cpu": 0,
+      "superseded": 0,
+      "transactions": 1862
+     },
+     "episode": 5,
+     "error": null,
+     "ledger": {
+      "ack": 196800,
+      "cpu_busy": [
+       289514,
+       288294,
+       286638
+      ],
+      "data": 1260840,
+      "feedback": 134400,
+      "grant": 196920,
+      "idle": 1500864,
+      "request": 210176,
+      "sensing_data": 234752,
+      "window_us": [
+       500000,
+       4000000
+      ]
+     },
+     "status": "ok"
+    },
+    {
+     "cost": 1.48455687421665,
+     "counts": {
+      "declared_failures": 0,
+      "fast": 0,
+      "frames": 1200,
+      "held_sends": 0,
+      "measurements_duplicate": 0,
+      "measurements_fused": 1200,
+      "measurements_gated": 0,
+      "measurements_late": 0,
+      "missed_ticks": 88,
+      "precise": 1200,
+      "progressive": 0,
+      "refine_dropped": 0,
+      "refine_replaced": 0,
+      "results": 1200,
+      "skipped_cpu": 0,
+      "superseded": 0,
+      "transactions": 1877
+     },
+     "episode": 6,
+     "error": null,
+     "ledger": {
+      "ack": 196440,
+      "cpu_busy": [
+       286550,
+       295378,
+       289327
+      ],
+      "data": 1251266,
+      "feedback": 134400,
+      "grant": 196440,
+      "idle": 1512046,
+      "request": 209408,
+      "sensing_data": 235424,
+      "window_us": [
+       500000,
+       4000000
+      ]
+     },
+     "status": "ok"
+    },
+    {
+     "cost": 1.1071460004829594,
+     "counts": {
+      "declared_failures": 0,
+      "fast": 0,
+      "frames": 1200,
+      "held_sends": 0,
+      "measurements_duplicate": 0,
+      "measurements_fused": 1198,
+      "measurements_gated": 0,
+      "measurements_late": 0,
+      "missed_ticks": 103,
+      "precise": 1200,
+      "progressive": 0,
+      "refine_dropped": 0,
+      "refine_replaced": 0,
+      "results": 1200,
+      "skipped_cpu": 0,
+      "superseded": 1,
+      "transactions": 1882
+     },
+     "episode": 7,
+     "error": null,
+     "ledger": {
+      "ack": 198960,
+      "cpu_busy": [
+       281556,
+       290147,
+       285098
+      ],
+      "data": 1255910,
+      "feedback": 134400,
+      "grant": 199080,
+      "idle": 1499298,
+      "request": 212352,
+      "sensing_data": 234752,
+      "window_us": [
+       500000,
+       4000000
+      ]
+     },
+     "status": "ok"
+    },
+    {
+     "cost": 1.2481882558961388,
+     "counts": {
+      "declared_failures": 0,
+      "fast": 0,
+      "frames": 1200,
+      "held_sends": 0,
+      "measurements_duplicate": 0,
+      "measurements_fused": 1198,
+      "measurements_gated": 0,
+      "measurements_late": 0,
+      "missed_ticks": 95,
+      "precise": 1200,
+      "progressive": 0,
+      "refine_dropped": 0,
+      "refine_replaced": 0,
+      "results": 1200,
+      "skipped_cpu": 0,
+      "superseded": 1,
+      "transactions": 1844
+     },
+     "episode": 8,
+     "error": null,
+     "ledger": {
+      "ack": 193560,
+      "cpu_busy": [
+       284379,
+       288091,
+       295780
+      ],
+      "data": 1206788,
+      "feedback": 134400,
+      "grant": 193560,
+      "idle": 1565228,
+      "request": 206464,
+      "sensing_data": 234752,
+      "window_us": [
+       500000,
+       4000000
+      ]
+     },
+     "status": "ok"
+    },
+    {
+     "cost": 1.1590392132916145,
+     "counts": {
+      "declared_failures": 0,
+      "fast": 0,
+      "frames": 1200,
+      "held_sends": 0,
+      "measurements_duplicate": 0,
+      "measurements_fused": 1198,
+      "measurements_gated": 0,
+      "measurements_late": 0,
+      "missed_ticks": 93,
+      "precise": 1200,
+      "progressive": 0,
+      "refine_dropped": 0,
+      "refine_replaced": 0,
+      "results": 1200,
+      "skipped_cpu": 0,
+      "superseded": 1,
+      "transactions": 1869
+     },
+     "episode": 9,
+     "error": null,
+     "ledger": {
+      "ack": 195360,
+      "cpu_busy": [
+       282494,
+       282490,
+       282337
+      ],
+      "data": 1230427,
+      "feedback": 134400,
+      "grant": 195480,
+      "idle": 1535821,
+      "request": 208512,
+      "sensing_data": 234752,
+      "window_us": [
+       500000,
+       4000000
+      ]
+     },
+     "status": "ok"
+    }
+   ],
+   "equivalent_to": "quantized",
+   "recorded_passed": true
+  }
+ },
+ "source_sha256": "296200ae34d75611d01284691e72b6559b5f126e77ceeaa3f3872d9fe8214b6c",
+ "wall_s": 8.08437260001665
+}

@@ -1,0 +1,784 @@
+{
+ "analysis_entry": [
+  "python -B tools/run_study2_revision.py heldout",
+  "python -B tools/run_study2_revision.py analyze",
+  "python -B tools/run_study2_revision.py tables",
+  "python -B tools/run_study2_revision.py figures"
+ ],
+ "baseline": {
+  "feedback": "silent",
+  "margin_us": 0,
+  "name": "r0_silent",
+  "oracle": false,
+  "policy": {
+   "alpha": 0.5,
+   "high": "precise",
+   "kind": "history",
+   "low": "fast",
+   "threshold": 0
+  },
+  "progressive": false,
+  "thresholds_us": []
+ },
+ "budget": {
+  "candidates": 12,
+  "policy_episodes": 400,
+  "tuning_episodes": 60,
+  "verify_episodes": 10
+ },
+ "conditions": [
+  "slow_cpu",
+  "poisson"
+ ],
+ "configs": {
+  "poisson": {
+   "control_max_mm_s2": 3000.0,
+   "control_ref_mm_s2": 500.0,
+   "cpu_scale": 1.0,
+   "defocus_px": 0.5,
+   "disturbance_mm_s2": 400.0,
+   "disturbance_rho": 0.95,
+   "exposure_s": 0.002,
+   "feedback_bytes": 1,
+   "feedback_lead_us": 1000,
+   "gap_mm": 1500.0,
+   "gate_sigmas": 5.0,
+   "groups": 3,
+   "header_bytes": 10,
+   "light_mix": [
+    [
+     "dark",
+     0.15
+    ],
+    [
+     "dim",
+     0.25
+    ],
+    [
+     "normal",
+     0.4
+    ],
+    [
+     "bright",
+     0.2
+    ]
+   ],
+   "noisy_share": 0.5,
+   "overhead_us": 40,
+   "period_us": 10000,
+   "rate_bits_per_us": 1,
+   "request_bytes": 1,
+   "speed_mm_s": 500.0,
+   "takt_gains": [
+    1.0,
+    2.0
+   ],
+   "ticks": 400,
+   "tol_position_mm": 10.0,
+   "tol_speed_mm_s": 20.0,
+   "traffic": {
+    "kind": "poisson",
+    "load": 0.35,
+    "off_ms": 75.0,
+    "on_ms": 25.0,
+    "payload_max": 300,
+    "payload_min": 100,
+    "stations": 4
+   },
+   "warmup_ticks": 50,
+   "window_us": 300000,
+   "zone_mm": [
+    400.0,
+    1200.0
+   ]
+  },
+  "slow_cpu": {
+   "control_max_mm_s2": 3000.0,
+   "control_ref_mm_s2": 500.0,
+   "cpu_scale": 8.0,
+   "defocus_px": 0.5,
+   "disturbance_mm_s2": 400.0,
+   "disturbance_rho": 0.95,
+   "exposure_s": 0.002,
+   "feedback_bytes": 1,
+   "feedback_lead_us": 1000,
+   "gap_mm": 1500.0,
+   "gate_sigmas": 5.0,
+   "groups": 3,
+   "header_bytes": 10,
+   "light_mix": [
+    [
+     "dark",
+     0.15
+    ],
+    [
+     "dim",
+     0.25
+    ],
+    [
+     "normal",
+     0.4
+    ],
+    [
+     "bright",
+     0.2
+    ]
+   ],
+   "noisy_share": 0.5,
+   "overhead_us": 40,
+   "period_us": 10000,
+   "rate_bits_per_us": 1,
+   "request_bytes": 1,
+   "speed_mm_s": 500.0,
+   "takt_gains": [
+    1.0,
+    2.0
+   ],
+   "ticks": 400,
+   "tol_position_mm": 10.0,
+   "tol_speed_mm_s": 20.0,
+   "traffic": {
+    "kind": "poisson",
+    "load": 0.35,
+    "off_ms": 75.0,
+    "on_ms": 25.0,
+    "payload_max": 300,
+    "payload_min": 100,
+    "stations": 4
+   },
+   "warmup_ticks": 50,
+   "window_us": 300000,
+   "zone_mm": [
+    400.0,
+    1200.0
+   ]
+  }
+ },
+ "contrasts": [
+  [
+   "history_silent",
+   "always_precise",
+   "legal-history rule vs always precise"
+  ],
+  [
+   "history_uninformative",
+   "always_precise",
+   "equal-length empty broadcast vs always precise"
+  ],
+  [
+   "history_quantized",
+   "always_precise",
+   "paid quantized feedback vs always precise"
+  ],
+  [
+   "history_quantized",
+   "history_silent",
+   "net gain of paid feedback over the legal-history rule"
+  ],
+  [
+   "history_quantized",
+   "history_uninformative",
+   "content gain at equal airtime, features and budget"
+  ],
+  [
+   "history_uninformative",
+   "history_silent",
+   "what the broadcast costs, each with its own selected table"
+  ],
+  [
+   "history_free_q",
+   "history_silent",
+   "diagnostic: the free true-backlog class over the legal-history rule"
+  ]
+ ],
+ "control_condition": "poisson",
+ "decision": "docs/decisions/0005-history-information.md",
+ "definitions": {
+  "coarse_strata": "group x smoothed grant delay below or at least 700 us: the frozen strata with the light level merged out. Design A drew one branch per fine cell and episode, so an episode's estimated sum over a coarse cell is the sum over its fine cells of opportunities times D, and the ratio over episodes estimates the coarse mean with the episode as the unit",
+  "failures": "a run that raises or yields no finite cost is kept as a failed record and makes its condition incomplete, as in the frozen protocol",
+  "families": "four families of equal budget read the legal history key, a rule going fast exactly at the first k keys ranked by their calibration mean D (most favourable to fast first), k = 0..11; the quantized family adds the broadcast symbol to the key (ranked with the registered backlog at the decision in its place, since the calibration baselines broadcast nothing), the uninformative family pays the same airtime for a constant symbol, and the free-queue family is a diagnostic. The candidate with the lowest mean J over calibration episodes 0..59 is selected",
+  "fixed_prefix_redraw": "the frozen full-history construction redraws the unseen world after the leader's latest registration while keeping its view and history and a fixed extra world state Z: the hidden past, the zone maps, the other groups' earlier frames and every disturbance up to the decision. Its statuses are detections of this procedure under that Z. E[D | H, Q] for the legal history H alone integrates Z over its conditional law given H and Q, which no redraw here samples: the natural rate at which the hidden queue overturns the expected ranking given H is not identified",
+  "impact": "direct: recomputed from the frozen records by the corrected analysis entry. Implementation fix: rerun of the same frozen design with corrected code. New held-out sample: a comparison frozen here and run on episodes no earlier stage used",
+  "information_contract": "decision 0005: at a routing decision the leader knows its identity (its group), its clock, the history it has received or produced (its grant delays, feedback symbols, grants, acknowledgements and transaction state), its processor backlog and whether the current image is dark. The simulated light level of a non-dark image is augmented information: the frozen strata and table rules read it, the revision's rules do not",
+  "policies": "selected rules run whole held-out episodes 0..399 of namespace study002-revision, every broadcast charged, paired by scenario with always precise, which runs the frozen baseline. A rule whose signature an earlier rule has is run on episodes 0..9 and reused if every outcome is identical; the verification keeps the outcomes",
+  "policy_verdicts": "a paired contrast J(reference) - J(rule) is practically equivalent when its 95% t interval lies within (-0.05, 0.05), a gain when its lower bound exceeds 0, a loss when its upper bound is below 0, inconclusive otherwise",
+  "redraw_correction": "the corrected redraw restarts the background stream at T + 1 us, where T is the last kept microsecond, and records arrivals at int(t); the frozen redraw restarted at T and moved arrivals before T + 1 to T + 1, doubling the first new microsecond's probability. The stage reruns the frozen design: the same namespace, decisions, keys, quotas, cap and batches"
+ },
+ "design": {
+  "alpha": 0.05,
+  "classes": [
+   "low",
+   "high"
+  ],
+  "full_history": {
+   "accepted": 24,
+   "batch": 24,
+   "cap": 96,
+   "min_draws": 8,
+   "quota": 12,
+   "salt": "full-history"
+  },
+  "min_units": 10,
+  "spec": {
+   "cuts": {
+    "smoothed_delay_us": [
+     700
+    ]
+   },
+   "group": true,
+   "light": true
+  },
+  "tau": 0.06,
+  "threshold_us": 1000,
+  "tuning": {
+   "candidates": 12,
+   "episodes": 60
+  },
+  "window": 10
+ },
+ "families": [
+  {
+   "diagnostic": false,
+   "feedback": "silent",
+   "name": "history_silent",
+   "oracle": false,
+   "reads": "the legal history key; no broadcast",
+   "split": "",
+   "thresholds_us": []
+  },
+  {
+   "diagnostic": false,
+   "feedback": "uninformative",
+   "name": "history_uninformative",
+   "oracle": false,
+   "reads": "the legal history key while the arbiter broadcasts before every sample a constant symbol of the quantized broadcast's length, charged on the channel: the paid broadcast's airtime without its content",
+   "split": "",
+   "thresholds_us": []
+  },
+  {
+   "diagnostic": false,
+   "feedback": "quantized",
+   "name": "history_quantized",
+   "oracle": false,
+   "reads": "the legal history key and the latest broadcast symbol: whether the registered remaining airtime is at least 1000 us when the broadcast starts, charged on the channel",
+   "split": "symbol",
+   "thresholds_us": [
+    1000
+   ]
+  },
+  {
+   "diagnostic": true,
+   "feedback": "silent",
+   "name": "history_free_q",
+   "oracle": true,
+   "reads": "the legal history key and the true backlog class at the decision at no airtime; a diagnostic of this family, not an upper bound",
+   "split": "queue",
+   "thresholds_us": []
+  }
+ ],
+ "frozen_at_utc": "2026-12-08T21:18:52Z",
+ "history_cuts": [
+  [
+   "smoothed_delay_us",
+   [
+    700.0
+   ]
+  ],
+  [
+   "last_delay_us",
+   [
+    300.0
+   ]
+  ],
+  [
+   "outstanding",
+   [
+    1.0
+   ]
+  ],
+  [
+   "since_ack_us",
+   [
+    3000.0
+   ]
+  ]
+ ],
+ "inputs": {
+  "audit_sha256": {
+   "poisson_policy_verification.json": "36df0de2418920feef9104622b77138333a85c6105502428939ccdde38f15db4",
+   "slow_cpu_policy_verification.json": "0d928c2b464ce8d8860206daee84e3954d08483d2ad6d986bbb8aeb5381b79d9"
+  },
+  "calibration_sha256": {
+   "poisson.json": "ceb0975e9edbfdc79c2e2590bf25bfd9f0fdb68d094e644f72625e0d1abd09a2",
+   "slow_cpu.json": "90788432fd6ae76aaf26973d76a6dabe2851b921ffa8655b47f2e7485a804eb3"
+  },
+  "original_source_sha256": "296200ae34d75611d01284691e72b6559b5f126e77ceeaa3f3872d9fe8214b6c",
+  "profile_sha256": "c7c7112756413b8f8b8274fa24317cc4dabd1b7adfd03431084aba673abd70b7",
+  "profile_version": "1a3390eace8b548a",
+  "source_commit": "6968b28a34fff8e4ef9f4197675f825f6aedcf78",
+  "source_sha256": "c66b7537b26a0e11a81a98d1d2ebf02c43d15f921c7f443e57de4fd197a3a892",
+  "study_001_protocol_sha256": "db5cb126f9392afb2325cffee90bbabdec5d84522c7ceebd2473dbb0e5165b6c",
+  "tuning_sha256": "962021454c6dc32598a1cea749d4a0440f9d2b761b84bd1151e7eb0821b31b50"
+ },
+ "main_condition": "slow_cpu",
+ "metric": {
+  "delta_J": 0.05,
+  "name": "J"
+ },
+ "original_protocol_sha256": "c61104ad3eb117ff10e7174c4ee26fce1a8af2e7435cbdbf765492ff10349c01",
+ "part": "revision",
+ "policies": {
+  "poisson": {
+   "history_free_q": {
+    "diagnostic": true,
+    "fast_keys": [],
+    "k": 0,
+    "method": {
+     "feedback": "silent",
+     "margin_us": 0,
+     "name": "history_free_q_0",
+     "oracle": true,
+     "policy": {
+      "alpha": 0.5,
+      "fast_keys": [],
+      "high": "precise",
+      "history_cuts": [
+       [
+        "smoothed_delay_us",
+        [
+         700.0
+        ]
+       ],
+       [
+        "last_delay_us",
+        [
+         300.0
+        ]
+       ],
+       [
+        "outstanding",
+        [
+         1.0
+        ]
+       ],
+       [
+        "since_ack_us",
+        [
+         3000.0
+        ]
+       ]
+      ],
+      "kind": "history_table",
+      "low": "fast",
+      "split": "queue",
+      "threshold": 1000.0
+     },
+     "progressive": false,
+     "thresholds_us": []
+    },
+    "tuning_mean_J": 1.3224988063235117
+   },
+   "history_quantized": {
+    "diagnostic": false,
+    "fast_keys": [],
+    "k": 0,
+    "method": {
+     "feedback": "quantized",
+     "margin_us": 0,
+     "name": "history_quantized_0",
+     "oracle": false,
+     "policy": {
+      "alpha": 0.5,
+      "fast_keys": [],
+      "high": "precise",
+      "history_cuts": [
+       [
+        "smoothed_delay_us",
+        [
+         700.0
+        ]
+       ],
+       [
+        "last_delay_us",
+        [
+         300.0
+        ]
+       ],
+       [
+        "outstanding",
+        [
+         1.0
+        ]
+       ],
+       [
+        "since_ack_us",
+        [
+         3000.0
+        ]
+       ]
+      ],
+      "kind": "history_table",
+      "low": "fast",
+      "split": "symbol",
+      "threshold": 0.0
+     },
+     "progressive": false,
+     "thresholds_us": [
+      1000
+     ]
+    },
+    "tuning_mean_J": 1.3253869677227343
+   },
+   "history_silent": {
+    "diagnostic": false,
+    "fast_keys": [],
+    "k": 0,
+    "method": {
+     "feedback": "silent",
+     "margin_us": 0,
+     "name": "history_silent_0",
+     "oracle": false,
+     "policy": {
+      "alpha": 0.5,
+      "fast_keys": [],
+      "high": "precise",
+      "history_cuts": [
+       [
+        "smoothed_delay_us",
+        [
+         700.0
+        ]
+       ],
+       [
+        "last_delay_us",
+        [
+         300.0
+        ]
+       ],
+       [
+        "outstanding",
+        [
+         1.0
+        ]
+       ],
+       [
+        "since_ack_us",
+        [
+         3000.0
+        ]
+       ]
+      ],
+      "kind": "history_table",
+      "low": "fast",
+      "split": "",
+      "threshold": 0.0
+     },
+     "progressive": false,
+     "thresholds_us": []
+    },
+    "tuning_mean_J": 1.3224988063235117
+   },
+   "history_uninformative": {
+    "diagnostic": false,
+    "fast_keys": [],
+    "k": 0,
+    "method": {
+     "feedback": "uninformative",
+     "margin_us": 0,
+     "name": "history_uninformative_0",
+     "oracle": false,
+     "policy": {
+      "alpha": 0.5,
+      "fast_keys": [],
+      "high": "precise",
+      "history_cuts": [
+       [
+        "smoothed_delay_us",
+        [
+         700.0
+        ]
+       ],
+       [
+        "last_delay_us",
+        [
+         300.0
+        ]
+       ],
+       [
+        "outstanding",
+        [
+         1.0
+        ]
+       ],
+       [
+        "since_ack_us",
+        [
+         3000.0
+        ]
+       ]
+      ],
+      "kind": "history_table",
+      "low": "fast",
+      "split": "",
+      "threshold": 0.0
+     },
+     "progressive": false,
+     "thresholds_us": []
+    },
+    "tuning_mean_J": 1.3253869677227343
+   }
+  },
+  "slow_cpu": {
+   "history_free_q": {
+    "diagnostic": true,
+    "fast_keys": [],
+    "k": 0,
+    "method": {
+     "feedback": "silent",
+     "margin_us": 0,
+     "name": "history_free_q_0",
+     "oracle": true,
+     "policy": {
+      "alpha": 0.5,
+      "fast_keys": [],
+      "high": "precise",
+      "history_cuts": [
+       [
+        "smoothed_delay_us",
+        [
+         700.0
+        ]
+       ],
+       [
+        "last_delay_us",
+        [
+         300.0
+        ]
+       ],
+       [
+        "outstanding",
+        [
+         1.0
+        ]
+       ],
+       [
+        "since_ack_us",
+        [
+         3000.0
+        ]
+       ]
+      ],
+      "kind": "history_table",
+      "low": "fast",
+      "split": "queue",
+      "threshold": 1000.0
+     },
+     "progressive": false,
+     "thresholds_us": []
+    },
+    "tuning_mean_J": 1.4926050262392967
+   },
+   "history_quantized": {
+    "diagnostic": false,
+    "fast_keys": [],
+    "k": 0,
+    "method": {
+     "feedback": "quantized",
+     "margin_us": 0,
+     "name": "history_quantized_0",
+     "oracle": false,
+     "policy": {
+      "alpha": 0.5,
+      "fast_keys": [],
+      "high": "precise",
+      "history_cuts": [
+       [
+        "smoothed_delay_us",
+        [
+         700.0
+        ]
+       ],
+       [
+        "last_delay_us",
+        [
+         300.0
+        ]
+       ],
+       [
+        "outstanding",
+        [
+         1.0
+        ]
+       ],
+       [
+        "since_ack_us",
+        [
+         3000.0
+        ]
+       ]
+      ],
+      "kind": "history_table",
+      "low": "fast",
+      "split": "symbol",
+      "threshold": 0.0
+     },
+     "progressive": false,
+     "thresholds_us": [
+      1000
+     ]
+    },
+    "tuning_mean_J": 1.4954660969593998
+   },
+   "history_silent": {
+    "diagnostic": false,
+    "fast_keys": [],
+    "k": 0,
+    "method": {
+     "feedback": "silent",
+     "margin_us": 0,
+     "name": "history_silent_0",
+     "oracle": false,
+     "policy": {
+      "alpha": 0.5,
+      "fast_keys": [],
+      "high": "precise",
+      "history_cuts": [
+       [
+        "smoothed_delay_us",
+        [
+         700.0
+        ]
+       ],
+       [
+        "last_delay_us",
+        [
+         300.0
+        ]
+       ],
+       [
+        "outstanding",
+        [
+         1.0
+        ]
+       ],
+       [
+        "since_ack_us",
+        [
+         3000.0
+        ]
+       ]
+      ],
+      "kind": "history_table",
+      "low": "fast",
+      "split": "",
+      "threshold": 0.0
+     },
+     "progressive": false,
+     "thresholds_us": []
+    },
+    "tuning_mean_J": 1.4926050262392967
+   },
+   "history_uninformative": {
+    "diagnostic": false,
+    "fast_keys": [],
+    "k": 0,
+    "method": {
+     "feedback": "uninformative",
+     "margin_us": 0,
+     "name": "history_uninformative_0",
+     "oracle": false,
+     "policy": {
+      "alpha": 0.5,
+      "fast_keys": [],
+      "high": "precise",
+      "history_cuts": [
+       [
+        "smoothed_delay_us",
+        [
+         700.0
+        ]
+       ],
+       [
+        "last_delay_us",
+        [
+         300.0
+        ]
+       ],
+       [
+        "outstanding",
+        [
+         1.0
+        ]
+       ],
+       [
+        "since_ack_us",
+        [
+         3000.0
+        ]
+       ]
+      ],
+      "kind": "history_table",
+      "low": "fast",
+      "split": "",
+      "threshold": 0.0
+     },
+     "progressive": false,
+     "thresholds_us": []
+    },
+    "tuning_mean_J": 1.4954660969593998
+   }
+  }
+ },
+ "resources": {
+  "heldout_wall_estimate_s": 2953.8447711499857,
+  "memory_limit_mb": 4096,
+  "planned_runs": {
+   "poisson": {
+    "policy_runs_at_most": 1200,
+    "redraw_runs_about": 12063
+   },
+   "slow_cpu": {
+    "policy_runs_at_most": 1200,
+    "redraw_runs_about": 13790
+   }
+  },
+  "tuning_per_run_wall_s": 2.4050198127082694,
+  "workers": 12
+ },
+ "review": "docs/reviews/STUDY-002-evidence.md",
+ "rule_order": {
+  "poisson": [
+   "history_silent",
+   "history_uninformative",
+   "history_quantized",
+   "history_free_q"
+  ],
+  "slow_cpu": [
+   "history_silent",
+   "history_uninformative",
+   "history_quantized",
+   "history_free_q"
+  ]
+ },
+ "schema_version": 1,
+ "stages": {
+  "full-history": {
+   "episodes": [
+    0,
+    120
+   ],
+   "namespace": "study002-heldout",
+   "what": "the frozen fixed-prefix redraw rerun with the corrected code"
+  },
+  "policies": {
+   "episodes": [
+    0,
+    400
+   ],
+   "namespace": "study002-revision",
+   "verify_episodes": 10,
+   "what": "the rule families under the routing contract on new held-out episodes"
+  }
+ },
+ "study": "STUDY-002"
+}

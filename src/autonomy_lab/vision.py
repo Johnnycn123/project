@@ -29,6 +29,8 @@ import struct
 from dataclasses import dataclass
 from operator import itemgetter
 
+from .numeric import ordered_sum
+
 PERIOD_MM = 32.0
 PIXEL_MM = 0.5
 WIDTH = 320
@@ -51,7 +53,7 @@ PATH_CODES = {"fast": 1, "precise": 2, "refine": 3}
 def _noise_table(size: int = 4096) -> tuple[float, ...]:
     # Irwin-Hall sums of twelve uniforms: unit variance, built with exact arithmetic only.
     draw = random.Random(0x5EED).random
-    return tuple(sum(draw() for _ in range(12)) - 6.0 for _ in range(size))
+    return tuple(ordered_sum(draw() for _ in range(12)) - 6.0 for _ in range(size))
 
 
 NOISE = _noise_table()
@@ -142,7 +144,7 @@ def _mean_phase(phases: list[float]) -> float:
     """Average of clustered phases on the circle, by offsets from a reference refined once."""
     reference = phases[0]
     for _ in range(2):
-        reference = (reference + sum(_offset(p, reference) for p in phases) / len(phases)) % PERIOD_MM
+        reference = (reference + ordered_sum(_offset(p, reference) for p in phases) / len(phases)) % PERIOD_MM
     return reference
 
 
