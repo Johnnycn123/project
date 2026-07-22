@@ -9,7 +9,7 @@ entry, which compares them with the source rule's committed records. The source'
 Run it from the root of a checkout of the freeze commit, whose package it imports, with Python 3.10 as the
 stage used:
 
-    git worktree add --detach ../project-study-002-frozen 175cce8dfb875ce18d9b51f03caaee995f106ca5
+    git worktree add --detach ../project-study-002-frozen ffcde623e49915e9e79c2db6a693acd4c8a9c474
     cd ../project-study-002-frozen
     python -B <this repository>/studies/study_002/revision/audit_verification.py \
         --heldout <this repository>/studies/study_002/heldout --out <this repository>/studies/study_002/revision/audit
