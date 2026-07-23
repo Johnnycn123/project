@@ -8,6 +8,16 @@ Stages, in order, and where their evidence goes (``studies/study_003``):
   ``sensing/selection.json``) and writes the working point's replay profile (``sensing/profile.json``).
 * ``opportunity`` runs the plan's candidate conditions with always progressive on the working point and keeps
   only sensing and opportunity statistics; the plan's rule picks the main condition (``opportunity.json``).
+* ``rank`` runs each cell's fixed anchors on the ranking episodes, records the best one and forces the other
+  actions at sampled decisions to rank the legal history keys (``calibration/rank.json.gz``); ``tune`` evaluates
+  every cell's equal-budget family on the tuning episodes (``calibration/tuning.json.gz``); ``pilot`` runs the
+  selected rules and the references on fresh episodes to fix the held-out sample size
+  (``calibration/pilot.json.gz``).
+* ``dry-run`` rehearses the held-out stage and its analysis on spare episodes; ``freeze`` writes
+  ``protocol.json``, which must be committed before ``heldout`` runs the frozen arms (``heldout/``).
+
+The stages before the frozen protocol, and the held-out runs, are tied by the run digest: the package source
+without the analysis-only modules (``study3_analysis``, ``svgplot``), which cannot change a run.
 
 Wall-clock measurements are local software evidence; closed-loop results are virtual time. Every random stream
 is derived from its namespace path with SHA-256, as in STUDY-001 and STUDY-002.
@@ -18,6 +28,9 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import platform
+import uuid
+from datetime import datetime, timezone
 import math
 import multiprocessing
 import random
@@ -34,8 +47,8 @@ from .conditional import eligibility, local_view, window_cost
 from .enumeration import Action
 from .fleet import Method, Policy, make_scenario, run_episode
 from .numeric import ordered_sum
-from .study import (BASE, _peak_memory_mb, condition_config, config_from_dict, config_to_dict, method_from_dict,
-                    read_json, sha256_file, source_digest, unchanged, write_json)
+from .study import (BASE, _peak_memory_mb, condition_config, config_from_dict, config_to_dict, digest,
+                    method_from_dict, read_json, sha256_file, source_digest, write_json)
 
 STUDY_DIR = Path("studies") / "study_003"
 SENSING_DIR = STUDY_DIR / "sensing"
@@ -49,6 +62,10 @@ ANCHOR_PROFILE_PATH = Path("studies") / "study_001" / "calibration" / "profile.j
 RANK_PATH = STUDY_DIR / "calibration" / "rank.json.gz"
 TUNING_PATH = STUDY_DIR / "calibration" / "tuning.json.gz"
 PILOT_PATH = STUDY_DIR / "calibration" / "pilot.json.gz"
+PROTOCOL_PATH = STUDY_DIR / "protocol.json"
+HELDOUT_DIR = STUDY_DIR / "heldout"
+RUNS_DIR = Path("runs") / "study_003"
+PROFILES = {"ladder": str(PROFILE_PATH), "anchor": str(ANCHOR_PROFILE_PATH)}
 
 
 def git(*arguments: str) -> str:
@@ -60,6 +77,27 @@ def committed(*paths: Path) -> bool:
     names = [str(p) for p in paths]
     tracked = git("ls-files", "--", *names).splitlines()
     return len(tracked) == len(names) and not git("status", "--porcelain", "--", *names)
+
+
+ANALYSIS_ONLY = ("study3_analysis.py", "svgplot.py")
+
+
+def run_digest(directory: Path | None = None) -> str:
+    """SHA-256 over the package's Python files that can change a run: every module but the analysis-only ones,
+    by name and content with LF line ends, as ``study.source_digest`` computes it."""
+    directory = Path(__file__).resolve().parent if directory is None else Path(directory)
+    hasher = hashlib.sha256()
+    for path in sorted(directory.glob("*.py")):
+        if path.name in ANALYSIS_ONLY:
+            continue
+        hasher.update(path.name.encode("utf-8") + b"\0")
+        hasher.update(path.read_bytes().replace(b"\r\n", b"\n") + b"\0")
+    return hasher.hexdigest()
+
+
+def run_unchanged(digest: str) -> None:
+    if run_digest() != digest:
+        raise ValueError("the code that runs episodes changed while the stage was executing; run it again")
 
 
 # --- sensing ---------------------------------------------------------------------------------------------
@@ -430,7 +468,7 @@ def rank_cell(cell: str, base: str, rows: list[dict]) -> list[dict]:
 
 
 def command_rank(args: argparse.Namespace) -> int:
-    source, started = source_digest(), time.perf_counter()
+    source, started = run_digest(), time.perf_counter()
     main = main_condition()
     config, namespace = main["config"], NAMESPACES["rank"]
     config_dict = config_to_dict(config)
@@ -485,7 +523,7 @@ def command_rank(args: argparse.Namespace) -> int:
         print(f"{cell:24s} base {base:11s} anchors {({a: round(m, 4) for a, m in means.items()})} "
               f"{len(rows)} branches, top {[(x['key'], x['alternative'], round(x['mean_D'], 4)) for x in document['cells'][cell]['ranking'][:3]]}",
               flush=True)
-    unchanged(source)
+    run_unchanged(source)
     document.update(runs=runs, wall_s=time.perf_counter() - started, workers=args.workers)
     digest = lp.write_gz(Path(args.out), document)
     print(f"ranked {runs} runs in {document['wall_s']:.0f} s -> {args.out} (content sha256 {digest[:16]})")
@@ -537,7 +575,7 @@ def capability(cell: str, entry: dict, groups: int) -> dict:
 
 
 def command_tune(args: argparse.Namespace) -> int:
-    source, started = source_digest(), time.perf_counter()
+    source, started = run_digest(), time.perf_counter()
     rank = lp.read_gz(Path(args.rank))
     if rank["source_sha256"] != source:
         raise SystemExit("the code changed since ranking; rank again before tuning")
@@ -549,7 +587,7 @@ def command_tune(args: argparse.Namespace) -> int:
                    keep=["cost", "ledger", "counts", "diagnostics"], diagnose=True)
              for cell in CELLS for entry in families[cell] for e in episodes]
     runs = {tuple(r["key"]): r for r in run_pool(tasks, args.workers, {"ladder": str(PROFILE_PATH)})}
-    unchanged(source)
+    run_unchanged(source)
     document = {"condition": {k: v for k, v in main.items() if k != "config"}, "namespace": namespace,
                 "episodes": episodes, "budget": BUDGET, "history_cuts": HISTORY_CUTS, "infos": INFOS,
                 "action_sets": ACTION_SETS, "source_sha256": source, "rank_sha256": sha256_file(Path(args.rank)),
@@ -577,6 +615,309 @@ def command_tune(args: argparse.Namespace) -> int:
     document.update(runs=len(tasks), wall_s=time.perf_counter() - started, workers=args.workers)
     digest = lp.write_gz(Path(args.out), document)
     print(f"tuned {len(tasks)} runs in {document['wall_s']:.0f} s -> {args.out} (content sha256 {digest[:16]})")
+    return 0
+
+
+# --- arms, contrasts and the pilot -------------------------------------------------------------------------
+
+# Paired episode contrasts J(first) - J(second): positive favours the second arm.
+PRIMARY = [["V_exclusive", "exclusive-silent", "exclusive-quantized"],
+           ["V_progressive", "progressive-silent", "progressive-quantized"]]
+SECONDARY = [
+    ["content_exclusive", "exclusive-null", "exclusive-quantized"],
+    ["occupancy_exclusive", "exclusive-silent", "exclusive-null"],
+    ["content_progressive", "progressive-null", "progressive-quantized"],
+    ["occupancy_progressive", "progressive-silent", "progressive-null"],
+    ["free_value_exclusive", "exclusive-silent", "exclusive-free"],
+    ["free_value_progressive", "progressive-silent", "progressive-free"],
+    ["refinement_silent", "exclusive-silent", "progressive-silent"],
+    ["refinement_quantized", "exclusive-quantized", "progressive-quantized"],
+    ["silent_rule_vs_always_precise", "always_precise", "exclusive-silent"],
+    ["progressive_rule_vs_always_progressive", "always_progressive", "progressive-silent"],
+    ["anchor_vs_working_point", "anchor_precise", "always_precise"],
+]
+ARMS = CELLS + list(REFERENCES)
+
+
+def arm_specs(tuning: dict, main: dict) -> dict:
+    """arm -> its method and profile: every cell's selected candidate, then the references."""
+    arms = {}
+    for cell in CELLS:
+        entry = tuning["cells"][cell]
+        arms[cell] = {"method": entry["candidates"][entry["selected"]]["method"], "profile": "ladder",
+                      "candidate": entry["selected"]}
+    for name, spec in REFERENCES.items():
+        method = cell_method(spec["cell"], anchor_policy(spec["action"]), main["thresholds_us"])
+        method["name"] = name
+        arms[name] = {"method": method, "profile": spec["profile"], "candidate": None}
+    return arms
+
+
+def contrast_values(costs: dict, episodes: list) -> dict:
+    """Every contrast's paired values over ``episodes``; I = V_exclusive - V_progressive per episode."""
+    out = {}
+    for name, first, second in PRIMARY + SECONDARY:
+        out[name] = [costs[first][e] - costs[second][e] for e in episodes]
+    out["I"] = [a - b for a, b in zip(out["V_exclusive"], out["V_progressive"])]
+    return out
+
+
+def episodes_needed(sds: dict) -> dict:
+    """The smallest n whose Bonferroni-adjusted t half-width reaches the target for each primary spread."""
+    rule = SAMPLE_SIZE
+    needed = {name: stats.episodes_for_half_width(max(sd, 1e-9), rule["target_half_width"], rule["level"],
+                                                  cap=rule["max"]) for name, sd in sds.items()}
+    return {"by_contrast": needed, "episodes": max([rule["min"], *needed.values()])}
+
+
+def command_pilot(args: argparse.Namespace) -> int:
+    source, started = run_digest(), time.perf_counter()
+    tuning = lp.read_gz(Path(args.tuning))
+    if tuning["source_sha256"] != source:
+        raise SystemExit("the code changed since tuning; tune again before the pilot")
+    main = main_condition()
+    arms = arm_specs(tuning, main)
+    config_dict, namespace = config_to_dict(main["config"]), NAMESPACES["pilot"]
+    episodes = list(range(BUDGET["pilot_episodes"]))
+    tasks = [_task([arm, e], config_dict, namespace, main["name"], e, spec["method"], profile=spec["profile"],
+                   keep=["cost", "ledger", "counts", "diagnostics"], diagnose=True)
+             for arm, spec in arms.items() for e in episodes]
+    runs = run_pool(tasks, args.workers, PROFILES)
+    run_unchanged(source)
+    costs = {arm: {r["key"][1]: r["cost"] for r in runs if r["key"][0] == arm} for arm in arms}
+    values = contrast_values(costs, episodes)
+    intervals = {name: stats.mean_interval(v, LEVEL).as_dict() for name, v in values.items()}
+    primary = ("V_exclusive", "V_progressive", "I")
+    size = episodes_needed({name: intervals[name]["sd"] for name in primary})
+    document = {"condition": {k: v for k, v in main.items() if k != "config"}, "namespace": namespace,
+                "episodes": episodes, "arms": arms, "source_sha256": source,
+                "tuning_sha256": sha256_file(Path(args.tuning)), "sample_size_rule": SAMPLE_SIZE,
+                "intervals": intervals, "sample_size": size,
+                "arm_means": {arm: _mean(c.values()) for arm, c in costs.items()},
+                "per_run_wall_s": _mean(r["wall_s"] for r in runs),
+                "peak_worker_memory_mb": max((r["peak_memory_mb"] or 0) for r in runs),
+                "runs": [{"arm": r["key"][0], "episode": r["key"][1], "cost": r["cost"], "ledger": r["ledger"],
+                          "counts": r["counts"], "diagnostics": r["diagnostics"]} for r in runs],
+                "wall_s": time.perf_counter() - started, "workers": args.workers}
+    digest_ = lp.write_gz(Path(args.out), document)
+    for name in primary:
+        entry = intervals[name]
+        print(f"{name:14s} mean {entry['mean']:+.5f} sd {entry['sd']:.5f} -> {size['by_contrast'][name]} episodes")
+    print(f"held-out episodes {size['episodes']}; pilot {len(runs)} runs in {document['wall_s']:.0f} s "
+          f"-> {args.out} (content sha256 {digest_[:16]})")
+    return 0
+
+
+# --- the frozen protocol and the held-out runs ---------------------------------------------------------------
+
+DEFINITIONS = {
+    "question": "At the main condition, how does allowing the leader to refine the same frame while it waits for its "
+                "grant change the net value of paid quantized queue feedback relative to the strongest silent rule "
+                "on the legal history?",
+    "cells": "two action sets (exclusive: fast or precise; progressive: also the coarse result first, replaced in place "
+             "by its refinement if that is ready no later than the start of the data frame) times four information "
+             "arms (silent; null: the quantized broadcast's airtime and timing with a constant symbol; quantized: the "
+             "registered remaining airtime against two thresholds, paid; free: the same symbol at no airtime, a "
+             "diagnostic). Dark frames take the precise path in every arm",
+    "families": "every cell has 14 candidates evaluated on the same tuning episodes: its fixed anchors (always "
+                "precise, always fast and, with refinement, always progressive), then tables on STUDY-002's legal "
+                "history key (plus the delivered symbol where the cell has one) that switch the first k keys, ranked "
+                "by forced-branch D on the ranking episodes, from the best anchor to their best alternative action. "
+                "The candidate with the lowest mean J is selected, ties to the lower index",
+    "primary": "per paired held-out episode V_r = J(r silent) - J(r quantized) for r exclusive and progressive, and "
+               "I = V_exclusive - V_progressive; the selected silent rule is each action set's main baseline",
+    "decomposition": "content_r = J(r null) - J(r quantized), occupancy and policy response_r = J(r silent) - "
+                     "J(r null); content_r + occupancy_r = V_r per episode, checked",
+    "intervals": "two-sided t intervals over independent episodes; primary verdicts use Bonferroni-adjusted level "
+                 "1 - 0.05/3 over V_exclusive, V_progressive and I, which are also reported at 95%; secondary contrasts "
+                 "are descriptive at 95%",
+    "H2": "the primary V of H2 is V_exclusive at the main condition, V_progressive the second: a meaningful net gain "
+          "when the adjusted lower bound exceeds delta_J = 0.05, not supported at that size when the adjusted upper "
+          "bound is below 0.05, undecided otherwise. Its antecedent (median opportunity interval of the same order as "
+          "the direct precise minus coarse service time, ratio in [1/3, 3]) is reported from the opportunity "
+          "statistics: when it fails the condition is marked not covered",
+    "H3": "the sign of I: positive when the adjusted lower bound exceeds 0, negative when the adjusted upper bound is "
+          "below 0, undecided otherwise. Practical size is reported apart against delta_J: meaningful beyond +-0.05, "
+          "equivalent when the adjusted interval lies inside (-0.05, 0.05). Positive evidence also needs the main "
+          "condition to meet the low-increment definition and the overlap condition, re-measured on the held-out "
+          "progressive silent arm's frames",
+    "labels": "equivalent: the adjusted interval inside (-delta, delta); insufficient precision: the adjusted interval "
+              "contains 0 and reaches beyond +-delta; condition not covered: the hypothesis's antecedent fails",
+    "action_coverage": "if neither the silent nor the quantized frozen rule of the progressive set ever takes the "
+                       "progressive action, I is read with the held-out action shares and resource ledgers",
+    "pairing": "every arm runs the same scenario episodes: disturbances, zone maps, background arrivals and frame "
+               "draws are derived from the namespace, condition, episode and event identity, so each arm meets the "
+               "same exogenous samples and makes its own queues",
+    "sample_size": "n = max(200, the smallest n whose Bonferroni-adjusted half-width reaches delta_J / 4 = 0.0125 for "
+                   "each primary contrast's pilot spread), at most 2000; fixed in advance, no interim look",
+    "failures": "a run that raises or yields no finite cost is kept as a failed record; its episode leaves every paired "
+                "contrast, and the analysis reports the arms as incomplete",
+    "integrity": "the analysis stops without output when a record names another protocol, run digest, namespace, arm, "
+                 "method or configuration, or when a planned run is missing, repeated or joined by an unplanned one",
+    "subsets": "closed-loop effects use every planned episode; subsets by refinement use are interpretation only",
+    "time": "sensing times are this machine's wall-clock measurements, scaled by the main condition's processor "
+            "factor; every closed-loop quantity is virtual time",
+}
+
+
+def build_protocol(tuning: dict, pilot: dict, main: dict, *, workers: int, memory_limit_mb: int,
+                   namespace: str = NAMESPACES["heldout"], episodes: int | None = None, commit: str | None = None) -> dict:
+    arms = arm_specs(tuning, main)
+    n = pilot["sample_size"]["episodes"] if episodes is None else episodes
+    selection = read_json(SELECTION_PATH)
+    runs = n * len(arms)
+    return {
+        "study": "STUDY-003", "schema_version": 1,
+        "frozen_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "task": "docs/work/STUDY-003.md", "sensing_plan": str(PLAN_PATH).replace("\\", "/"),
+        "main_condition": {"name": main["name"], "spec": main["spec"], "thresholds_us": main["thresholds_us"],
+                           "status": main["status"], "config": config_to_dict(main["config"])},
+        "working_point": selection["working_point"],
+        "arms": arms, "arm_order": ARMS, "cells": CELLS, "references": REFERENCES,
+        "contrasts": {"primary": PRIMARY + [["I", "V_exclusive", "V_progressive"]], "secondary": SECONDARY},
+        "metric": {"name": "J", "delta_J": DELTA_J, "level": LEVEL, "secondary_level": 0.95},
+        "sample_size": {"rule": SAMPLE_SIZE, "pilot": pilot["sample_size"], "episodes": n},
+        "heldout": {"namespace": namespace, "episodes": [0, n], "diagnose": True},
+        "budget": BUDGET, "namespaces": NAMESPACES, "window": WINDOW, "history_cuts": HISTORY_CUTS,
+        "infos": INFOS, "action_sets": ACTION_SETS, "definitions": DEFINITIONS,
+        "tuning_choices": {cell: {"candidate": tuning["cells"][cell]["selected"],
+                                  "mean_J": tuning["cells"][cell]["candidates"][tuning["cells"][cell]["selected"]]["mean_J"],
+                                  "family_capability": tuning["cells"][cell]["family_capability"]} for cell in CELLS},
+        "inputs": {"run_sha256": run_digest(), "source_sha256": source_digest(), "source_commit": commit,
+                   "plan_sha256": sha256_file(PLAN_PATH), "measurement_sha256": sha256_file(MEASUREMENT_PATH),
+                   "selection_sha256": sha256_file(SELECTION_PATH), "profile_sha256": sha256_file(PROFILE_PATH),
+                   "profile_version": read_json(PROFILE_PATH)["version"],
+                   "anchor_profile_sha256": sha256_file(ANCHOR_PROFILE_PATH),
+                   "opportunity_sha256": sha256_file(OPPORTUNITY_PATH), "rank_sha256": sha256_file(RANK_PATH),
+                   "tuning_sha256": sha256_file(TUNING_PATH), "pilot_sha256": sha256_file(PILOT_PATH)},
+        "resources": {"workers": workers, "memory_limit_mb": memory_limit_mb, "runs": runs,
+                      "pilot_per_run_wall_s": pilot["per_run_wall_s"],
+                      "pilot_peak_worker_memory_mb": pilot["peak_worker_memory_mb"],
+                      "heldout_wall_estimate_s": runs * pilot["per_run_wall_s"] / workers},
+        "analysis_entry": ["python -B tools/run_study3.py heldout --workers 8",
+                           "python -B tools/run_study3.py analyze",
+                           "python -B tools/run_study3.py tables",
+                           "python -B tools/run_study3.py figures"],
+    }
+
+
+def command_freeze(args: argparse.Namespace) -> int:
+    tuning, pilot = lp.read_gz(TUNING_PATH), lp.read_gz(PILOT_PATH)
+    if tuning["source_sha256"] != run_digest() or pilot["source_sha256"] != run_digest():
+        raise SystemExit("the code that runs episodes changed since tuning or the pilot")
+    if pilot["tuning_sha256"] != sha256_file(TUNING_PATH):
+        raise SystemExit("the pilot ran other selected rules than the tuning file holds")
+    inputs = [PLAN_PATH, MEASUREMENT_PATH, SELECTION_PATH, PROFILE_PATH, OPPORTUNITY_PATH, RANK_PATH, TUNING_PATH,
+              PILOT_PATH]
+    if not args.allow_uncommitted and (not committed(*inputs) or git("status", "--porcelain", "--", "src", "tools")):
+        raise SystemExit("commit the code and every calibration input before freezing")
+    commit = None if args.allow_uncommitted else git("rev-parse", "HEAD")
+    protocol = build_protocol(tuning, pilot, main_condition(), workers=args.workers,
+                              memory_limit_mb=args.memory_limit_mb, commit=commit)
+    write_json(PROTOCOL_PATH, protocol)
+    print(f"protocol -> {PROTOCOL_PATH} sha256 {sha256_file(PROTOCOL_PATH)}: {protocol['resources']['runs']} runs, "
+          f"about {protocol['resources']['heldout_wall_estimate_s'] / 60:.0f} min at {args.workers} workers")
+    return 0
+
+
+def load_protocol(require_commit: bool) -> tuple[dict, str, dict]:
+    protocol = read_json(PROTOCOL_PATH)
+    commits = {"freeze_commit": None, "head_commit": None}
+    if require_commit:
+        if git("status", "--porcelain", "--", str(PROTOCOL_PATH), str(PROFILE_PATH), str(ANCHOR_PROFILE_PATH), "src",
+               "tools"):
+            raise ValueError("commit the protocol, the profiles and the code before running held-out episodes")
+        commits["freeze_commit"] = git("log", "-n", "1", "--format=%H", "--", str(PROTOCOL_PATH))
+        if not commits["freeze_commit"]:
+            raise ValueError("the protocol has never been committed")
+        commits["head_commit"] = git("rev-parse", "HEAD")
+    if run_digest() != protocol["inputs"]["run_sha256"]:
+        raise ValueError("the code that runs episodes differs from the code the protocol froze")
+    for key, path in (("profile_sha256", PROFILE_PATH), ("anchor_profile_sha256", ANCHOR_PROFILE_PATH)):
+        if sha256_file(path) != protocol["inputs"][key]:
+            raise ValueError(f"{path} differs from the one the protocol froze")
+    spec = protocol["main_condition"]
+    if config_to_dict(condition_config(BASE, spec["spec"])) != spec["config"]:
+        raise ValueError("the main condition's configuration differs from the frozen one")
+    return protocol, sha256_file(PROTOCOL_PATH), commits
+
+
+OUTCOME_KEYS = ("episode", "status", "cost", "group_costs", "metrics", "counts", "ledger", "diagnostics", "error",
+                "method_sha256", "config_sha256")
+
+
+def outcomes_digest(records: list[dict]) -> str:
+    """Digest of what the runs produced, without wall time, memory or run id, in episode order."""
+    rows = sorted(({key: record.get(key) for key in OUTCOME_KEYS} for record in records), key=lambda r: r["episode"])
+    return digest(rows)
+
+
+def run_heldout(protocol: dict, protocol_sha: str, commits: dict, workers: int, out: Path, *, run_id: str) -> dict:
+    """Every planned (arm, episode) of ``protocol['heldout']``, failures kept; one compressed file per arm."""
+    held = protocol["heldout"]
+    first, last = held["episodes"]
+    config = protocol["main_condition"]["config"]
+    condition = protocol["main_condition"]["name"]
+    tasks = [_task([arm, e], config, held["namespace"], condition, e, protocol["arms"][arm]["method"],
+                   profile=protocol["arms"][arm]["profile"], keep=["cost", "group_costs", "metrics", "counts", "ledger",
+                                                                     "diagnostics"], diagnose=held["diagnose"])
+             for arm in protocol["arm_order"] for e in range(first, last)]
+    started = time.perf_counter()
+    runs = run_pool(tasks, workers, PROFILES, allow_failures=True)
+    wall = time.perf_counter() - started
+    run_unchanged(protocol["inputs"]["run_sha256"])
+    manifest = {"protocol_sha256": protocol_sha, **commits,
+                "run_id": run_id, "run_sha256": run_digest(), "source_sha256": source_digest(),
+                "namespace": held["namespace"], "episodes": [first, last], "runs": len(runs),
+                "failed_runs": sum(r["status"] != "ok" for r in runs), "workers": workers, "wall_s": wall,
+                "peak_worker_memory_mb": max((r["peak_memory_mb"] or 0) for r in runs),
+                "python": platform.python_version(), "platform": platform.platform(), "arms": {}}
+    for arm in protocol["arm_order"]:
+        method = protocol["arms"][arm]["method"]
+        records = []
+        for r in (r for r in runs if r["key"][0] == arm):
+            record = {"episode": r["key"][1], "status": r["status"], "method_sha256": digest(method),
+                      "config_sha256": digest(config), "wall_s": r["wall_s"], "peak_memory_mb": r["peak_memory_mb"]}
+            if r["status"] == "ok":
+                record.update({key: r[key] for key in ("cost", "group_costs", "metrics", "counts", "ledger",
+                                                       "diagnostics")})
+            else:
+                record["error"] = r["error"]
+            records.append(record)
+        document = {"protocol_sha256": protocol_sha, "run_sha256": manifest["run_sha256"], "run_id": run_id,
+                    "arm": arm, "namespace": held["namespace"], "condition": condition, "records": records}
+        content = lp.write_gz(out / f"{arm}.json.gz", document)
+        manifest["arms"][arm] = {"file_sha256": sha256_file(out / f"{arm}.json.gz"), "content_sha256": content,
+                                 "outcomes_sha256": outcomes_digest(records), "runs": len(records),
+                                 "failed": sum(r["status"] != "ok" for r in records)}
+    write_json(out / "manifest.json", manifest)
+    return manifest
+
+
+def command_heldout(args: argparse.Namespace) -> int:
+    protocol, protocol_sha, commits = load_protocol(require_commit=not args.allow_uncommitted)
+    out = Path(args.out)
+    manifest = run_heldout(protocol, protocol_sha, commits, args.workers, out, run_id=uuid.uuid4().hex)
+    print(f"{manifest['runs']} held-out runs, {manifest['failed_runs']} failed, in {manifest['wall_s']:.0f} s -> {out}")
+    return 0
+
+
+def command_dry_run(args: argparse.Namespace) -> int:
+    """The held-out stage and its analysis on spare episodes of another namespace, before freezing."""
+    from . import study3_analysis as analysis
+
+    tuning, pilot = lp.read_gz(TUNING_PATH), lp.read_gz(PILOT_PATH)
+    protocol = build_protocol(tuning, pilot, main_condition(), workers=args.workers, memory_limit_mb=0,
+                              namespace=NAMESPACES["dry_run"], episodes=BUDGET["dry_run_episodes"])
+    out = Path(args.out)
+    write_json(out / "protocol.json", protocol)
+    protocol_sha = sha256_file(out / "protocol.json")
+    manifest = run_heldout(protocol, protocol_sha, {"freeze_commit": None, "head_commit": None}, args.workers, out,
+                           run_id="dry-run")
+    results = analysis.analyze(protocol, protocol_sha, out)
+    write_json(out / "results.json", results)
+    print(f"dry run: {manifest['runs']} runs in {manifest['wall_s']:.0f} s; analysis of "
+          f"{results['episodes']['complete']} complete episodes -> {out}")
     return 0
 
 
@@ -610,6 +951,32 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--rank", default=str(RANK_PATH))
     p.add_argument("--out", default=str(TUNING_PATH))
     p.set_defaults(run=command_tune)
+    p = commands.add_parser("pilot", help="run the selected rules and references on fresh episodes; sample size")
+    p.add_argument("--workers", type=int, default=8)
+    p.add_argument("--tuning", default=str(TUNING_PATH))
+    p.add_argument("--out", default=str(PILOT_PATH))
+    p.set_defaults(run=command_pilot)
+    p = commands.add_parser("dry-run", help="rehearse the held-out stage and its analysis on spare episodes")
+    p.add_argument("--workers", type=int, default=8)
+    p.add_argument("--out", default=str(RUNS_DIR / "dryrun"))
+    p.set_defaults(run=command_dry_run)
+    p = commands.add_parser("freeze", help="write protocol.json; commit it before the held-out runs")
+    p.add_argument("--workers", type=int, default=8)
+    p.add_argument("--memory-limit-mb", type=int, default=8192)
+    p.add_argument("--allow-uncommitted", action="store_true", help="for tests only: skip the commit check")
+    p.set_defaults(run=command_freeze)
+    p = commands.add_parser("heldout", help="run the frozen arms on the held-out episodes")
+    p.add_argument("--workers", type=int, default=8)
+    p.add_argument("--out", default=str(HELDOUT_DIR))
+    p.add_argument("--allow-uncommitted", action="store_true", help="for tests only: skip the commit check")
+    p.set_defaults(run=command_heldout)
+    try:
+        # Analysis, tables, figures and replays live in a module that cannot change a run.
+        from . import study3_analysis
+    except ImportError:
+        study3_analysis = None
+    if study3_analysis is not None:
+        study3_analysis.register(commands)
     args = parser.parse_args(argv)
     return args.run(args)
 
