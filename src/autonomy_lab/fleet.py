@@ -797,6 +797,8 @@ class _Diagnostics:
 
     Per action it counts frames, results declared and failed, which result went on the air or none, and for
     progressive frames whether the refinement was on the air or finished after the coarse result had gone.
+    A decision whose rule would have acted otherwise without the delivered feedback symbol counts as changed by
+    the message.
     The wait from a frame's first result to the start of its data frame and the delay from sampling to the
     start of its first job are kept as histograms; processor time is split by job and by whether a
     refinement's result reached the air. Decisions are counted by the latest feedback symbol and by the class
@@ -838,6 +840,9 @@ class _Diagnostics:
         classes = context.get("classes", {})
         self._add(self.by_symbol, f"{classes.get('symbol')}|{name}")
         self._add(self.by_delay, f"{classes.get('delay')}|{name}")
+        if context.get("message_changed"):
+            self._add(self.counts, f"message_changed|{name}")
+            self._add(self.by_delay, f"{classes.get('delay')}|{name}|message_changed")
         published = {path: at for at, path in context["published"]}
         for path in published:
             self._add(self.counts, f"ready|{name}|{path}")
@@ -1245,6 +1250,10 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
                            "cpu_backlog_us": view.cpu_backlog_us, "queue_us": queue}
         if diagnostics is not None:
             context["classes"] = diagnostics.classes(view)
+            if view.feedback is not None and not is_forced:
+                # Would the same rule have acted otherwise without the delivered symbol? Evaluation only.
+                context["message_changed"] = method.policy.decide(replace(view, feedback=None),
+                                                                  method.progressive) is not action
         counts[action.value] += 1
         service = context["service_us"]
         if action is Action.FAST:
