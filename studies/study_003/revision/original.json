@@ -35,6 +35,19 @@
    "preselected": true
   }
  },
+ "arm_order": [
+  "exclusive-silent",
+  "exclusive-null",
+  "exclusive-quantized",
+  "exclusive-free",
+  "progressive-silent",
+  "progressive-null",
+  "progressive-quantized",
+  "progressive-free",
+  "always_precise",
+  "always_progressive",
+  "anchor_precise"
+ ],
  "arms": {
   "always_precise": {
    "cost": {
