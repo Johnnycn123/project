@@ -300,8 +300,10 @@ def timeline(lanes: list[dict], *, title: str, subtitle: str, start_us: int, end
 
 
 def _text_width(text: str, size: float = 12) -> float:
-    """Approximate rendered width: full-width for CJK characters, about 0.58 em for the rest."""
-    return sum(size if ord(ch) >= 0x2E80 else size * 0.58 for ch in text)
+    """Approximate rendered width: full-width for CJK characters, about 0.58 em for the rest. Characters are
+    counted as integers first, so the width does not depend on how a Python version sums floats."""
+    wide = sum(1 for ch in text if ord(ch) >= 0x2E80)
+    return wide * size + (len(text) - wide) * size * 0.58
 
 
 def _log_ticks(low: float, high: float) -> list[float]:
