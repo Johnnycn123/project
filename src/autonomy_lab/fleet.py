@@ -47,7 +47,7 @@ LIGHT_GAIN = {"dark": 10.0, "dim": 25.0, "normal": 130.0, "bright": 220.0}
 NOISE_LEVEL = {"clean": 2.0, "noisy": 8.0}
 CONTRAST = 0.6
 DARK_GAIN = 20.0
-FEEDBACKS = ("silent", "uninformative", "quantized", "task", "free")
+FEEDBACKS = ("silent", "uninformative", "quantized", "task", "free", "constant")
 SYMBOL_ACTION = {0: Action.FAST, 1: Action.PROGRESSIVE, 2: Action.PRECISE}
 
 
@@ -903,6 +903,8 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
     STUDY-001's service profile has neither and keeps ``vision``'s messages and estimators. The ``free``
     feedback (STUDY-003's diagnostic) hands each leader, at every broadcast opportunity and at no airtime,
     the symbol the quantised broadcast would compose from the registered queue at that instant.
+    The ``constant`` feedback (decision 0006's diagnostic M) sends the quantized broadcast at the same
+    opportunities, length and charge, and delivers the constant 0 to the leader in place of the symbol.
     ``diagnose`` adds a summary of every charged frame's actions, results ready and sent, refinements in time
     or discarded, waits and processor delays; it reaches no node. ``diagnose="raw"`` also keeps every wait and
     every refinement's service time.
@@ -1107,7 +1109,9 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
                         send(leader, held)
         elif name.startswith("fb") and kind == "deliver":
             group = int(name[2:].split(".")[0])
-            symbol = channel.record(name).wire_symbol
+            # The constant-symbol diagnostic sends the quantized broadcast unchanged and hands the leader 0 in
+            # place of the symbol it carried; the delivery itself, and its time, stay as they were.
+            symbol = 0 if method.feedback == "constant" else channel.record(name).wire_symbol
             leaders[group].feedback = (symbol, channel.record(name).start_us, event.at_us)
             observed(group, "feedback", event.at_us, symbol)
 
@@ -1137,7 +1141,7 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
                     continue
                 if method.feedback == "uninformative":
                     encoder = Constant(0)
-                elif method.feedback == "quantized":
+                elif method.feedback in ("quantized", "constant"):
                     encoder = RemainingQuantizer(method.thresholds_us, phy)
                 else:
                     encoder = TaskCoder(loop, config.sample_us(group, tick), times, method.margin_us,
