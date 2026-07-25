@@ -632,10 +632,12 @@ def round_lines(results: dict, number: str, title: str) -> list[str]:
     residual = "，".join(f"{r} {v:.1e}" for r, v in results["decomposition_residual"].items())
     lines += ["", f"分解核对，每回合各项之和与 V 之差的最大绝对值：{residual}。"]
     for identity in results.get("identities", []):
-        verdict = "成立" if identity["holds"] else "不成立"
-        lines.append(f"恒等核对 {ARM_ZH[identity['arms'][0]]} 与 {ARM_ZH[identity['arms'][1]]}："
-                     f"{'适用' if identity['applies'] else '不适用（量化规则读取符号）'}，"
-                     f"{identity['identical']}/{identity['episodes']} 个回合全部结果字段相同，{verdict}。")
+        pair = f"{ARM_ZH[identity['arms'][0]]} 与 {ARM_ZH[identity['arms'][1]]}"
+        same = f"{identity['identical']}/{identity['episodes']} 个回合全部结果字段相同"
+        if identity["applies"]:
+            lines.append(f"恒等核对 {pair}：选中的量化规则忽略符号，恒等式适用，{same}，{'成立' if identity['holds'] else '不成立'}。")
+        else:
+            lines.append(f"恒等核对 {pair}：选中的量化规则读取符号，恒等式不适用；仅作描述，{same}。")
     h, readings = results["hypotheses"], results["antecedent_readings"]
     lines += ["", f"### {number}.3　假设判读", "", "| 假设 | 判读 | 条件前件 |", "| --- | --- | --- |",
               f"| H2 主 V（互斥） | {VERDICT_ZH[h['H2']['V_exclusive']]} | {VERDICT_ZH[h['H2']['antecedent']]}：比值 {h['H2']['ratio']:.3f} |",
@@ -695,8 +697,8 @@ def round_lines(results: dict, number: str, title: str) -> list[str]:
     r = results["reconstruction"]
     lines += ["", f"### {number}.6　手工重建（回合 {r['episode']}）", "",
               "| 格 | J（完整精度） |", "| --- | ---: |"]
-    for cell, value in r["costs"].items():
-        lines.append(f"| {ARM_ZH[cell]} | {value!r} |")
+    for cell in ("exclusive-silent", "exclusive-quantized", "progressive-silent", "progressive-quantized"):
+        lines.append(f"| {ARM_ZH[cell]} | {r['costs'][cell]!r} |")
     lines += ["", f"V（互斥）= {r['V_exclusive']!r}，V（渐进）= {r['V_progressive']!r}，I = {r['I']!r}；"
               f"末步舍入为 {_num(r['V_exclusive'], 8, True)}、{_num(r['V_progressive'], 8, True)}、{_num(r['I'], 8, True)}。"
               f"单位与 J 相同（每拍归一化代价）；与分析入口的逐回合值逐位一致：{_yes(all(r['matches'].values()))}。", ""]
