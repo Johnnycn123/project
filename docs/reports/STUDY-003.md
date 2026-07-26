@@ -376,7 +376,7 @@ python -B tools/run_study3.py rev-tune         # 8,640 次运行，2058 s
 python -B tools/run_study3.py rev-pilot        # 768 次运行，165 s
 python -B tools/run_study3.py dry-run          # 预演，72 次运行，16 s
 python -B tools/run_study3.py rev-freeze       # 写修订协议；提交后才能运行留出
-python -B tools/run_study3.py rev-heldout      # 2,400 次运行，525 s，0 失败，单进程内存峰值约 58 MB
+python -B tools/run_study3.py rev-heldout      # 2,400 次运行，525 s，0 失败，工作进程内存峰值 59 MB
 ```
 
 **原一轮的运行**按阶段为 `sensing-measure`（40 s）、`sensing-select`、`opportunity`（120 次运行，76 s）、`rank`（12,640 次运行，6841 s，其中大部分时间限流到 2 个逻辑处理器）、`tune`（6,720 次运行，1474 s；第一次运行中途被中断，未写出结果，在同一排序与运行代码摘要上重跑）、`pilot`（704 次运行，144 s）、`freeze`、`heldout`（2,200 次运行，522 s，0 失败）。首次交付的 `studies/study_003/results.json`、`tables.md` 与 `trace/trace.json` 由冻结时的代码生成，保持原样。
