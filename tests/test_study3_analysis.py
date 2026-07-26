@@ -14,6 +14,7 @@ from unittest import mock
 from autonomy_lab import ladder_profile as lp
 from autonomy_lab import study3 as s3
 from autonomy_lab import study3_analysis as a
+from autonomy_lab import study3_cli
 from autonomy_lab.study import digest, read_json, sha256_file, write_json
 
 DELTA = 0.05
@@ -289,6 +290,19 @@ class OriginalRoundTests(unittest.TestCase):
             self.assertFalse(out.exists())
         finally:
             shutil.rmtree(directory)
+
+    def test_original_cli_honours_explicit_output_and_checks_even_unused_frozen_inputs(self):
+        with tempfile.TemporaryDirectory() as directory, redirect_stdout(StringIO()):
+            default, chosen = Path(directory) / "default.json", Path(directory) / "chosen.json"
+            with mock.patch.object(a, "ORIGINAL_REANALYSIS_PATH", default):
+                for field in ("PILOT_PATH", "RANK_PATH"):
+                    with self.subTest(field=field), mock.patch.object(s3, field, s3.OPPORTUNITY_PATH):
+                        self.assertEqual(study3_cli.main(["analyze", "--original", "--out", str(chosen)]), 2)
+                        self.assertFalse(default.exists())
+                        self.assertFalse(chosen.exists())
+                self.assertEqual(study3_cli.main(["analyze", "--original", "--out", str(chosen)]), 0)
+                self.assertFalse(default.exists())
+                self.assertEqual(set(read_json(chosen)["inputs_verified"]), set(a.ORIGINAL_ROLES))
 
     def test_results_of_another_protocol_stop_the_tables(self):
         directory = Path(tempfile.mkdtemp())
