@@ -1,0 +1,988 @@
+{
+ "action_sets": {
+  "exclusive": [
+   "precise",
+   "fast"
+  ],
+  "progressive": [
+   "precise",
+   "fast",
+   "progressive"
+  ]
+ },
+ "analysis_entry": [
+  "python -B tools/run_study3.py rev-heldout --workers 8",
+  "python -B tools/run_study3.py analyze",
+  "python -B tools/run_study3.py tables",
+  "python -B tools/run_study3.py figures"
+ ],
+ "arm_order": [
+  "exclusive-silent",
+  "exclusive-null",
+  "exclusive-quantized",
+  "exclusive-free",
+  "exclusive-constant",
+  "progressive-silent",
+  "progressive-null",
+  "progressive-quantized",
+  "progressive-free",
+  "progressive-constant",
+  "always_precise",
+  "always_progressive"
+ ],
+ "arms": {
+  "always_precise": {
+   "candidate": null,
+   "kind": "reference",
+   "method": {
+    "feedback": "silent",
+    "margin_us": 0,
+    "name": "always_precise",
+    "oracle": false,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "fixed",
+     "low": "precise",
+     "threshold": 0.0
+    },
+    "progressive": false,
+    "thresholds_us": []
+   },
+   "profile": "ladder"
+  },
+  "always_progressive": {
+   "candidate": null,
+   "kind": "reference",
+   "method": {
+    "feedback": "silent",
+    "margin_us": 0,
+    "name": "always_progressive",
+    "oracle": false,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "fixed",
+     "low": "progressive",
+     "threshold": 0.0
+    },
+    "progressive": true,
+    "thresholds_us": []
+   },
+   "profile": "ladder"
+  },
+  "exclusive-constant": {
+   "candidate": null,
+   "kind": "the quantized cell's selected rule with the constant 0 delivered",
+   "method": {
+    "feedback": "constant",
+    "margin_us": 0,
+    "name": "exclusive-constant",
+    "oracle": false,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "fixed",
+     "low": "precise",
+     "threshold": 0.0
+    },
+    "progressive": false,
+    "thresholds_us": [
+     1308,
+     2434
+    ]
+   },
+   "profile": "ladder"
+  },
+  "exclusive-free": {
+   "candidate": 0,
+   "kind": "anchor",
+   "method": {
+    "feedback": "free",
+    "margin_us": 0,
+    "name": "exclusive-free",
+    "oracle": false,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "fixed",
+     "low": "precise",
+     "threshold": 0.0
+    },
+    "progressive": false,
+    "thresholds_us": [
+     1308,
+     2434
+    ]
+   },
+   "profile": "ladder"
+  },
+  "exclusive-null": {
+   "candidate": 0,
+   "kind": "anchor",
+   "method": {
+    "feedback": "uninformative",
+    "margin_us": 0,
+    "name": "exclusive-null",
+    "oracle": false,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "fixed",
+     "low": "precise",
+     "threshold": 0.0
+    },
+    "progressive": false,
+    "thresholds_us": []
+   },
+   "profile": "ladder"
+  },
+  "exclusive-quantized": {
+   "candidate": 0,
+   "kind": "anchor",
+   "method": {
+    "feedback": "quantized",
+    "margin_us": 0,
+    "name": "exclusive-quantized",
+    "oracle": false,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "fixed",
+     "low": "precise",
+     "threshold": 0.0
+    },
+    "progressive": false,
+    "thresholds_us": [
+     1308,
+     2434
+    ]
+   },
+   "profile": "ladder"
+  },
+  "exclusive-silent": {
+   "candidate": 0,
+   "kind": "anchor",
+   "method": {
+    "feedback": "silent",
+    "margin_us": 0,
+    "name": "exclusive-silent",
+    "oracle": false,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "fixed",
+     "low": "precise",
+     "threshold": 0.0
+    },
+    "progressive": false,
+    "thresholds_us": []
+   },
+   "profile": "ladder"
+  },
+  "progressive-constant": {
+   "candidate": null,
+   "kind": "the quantized cell's selected rule with the constant 0 delivered",
+   "method": {
+    "feedback": "constant",
+    "margin_us": 0,
+    "name": "progressive-constant",
+    "oracle": false,
+    "policy": {
+     "actions": [
+      [
+       "g2|smoothed_delay_us:1|last_delay_us:1|outstanding:1|since_ack_us:1|symbol:2",
+       "progressive"
+      ]
+     ],
+     "alpha": 0.5,
+     "high": "precise",
+     "history_cuts": [
+      [
+       "smoothed_delay_us",
+       [
+        700.0
+       ]
+      ],
+      [
+       "last_delay_us",
+       [
+        300.0
+       ]
+      ],
+      [
+       "outstanding",
+       [
+        1.0
+       ]
+      ],
+      [
+       "since_ack_us",
+       [
+        3000.0
+       ]
+      ]
+     ],
+     "kind": "action_table",
+     "low": "fast",
+     "split": "symbol",
+     "threshold": 0.0
+    },
+    "progressive": true,
+    "thresholds_us": [
+     1308,
+     2434
+    ]
+   },
+   "profile": "ladder"
+  },
+  "progressive-free": {
+   "candidate": 9,
+   "kind": "own_symbol",
+   "method": {
+    "feedback": "free",
+    "margin_us": 0,
+    "name": "progressive-free",
+    "oracle": false,
+    "policy": {
+     "actions": [
+      [
+       "g2|smoothed_delay_us:1|last_delay_us:0|outstanding:0|since_ack_us:1|symbol:1",
+       "progressive"
+      ]
+     ],
+     "alpha": 0.5,
+     "high": "precise",
+     "history_cuts": [
+      [
+       "smoothed_delay_us",
+       [
+        700.0
+       ]
+      ],
+      [
+       "last_delay_us",
+       [
+        300.0
+       ]
+      ],
+      [
+       "outstanding",
+       [
+        1.0
+       ]
+      ],
+      [
+       "since_ack_us",
+       [
+        3000.0
+       ]
+      ]
+     ],
+     "kind": "action_table",
+     "low": "fast",
+     "split": "symbol",
+     "threshold": 0.0
+    },
+    "progressive": true,
+    "thresholds_us": [
+     1308,
+     2434
+    ]
+   },
+   "profile": "ladder"
+  },
+  "progressive-null": {
+   "candidate": 0,
+   "kind": "anchor",
+   "method": {
+    "feedback": "uninformative",
+    "margin_us": 0,
+    "name": "progressive-null",
+    "oracle": false,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "fixed",
+     "low": "precise",
+     "threshold": 0.0
+    },
+    "progressive": true,
+    "thresholds_us": []
+   },
+   "profile": "ladder"
+  },
+  "progressive-quantized": {
+   "candidate": 9,
+   "kind": "own_symbol",
+   "method": {
+    "feedback": "quantized",
+    "margin_us": 0,
+    "name": "progressive-quantized",
+    "oracle": false,
+    "policy": {
+     "actions": [
+      [
+       "g2|smoothed_delay_us:1|last_delay_us:1|outstanding:1|since_ack_us:1|symbol:2",
+       "progressive"
+      ]
+     ],
+     "alpha": 0.5,
+     "high": "precise",
+     "history_cuts": [
+      [
+       "smoothed_delay_us",
+       [
+        700.0
+       ]
+      ],
+      [
+       "last_delay_us",
+       [
+        300.0
+       ]
+      ],
+      [
+       "outstanding",
+       [
+        1.0
+       ]
+      ],
+      [
+       "since_ack_us",
+       [
+        3000.0
+       ]
+      ]
+     ],
+     "kind": "action_table",
+     "low": "fast",
+     "split": "symbol",
+     "threshold": 0.0
+    },
+    "progressive": true,
+    "thresholds_us": [
+     1308,
+     2434
+    ]
+   },
+   "profile": "ladder"
+  },
+  "progressive-silent": {
+   "candidate": 5,
+   "kind": "shared_history",
+   "method": {
+    "feedback": "silent",
+    "margin_us": 0,
+    "name": "progressive-silent",
+    "oracle": false,
+    "policy": {
+     "actions": [
+      [
+       "g1|smoothed_delay_us:1|last_delay_us:0|outstanding:1|since_ack_us:1",
+       "progressive"
+      ],
+      [
+       "g1|smoothed_delay_us:1|last_delay_us:1|outstanding:1|since_ack_us:1",
+       "progressive"
+      ]
+     ],
+     "alpha": 0.5,
+     "high": "precise",
+     "history_cuts": [
+      [
+       "smoothed_delay_us",
+       [
+        700.0
+       ]
+      ],
+      [
+       "last_delay_us",
+       [
+        300.0
+       ]
+      ],
+      [
+       "outstanding",
+       [
+        1.0
+       ]
+      ],
+      [
+       "since_ack_us",
+       [
+        3000.0
+       ]
+      ]
+     ],
+     "kind": "action_table",
+     "low": "fast",
+     "split": "",
+     "threshold": 0.0
+    },
+    "progressive": true,
+    "thresholds_us": []
+   },
+   "profile": "ladder"
+  }
+ },
+ "budget": {
+  "candidates": 18,
+  "dry_run_episodes": 6,
+  "pilot_episodes": 64,
+  "rank_check_episodes": [
+   0
+  ],
+  "shared_history": 6,
+  "tune_episodes": 60
+ },
+ "cells": [
+  "exclusive-silent",
+  "exclusive-null",
+  "exclusive-quantized",
+  "exclusive-free",
+  "progressive-silent",
+  "progressive-null",
+  "progressive-quantized",
+  "progressive-free"
+ ],
+ "constant_arms": {
+  "exclusive": "exclusive-constant",
+  "progressive": "progressive-constant"
+ },
+ "contrasts": {
+  "primary": [
+   [
+    "V_exclusive",
+    "exclusive-silent",
+    "exclusive-quantized"
+   ],
+   [
+    "V_progressive",
+    "progressive-silent",
+    "progressive-quantized"
+   ],
+   [
+    "I",
+    "V_exclusive",
+    "V_progressive"
+   ]
+  ],
+  "secondary": [
+   [
+    "occupancy_response_exclusive",
+    "exclusive-silent",
+    "exclusive-null"
+   ],
+   [
+    "rule_under_constant_exclusive",
+    "exclusive-null",
+    "exclusive-constant"
+   ],
+   [
+    "content_fixed_rule_exclusive",
+    "exclusive-constant",
+    "exclusive-quantized"
+   ],
+   [
+    "content_independent_exclusive",
+    "exclusive-null",
+    "exclusive-quantized"
+   ],
+   [
+    "free_value_exclusive",
+    "exclusive-silent",
+    "exclusive-free"
+   ],
+   [
+    "occupancy_response_progressive",
+    "progressive-silent",
+    "progressive-null"
+   ],
+   [
+    "rule_under_constant_progressive",
+    "progressive-null",
+    "progressive-constant"
+   ],
+   [
+    "content_fixed_rule_progressive",
+    "progressive-constant",
+    "progressive-quantized"
+   ],
+   [
+    "content_independent_progressive",
+    "progressive-null",
+    "progressive-quantized"
+   ],
+   [
+    "free_value_progressive",
+    "progressive-silent",
+    "progressive-free"
+   ],
+   [
+    "refinement_silent",
+    "exclusive-silent",
+    "progressive-silent"
+   ],
+   [
+    "refinement_quantized",
+    "exclusive-quantized",
+    "progressive-quantized"
+   ],
+   [
+    "silent_rule_vs_always_precise",
+    "always_precise",
+    "exclusive-silent"
+   ],
+   [
+    "progressive_rule_vs_always_progressive",
+    "always_progressive",
+    "progressive-silent"
+   ]
+  ]
+ },
+ "decision": "docs/decisions/0006-feedback-comparisons.md",
+ "decompositions": {
+  "exclusive": {
+   "terms": [
+    "occupancy_response_exclusive",
+    "rule_under_constant_exclusive",
+    "content_fixed_rule_exclusive"
+   ],
+   "total": "V_exclusive"
+  },
+  "progressive": {
+   "terms": [
+    "occupancy_response_progressive",
+    "rule_under_constant_progressive",
+    "content_fixed_rule_progressive"
+   ],
+   "total": "V_progressive"
+  }
+ },
+ "definitions": {
+  "H2": "as in the original protocol, judged on V_exclusive with V_progressive second; the antecedent is the original opportunity ratio",
+  "H3": "the sign and size of I as in the original protocol. The antecedent is the environment's: the perception selection found a feasible working point, the opportunity statistics covered the main condition with the low-increment definition, and the held-out reference arm always_progressive re-measures both the low increment (its mean refinement service at most a third of always_precise's mean precise service) and the overlap (its in-time share in [0.25, 0.75]). The actual use of progressive frames by progressive-silent and progressive-quantized (choices, sends and in-time share, undefined when nothing was sent) explains the mechanism and screens nothing",
+  "action_coverage": "if neither the silent nor the quantized frozen rule of the progressive set ever takes the progressive action, I is read with the held-out action shares and resource ledgers",
+  "cells": "two action sets (exclusive: fast or precise; progressive: also the coarse result first, replaced in place by its refinement if that is ready no later than the start of the data frame) times four information arms (silent; null: the quantized broadcast's airtime and timing with a constant symbol; quantized: the registered remaining airtime against two thresholds, paid; free: the same symbol at no airtime, a diagnostic). Dark frames take the precise path in every arm",
+  "constant_arm": "M, per action set: the quantized cell's selected rule on the unchanged quantized broadcast (the same opportunities, length, charge and composition), with the constant 0 delivered to the leader in place of the symbol; a delivered constant still differs from no broadcast. M is a diagnostic and takes no part in selection",
+  "decomposition": "per episode V = S - Q = (S - N) + (N - M) + (M - Q): occupancy and selection response, two rules under the same constant input, and the selected quantized rule's use of the symbol; checked. N - Q keeps the original equal-occupancy comparison of independently selected rules. When the selected quantized rule ignores the symbol, M and Q must coincide in every outcome field",
+  "failures": "a run that raises or yields no finite cost is kept as a failed record; its episode leaves every paired contrast, and the analysis reports the arms as incomplete",
+  "families": "every cell of an action set has 18 candidates evaluated on the same 60 tuning episodes of namespace study003-rev-tune: the fixed anchors, the six pure-history tables all four cells share (the nested tables of the null and silent rankings, alternately from k = 1, without duplicates), then the cell's own deeper history tables (silent, null) or tables over history and the delivered symbol (quantized, free). The lowest mean J is selected, ties to the lower index. The ranking is the original one, reused after rank episode 0 of every cell was rerun with this code and matched exactly",
+  "integrity": "the analysis stops without output when a record names another protocol, run digest, namespace, arm, method or configuration, or when a planned run is missing, repeated or joined by an unplanned one",
+  "intervals": "two-sided t intervals over independent episodes; primary verdicts use Bonferroni-adjusted level 1 - 0.05/3 over V_exclusive, V_progressive and I, which are also reported at 95%; secondary contrasts are descriptive at 95%",
+  "labels": "equivalent: the adjusted interval inside (-delta, delta); insufficient precision: the adjusted interval contains 0 and reaches beyond +-delta; condition not covered: the hypothesis's antecedent fails",
+  "pairing": "every arm runs the same scenario episodes: disturbances, zone maps, background arrivals and frame draws are derived from the namespace, condition, episode and event identity, so each arm meets the same exogenous samples and makes its own queues",
+  "primary": "per paired held-out episode V_r = J(r silent) - J(r quantized) for r exclusive and progressive, and I = V_exclusive - V_progressive; the selected silent rule is each action set's main baseline",
+  "question": "decision 0006's supplementary comparison at the original main condition: how does allowing the leader to refine the same frame while it waits change the net value of paid quantized feedback over the silent rule, when every cell of an action set can choose the same pure-history rules?",
+  "sample_size": "n = max(200, the smallest n whose Bonferroni-adjusted half-width reaches delta_J / 4 = 0.0125 for each primary contrast's pilot spread), at most 2000; fixed in advance, no interim look",
+  "seeds": "every random stream is derived by SHA-256 from namespace, condition, episode and event identity; the held-out namespace study003-rev-heldout is new and shared by every arm",
+  "subsets": "closed-loop effects use every planned episode; subsets by refinement use are interpretation only",
+  "time": "sensing times are this machine's wall-clock measurements, scaled by the main condition's processor factor; every closed-loop quantity is virtual time"
+ },
+ "frozen_at_utc": "2026-12-13T19:21:46Z",
+ "h3_reference_arm": "always_progressive",
+ "heldout": {
+  "diagnose": true,
+  "episodes": [
+   0,
+   6
+  ],
+  "namespace": "study003-rev-dryrun"
+ },
+ "history_cuts": [
+  [
+   "smoothed_delay_us",
+   [
+    700.0
+   ]
+  ],
+  [
+   "last_delay_us",
+   [
+    300.0
+   ]
+  ],
+  [
+   "outstanding",
+   [
+    1.0
+   ]
+  ],
+  [
+   "since_ack_us",
+   [
+    3000.0
+   ]
+  ]
+ ],
+ "identities": [
+  {
+   "applies": true,
+   "arms": [
+    "exclusive-constant",
+    "exclusive-quantized"
+   ],
+   "rule": "M and Q coincide in every outcome field when the selected quantized rule ignores the symbol"
+  },
+  {
+   "applies": false,
+   "arms": [
+    "progressive-constant",
+    "progressive-quantized"
+   ],
+   "rule": "M and Q coincide in every outcome field when the selected quantized rule ignores the symbol"
+  }
+ ],
+ "infos": {
+  "free": {
+   "diagnostic": true,
+   "feedback": "free",
+   "reads": "the legal history key and the same symbol composed at each opportunity from the registered queue at no airtime: a diagnostic of this family, not a bound",
+   "split": "symbol"
+  },
+  "null": {
+   "diagnostic": false,
+   "feedback": "uninformative",
+   "reads": "the legal history key while the arbiter broadcasts a constant one-byte symbol at the quantized broadcast's opportunities, charged on the channel: its airtime and timing without content",
+   "split": ""
+  },
+  "quantized": {
+   "diagnostic": false,
+   "feedback": "quantized",
+   "reads": "the legal history key and the latest broadcast symbol: the registered remaining airtime against two thresholds when the broadcast starts, one byte charged on the channel",
+   "split": "symbol"
+  },
+  "silent": {
+   "diagnostic": false,
+   "feedback": "silent",
+   "reads": "the legal history key; no broadcast",
+   "split": ""
+  }
+ },
+ "input_files": {
+  "anchor_profile": {
+   "path": "studies/study_001/calibration/profile.json",
+   "sha256": "c7c7112756413b8f8b8274fa24317cc4dabd1b7adfd03431084aba673abd70b7"
+  },
+  "measurement": {
+   "path": "studies/study_003/sensing/measurement.json.gz",
+   "sha256": "20e1624caf66a7db804e468f2b16e08e530c1559f6ea7c6c940b7338501754c7"
+  },
+  "opportunity": {
+   "path": "studies/study_003/opportunity.json",
+   "sha256": "dc26669c23b2eaee763d36d7a1d063e2712304f0c46887ba5d070c55a5a49b79"
+  },
+  "original_protocol": {
+   "path": "studies/study_003/protocol.json",
+   "sha256": "f02f3d8a40a80ab5f1a46c507c3e4b81b4d45b030dc80b25cd95bae30c27746a"
+  },
+  "pilot": {
+   "path": "studies/study_003/revision/pilot.json.gz",
+   "sha256": "f47074924492ef8cf0b4897225d8d3d9f3c493127e824962cd6666788db32101"
+  },
+  "plan": {
+   "path": "studies/study_003/sensing/plan.json",
+   "sha256": "44bd620b13dddec0d0de1f8c72d4ee3621cc1e1f58f638b5d84be47c00bb425b"
+  },
+  "profile": {
+   "path": "studies/study_003/sensing/profile.json",
+   "sha256": "07f67551e799275533c5dba473b37637bc0be44b4bbcb42814e6a65c409303ab"
+  },
+  "rank": {
+   "path": "studies/study_003/calibration/rank.json.gz",
+   "sha256": "3f7cbb1aa89151b06a395eb0b8e825fb0e5311a2feec0f1168abf6135dec3d3c"
+  },
+  "rank_check": {
+   "path": "studies/study_003/revision/rank_check.json",
+   "sha256": "c70e9f0680b3d691d341b28d7e36284450e05947d2eabdf7f2c597de9982661c"
+  },
+  "selection": {
+   "path": "studies/study_003/sensing/selection.json",
+   "sha256": "db08670d2756ecb5fbdc4e864cbb6bf83c0dde0b75a3489c36a06295f022b8a9"
+  },
+  "tuning": {
+   "path": "studies/study_003/revision/tuning.json.gz",
+   "sha256": "b42f564b5e784a47ca5b2e1f688f86a7e4b5bb268299127664296a674ef71c9a"
+  }
+ },
+ "inputs": {
+  "anchor_profile_sha256": "c7c7112756413b8f8b8274fa24317cc4dabd1b7adfd03431084aba673abd70b7",
+  "measurement_sha256": "20e1624caf66a7db804e468f2b16e08e530c1559f6ea7c6c940b7338501754c7",
+  "opportunity_sha256": "dc26669c23b2eaee763d36d7a1d063e2712304f0c46887ba5d070c55a5a49b79",
+  "original_protocol_sha256": "f02f3d8a40a80ab5f1a46c507c3e4b81b4d45b030dc80b25cd95bae30c27746a",
+  "pilot_sha256": "f47074924492ef8cf0b4897225d8d3d9f3c493127e824962cd6666788db32101",
+  "plan_sha256": "44bd620b13dddec0d0de1f8c72d4ee3621cc1e1f58f638b5d84be47c00bb425b",
+  "profile_sha256": "07f67551e799275533c5dba473b37637bc0be44b4bbcb42814e6a65c409303ab",
+  "profile_version": "d8df12145822c208",
+  "rank_check_sha256": "c70e9f0680b3d691d341b28d7e36284450e05947d2eabdf7f2c597de9982661c",
+  "rank_sha256": "3f7cbb1aa89151b06a395eb0b8e825fb0e5311a2feec0f1168abf6135dec3d3c",
+  "run_sha256": "4c11c5d4f937875bf353c4a4eed6a5ed84e8b4c9014d4649899d1d756d8ae5e6",
+  "selection_sha256": "db08670d2756ecb5fbdc4e864cbb6bf83c0dde0b75a3489c36a06295f022b8a9",
+  "source_commit": null,
+  "source_sha256": "ef66a57a002b93a06af232d5cc912793b46ea8564d3b97399c412711fee24d5c",
+  "tuning_sha256": "b42f564b5e784a47ca5b2e1f688f86a7e4b5bb268299127664296a674ef71c9a"
+ },
+ "main_condition": {
+  "config": {
+   "control_max_mm_s2": 3000.0,
+   "control_ref_mm_s2": 500.0,
+   "cpu_scale": 2.0,
+   "defocus_px": 0.5,
+   "disturbance_mm_s2": 400.0,
+   "disturbance_rho": 0.95,
+   "exposure_s": 0.002,
+   "feedback_bytes": 1,
+   "feedback_lead_us": 1000,
+   "gap_mm": 1500.0,
+   "gate_sigmas": 5.0,
+   "groups": 3,
+   "header_bytes": 10,
+   "light_mix": [
+    [
+     "dark",
+     0.15
+    ],
+    [
+     "dim",
+     0.25
+    ],
+    [
+     "normal",
+     0.4
+    ],
+    [
+     "bright",
+     0.2
+    ]
+   ],
+   "noisy_share": 0.5,
+   "overhead_us": 40,
+   "period_us": 10000,
+   "rate_bits_per_us": 1,
+   "request_bytes": 1,
+   "speed_mm_s": 500.0,
+   "takt_gains": [
+    1.0,
+    2.0
+   ],
+   "ticks": 400,
+   "tol_position_mm": 10.0,
+   "tol_speed_mm_s": 20.0,
+   "traffic": {
+    "kind": "poisson",
+    "load": 0.35,
+    "off_ms": 75.0,
+    "on_ms": 25.0,
+    "payload_max": 300,
+    "payload_min": 100,
+    "stations": 4
+   },
+   "warmup_ticks": 50,
+   "window_us": 300000,
+   "zone_mm": [
+    400.0,
+    1200.0
+   ]
+  },
+  "name": "poisson0.35-cpu2",
+  "spec": {
+   "cpu_scale": 2.0,
+   "traffic": {
+    "kind": "poisson",
+    "load": 0.35
+   }
+  },
+  "status": "covered",
+  "thresholds_us": [
+   1308,
+   2434
+  ]
+ },
+ "metric": {
+  "delta_J": 0.05,
+  "level": 0.9833333333333333,
+  "name": "J",
+  "secondary_level": 0.95
+ },
+ "namespaces": {
+  "dry_run": "study003-rev-dryrun",
+  "heldout": "study003-rev-heldout",
+  "pilot": "study003-rev-pilot",
+  "tune": "study003-rev-tune"
+ },
+ "part": "revision",
+ "references": {
+  "always_precise": {
+   "action": "precise",
+   "cell": "exclusive-silent"
+  },
+  "always_progressive": {
+   "action": "progressive",
+   "cell": "progressive-silent"
+  }
+ },
+ "resources": {
+  "heldout_wall_estimate_s": 15.279576515625052,
+  "memory_limit_mb": 0,
+  "pilot_peak_worker_memory_mb": 57.62109375,
+  "pilot_per_run_wall_s": 1.6977307239583392,
+  "runs": 72,
+  "workers": 8
+ },
+ "review": "docs/reviews/STUDY-003-evidence.md",
+ "sample_size": {
+  "episodes": 6,
+  "pilot": {
+   "by_contrast": {
+    "I": 3,
+    "V_exclusive": 3,
+    "V_progressive": 3
+   },
+   "episodes": 200
+  },
+  "rule": {
+   "level": 0.9833333333333333,
+   "max": 2000,
+   "min": 200,
+   "target_half_width": 0.0125
+  }
+ },
+ "schema_version": 1,
+ "study": "STUDY-003",
+ "tuning_choices": {
+  "exclusive-free": {
+   "candidate": 0,
+   "evaluations": 1080,
+   "family_capability": {
+    "history": true,
+    "readiness": false,
+    "symbol": true
+   },
+   "kind": "anchor",
+   "mean_J": 1.313772298273951,
+   "rule_counts": {
+    "anchor": 2,
+    "own_symbol": 10,
+    "shared_history": 6
+   }
+  },
+  "exclusive-null": {
+   "candidate": 0,
+   "evaluations": 1080,
+   "family_capability": {
+    "history": true,
+    "readiness": false,
+    "symbol": false
+   },
+   "kind": "anchor",
+   "mean_J": 1.3153984131192715,
+   "rule_counts": {
+    "anchor": 2,
+    "own_history": 10,
+    "shared_history": 6
+   }
+  },
+  "exclusive-quantized": {
+   "candidate": 0,
+   "evaluations": 1080,
+   "family_capability": {
+    "history": true,
+    "readiness": false,
+    "symbol": true
+   },
+   "kind": "anchor",
+   "mean_J": 1.3153984131192715,
+   "rule_counts": {
+    "anchor": 2,
+    "own_symbol": 10,
+    "shared_history": 6
+   }
+  },
+  "exclusive-silent": {
+   "candidate": 0,
+   "evaluations": 1080,
+   "family_capability": {
+    "history": true,
+    "readiness": false,
+    "symbol": false
+   },
+   "kind": "anchor",
+   "mean_J": 1.313772298273951,
+   "rule_counts": {
+    "anchor": 2,
+    "own_history": 10,
+    "shared_history": 6
+   }
+  },
+  "progressive-free": {
+   "candidate": 9,
+   "evaluations": 1080,
+   "family_capability": {
+    "history": true,
+    "readiness": true,
+    "symbol": true
+   },
+   "kind": "own_symbol",
+   "mean_J": 1.3135506656283347,
+   "rule_counts": {
+    "anchor": 3,
+    "own_symbol": 9,
+    "shared_history": 6
+   }
+  },
+  "progressive-null": {
+   "candidate": 0,
+   "evaluations": 1080,
+   "family_capability": {
+    "history": true,
+    "readiness": true,
+    "symbol": false
+   },
+   "kind": "anchor",
+   "mean_J": 1.3153984131192715,
+   "rule_counts": {
+    "anchor": 3,
+    "own_history": 9,
+    "shared_history": 6
+   }
+  },
+  "progressive-quantized": {
+   "candidate": 9,
+   "evaluations": 1080,
+   "family_capability": {
+    "history": true,
+    "readiness": true,
+    "symbol": true
+   },
+   "kind": "own_symbol",
+   "mean_J": 1.3153641313071465,
+   "rule_counts": {
+    "anchor": 3,
+    "own_symbol": 9,
+    "shared_history": 6
+   }
+  },
+  "progressive-silent": {
+   "candidate": 5,
+   "evaluations": 1080,
+   "family_capability": {
+    "history": true,
+    "readiness": true,
+    "symbol": false
+   },
+   "kind": "shared_history",
+   "mean_J": 1.313765632176987,
+   "rule_counts": {
+    "anchor": 3,
+    "own_history": 9,
+    "shared_history": 6
+   }
+  }
+ },
+ "use_arms": [
+  "progressive-silent",
+  "progressive-quantized"
+ ],
+ "working_point": "c8s4-r4w4"
+}

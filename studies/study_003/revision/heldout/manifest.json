@@ -1,0 +1,106 @@
+{
+ "arms": {
+  "always_precise": {
+   "content_sha256": "0820fc4816142be03f43c7917f7a2c6bddb67d74b7c1a64930bd2596572ca2b9",
+   "failed": 0,
+   "file_sha256": "32d1f4b55d8d6b52cd18af20ccb34a201afa930316e921f571d00c6fa2df2f60",
+   "outcomes_sha256": "0f941fa517105a4355ed4de70a0e6b4f566fb7445620b9e66d89740909b409dc",
+   "runs": 200
+  },
+  "always_progressive": {
+   "content_sha256": "6002f178b1659cff351becc7bd9bee6c7a9f7c662a3bcf2a4280de77f7ca083c",
+   "failed": 0,
+   "file_sha256": "a73116fb2921131a4ccb5811cf24369dc17445b0cf55c88cdbd712979436874b",
+   "outcomes_sha256": "3fa39bc4df3ec379110bfef12606df1aeba2d11f194039aec93c74aba7844341",
+   "runs": 200
+  },
+  "exclusive-constant": {
+   "content_sha256": "cd994ced5b05eaaa59172dc0624ff291a6fa8f8c6f782590135737c9f335f1f6",
+   "failed": 0,
+   "file_sha256": "ed6d6470dd71ceffa537bcdd2efa640274e4efb1f961b4aca9d4e538218a9bea",
+   "outcomes_sha256": "7b070957bae91f669945ba392caa4d4b5affb8c77c6dcfbb0f94664dfc529213",
+   "runs": 200
+  },
+  "exclusive-free": {
+   "content_sha256": "633f2e48cc26be4ce7219b1da5f3bec15a98ac9c93dfc3d105408757b8c98333",
+   "failed": 0,
+   "file_sha256": "14de899b0b605518d0eb30c01e3478a2c3ad96025fb048760260aaac85574bdc",
+   "outcomes_sha256": "dbb68ccba78f563b75acf8a94b76a07b17a91d74697fa8c4bfebe2044f55baed",
+   "runs": 200
+  },
+  "exclusive-null": {
+   "content_sha256": "b64a5fa3a21395d06bb17b9ab59f52f33006a6abb99a99840aa3c7fd1ba91bec",
+   "failed": 0,
+   "file_sha256": "4a8a79690635e9a34dd160991a834b5fc36b449157d26705be9ea120bec60a5d",
+   "outcomes_sha256": "9c2796d57bf756d80514b339bdf8bb89078a2b902c9732880b267216345c4c60",
+   "runs": 200
+  },
+  "exclusive-quantized": {
+   "content_sha256": "c827b8a939a0b687d04f4bade905183e4fdab144a36875863044770a34fa8f7f",
+   "failed": 0,
+   "file_sha256": "ed04b54fea14d0ce929323f0186697de8a3ee5868134407f6d4e69671e529c07",
+   "outcomes_sha256": "1d5c2b3d79af5e41d1adcf93a5667d42f66a162303969abe622989c9d89351a8",
+   "runs": 200
+  },
+  "exclusive-silent": {
+   "content_sha256": "f243a96ae6eb77afeeec41a350ede9e762497c9ae548c1772bb5b41981261837",
+   "failed": 0,
+   "file_sha256": "2c0ad06d31b3731c8940134e2ac48eaa3b4e7542c8a2f5398e02be3d9bfa3259",
+   "outcomes_sha256": "d0993a00de2b0926df285736c3223f9a9792b806d8d9d33d18878edbc91e3483",
+   "runs": 200
+  },
+  "progressive-constant": {
+   "content_sha256": "aa38e59e6b83e03019a5cfd0d6d2cdab2ee69739141b1c5d6577772fbc30cfbb",
+   "failed": 0,
+   "file_sha256": "ef58618f1a56bfb3127cb2f5f6521e78d542a49f6cea905a20af90512327069f",
+   "outcomes_sha256": "8795c38c4c8a18daca854e63bb8c3114a1bd4749604dcc3f05df804570b9c457",
+   "runs": 200
+  },
+  "progressive-free": {
+   "content_sha256": "8e2f142ef1a4d2e37e1c02c3dfb96dc1d3fdfc6a5fc796ad8459f185e1be901b",
+   "failed": 0,
+   "file_sha256": "74732e66c7140ed66199446a7b8191427fcbf4487624fea4778aff6ccd665b0e",
+   "outcomes_sha256": "9b13d9ab507582a76c9560685d0ee50722b6831be1b38dea058d35c1e7554b95",
+   "runs": 200
+  },
+  "progressive-null": {
+   "content_sha256": "2ad95b03c5efa7ac2756add13413e11d1843fe673dc6294f21bbd56a2ea0af4f",
+   "failed": 0,
+   "file_sha256": "85fe3efda546e4317a6141d6518b931bfe7f62c1c8ff9e7f4e06c45bbf45e73d",
+   "outcomes_sha256": "061a3dce2051967bb6425ed2d883ba324344a17acba499ef2bd033648774c910",
+   "runs": 200
+  },
+  "progressive-quantized": {
+   "content_sha256": "1b5a332fca6c1382b62631ec1a3d578e1fe7451e1e1758061900004f13f089de",
+   "failed": 0,
+   "file_sha256": "137850ba7af392bdd3770a0739a7a0a429cc99bcb50e9287d83eb3e56ec0a0e9",
+   "outcomes_sha256": "1fc0dacb3aae0e570f258a85162d2528b6a07194458fc48ecaa502d64d3be3e5",
+   "runs": 200
+  },
+  "progressive-silent": {
+   "content_sha256": "3084279747c390fa6b21eefa76b690f216659a3935b5dec9b984ece88542ef74",
+   "failed": 0,
+   "file_sha256": "3bd93c6f055a4f753d9c9fe9dfdf546f88846f47520478523f734ced3eb18ed0",
+   "outcomes_sha256": "8c357159f47e7302b93342fb908312d66d62e612d4cd2325a070d21484596b5a",
+   "runs": 200
+  }
+ },
+ "episodes": [
+  0,
+  200
+ ],
+ "failed_runs": 0,
+ "freeze_commit": "9f845e5a9a70129799b61a57c70d9d1df8740703",
+ "head_commit": "9f845e5a9a70129799b61a57c70d9d1df8740703",
+ "namespace": "study003-rev-heldout",
+ "peak_worker_memory_mb": 59.37890625,
+ "platform": "Windows-10-10.0.26300-SP0",
+ "protocol_sha256": "4f17b0f4cb8b4652eb80fb047fe92276ab6341933b97f87da85ec6bb3b0f61e1",
+ "python": "3.10.5",
+ "run_id": "cebfa1f9deaf48e48cd5cf6b71568b99",
+ "run_sha256": "4c11c5d4f937875bf353c4a4eed6a5ed84e8b4c9014d4649899d1d756d8ae5e6",
+ "runs": 2400,
+ "source_sha256": "8b6b7868ae2591a0b714944e2c7714bd1e5d3560fa8530a1eea21ea4d3c87ea6",
+ "wall_s": 525.0816085999977,
+ "workers": 8
+}

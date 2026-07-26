@@ -165,7 +165,8 @@ def method_from_dict(data: dict) -> Method:
                   Policy(policy["kind"], policy["threshold"], Action(policy["low"]), Action(policy["high"]),
                          policy["alpha"], tuple(policy.get("fast_keys", ())), tuple(policy.get("cuts_us", ())),
                          policy.get("split", ""),
-                         tuple((name, tuple(cuts)) for name, cuts in policy.get("history_cuts", ()))),
+                         tuple((name, tuple(cuts)) for name, cuts in policy.get("history_cuts", ())),
+                         tuple((key, action) for key, action in policy.get("actions", ()))),
                   tuple(data["thresholds_us"]), data["margin_us"], data["oracle"])
 
 

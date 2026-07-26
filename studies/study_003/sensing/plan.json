@@ -1,0 +1,62 @@
+{
+ "kind": "study003_sensing_plan",
+ "schema_version": 1,
+ "namespace": "study003/sensing",
+ "anchor_profile": "studies/study_001/calibration/profile.json",
+ "anchor_profile_sha256": "c7c7112756413b8f8b8274fa24317cc4dabd1b7adfd03431084aba673abd70b7",
+ "anchor_profile_version": "1a3390eace8b548a",
+ "grid": {
+  "coarse_rows": [2, 4, 8],
+  "coarse_stride": [2, 4, 8],
+  "refine_row_stride": [2, 4, 8],
+  "refine_half_window": [2, 4]
+ },
+ "rounds": 3,
+ "batch_per_bin": 4,
+ "weights": {
+  "dim-blurred-clean": 0.125,
+  "dim-blurred-noisy": 0.125,
+  "normal-blurred-clean": 0.2,
+  "normal-blurred-noisy": 0.2,
+  "bright-blurred-clean": 0.1,
+  "bright-blurred-noisy": 0.1
+ },
+ "selection": {
+  "max_coarse_failure": 0.02,
+  "max_refine_failure_excess": 0.01,
+  "refine_rms_ratio": 2.0,
+  "refine_rms_slack_mm": 0.01,
+  "low_increment_fraction": 0.3333333333333333,
+  "coarse_time_fraction": 0.25,
+  "pareto_keys": ["coarse_rms_mm", "coarse_p50_us", "refine_increment_p50_us", "refine_rms_mm"],
+  "coarse_time_cap_vs_legacy": 2.0,
+  "tie_fraction": 0.05
+ },
+ "opportunity": {
+  "namespace": "study003-opportunity",
+  "episodes": [0, 10],
+  "traffic": "poisson",
+  "loads": [0.1, 0.35, 0.65],
+  "cpu_scales": [1.0, 2.0, 4.0, 8.0],
+  "policy": "silent arm, progressive action set, always progressive; dark frames precise as in every arm",
+  "in_time_band": [0.25, 0.75],
+  "tie": 0.025,
+  "h2_ratio_band": [0.3333333333333333, 3.0]
+ },
+ "definitions": {
+  "frames": "the 640 frames of STUDY-001's service profile, 16 condition bins of 40 frames, re-rendered from their stored position, bin conditions and seed and estimated with the stored prior. The legacy fast, refine and precise paths must reproduce the stored errors exactly, or the measurement is void",
+  "jobs": "per frame: every ladder candidate (its coarse stage, then its refinement on the coarse stage's intermediate), the legacy chain (STUDY-001's fast path, then its refinement) and the direct precise path. Each stage is timed with time.perf_counter_ns including the serialisation of its message",
+  "order": "batches hold 4 frames of every bin (10 batches). A batch is rendered once and timed in 3 rounds; each round shuffles the frame order and, per frame, the job order with seeds derived from the namespace, batch, round and frame. Results must repeat in every round",
+  "codec": "every ladder stage and the direct precise path are sent in one 13-byte layout <IIiB with the position in 1/256 mm; the legacy chain keeps STUDY-001's messages (coarse 11 bytes in 2 mm units, refined and precise 13 bytes in 1/16 mm). The sensing reservation stays 13 bytes, so every message pays the same airtime. Algorithm error, error after transmission and message length are recorded apart",
+  "metrics": "weighted over the six blurred non-dark bins by the fleet's light mix (dim 0.25, normal 0.4, bright 0.2) and noisy share 0.5; dark frames take the precise path in every arm, and the fleet's motion blur at the nominal speed maps to the blurred bins. Failure share: declared failures plus results more than 8 mm off after transmission. RMS: of the non-gross errors after transmission, per bin, combined as the weighted mean square. Times: weighted quantiles over every (frame, round), each bin's samples sharing its weight equally. The chain time is coarse plus refinement in the same (frame, round)",
+  "feasible": "a candidate is feasible when its coarse failure share is at most 0.02, its refinement failure share at most the direct precise path's plus 0.01, its refinement RMS at most max(2 x precise RMS, precise RMS + 0.01 mm), its median refinement increment at most a third of the direct precise median (the low-increment definition) and its median coarse time at most a quarter of the direct precise median",
+  "front": "the feasible candidates not dominated on (coarse RMS, coarse median time, refinement increment median, refinement RMS), all lower-is-better, by another feasible candidate",
+  "working_point": "among front candidates whose median coarse time is at most twice the legacy fast path's median in the same measurement, the lowest coarse RMS; candidates within 5% of that RMS are tied and ordered by the chain's median time, then refinement RMS, then name. If no front candidate is within the time cap, the front candidate with the lowest median coarse time. If none is feasible, the sensing target is not covered: the candidate with the smallest summed relative violation of the coarse failure, low-increment and coarse-time constraints is the nearest reachable point",
+  "reported_only": "every bin (sharp and dark included), each candidate's algorithm RMS and bias, the time tails (90th and 99th percentile, maximum), the repeatability of the time distributions between rounds (two-sample KS distance), the legacy coarse result under both codecs (what the 2 mm message adds to the anchor's coarse error) and the measuring environment",
+  "opportunity": "after the working point is fixed, every candidate condition (Poisson background, loads 0.10, 0.35, 0.65, processor time scales 1, 2, 4, 8; all else STUDY-001's base) runs calibration episodes 0..9 of namespace study003-opportunity in the silent arm with the progressive action set and always progressive, on the working point's profile. Only sensing and opportunity statistics are kept; no closed-loop cost is stored or read",
+  "in_time_share": "q: among non-dark progressive frames whose coarse result was declared and that went on the air, the share that went on the air with the refinement rather than the coarse result, i.e. whose refinement was ready no later than the start of the data frame carrying the frame",
+  "overlap": "the measurable condition where low incremental cost overlaps the grant interval: the working point meets the low-increment definition and q lies in [0.25, 0.75]",
+  "main_condition": "among overlapping candidates, q closest to 0.5; candidates within 0.025 of the best distance are tied and ordered by smaller processor scale, then load closer to 0.35. If none overlaps, the overlap target is not covered: the candidate whose q is nearest the band (same ties) is the nearest reachable point, the closed-loop comparison also runs STUDY-001's anchor there, and H3's antecedent is reported as unverified",
+  "h2_antecedent": "reported, not used for selection: the ratio of the median wait from a coarse result to the start of its data frame to the difference of the median direct precise and coarse service times at the condition's processor scale; 'same order' when it lies in [1/3, 3]"
+ }
+}
