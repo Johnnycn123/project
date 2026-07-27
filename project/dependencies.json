@@ -1,5 +1,6 @@
 {
   "__init__": [],
+  "antecedent": ["numeric", "stats"],
   "calibration": ["numeric", "vision"],
   "channel": ["information", "kernel"],
   "cli": ["experiment"],
@@ -24,6 +25,8 @@
   "study3_analysis": ["enumeration", "fleet", "ladder_profile", "numeric", "stats", "study", "study3", "study3_revision", "svgplot"],
   "study3_cli": ["study3", "study3_analysis", "study3_revision"],
   "study3_revision": ["enumeration", "fleet", "ladder_profile", "study", "study3"],
+  "study4": ["antecedent", "calibration", "conditional", "enumeration", "fleet", "ladder_profile", "numeric", "stats", "study", "study3"],
+  "study4_cli": ["study4"],
   "svgplot": [],
   "vision": ["numeric"]
 }
