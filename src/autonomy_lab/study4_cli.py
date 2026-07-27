@@ -6,13 +6,15 @@ from __future__ import annotations
 import argparse
 import sys
 
-from . import study4
+from . import study4, study4_analysis, study4_family
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="run_study4", description=study4.__doc__.split("\n\n")[0])
     commands = parser.add_subparsers(dest="command", required=True)
     study4.register(commands)
+    study4_family.register(commands)
+    study4_analysis.register(commands)
     args = parser.parse_args(argv)
     return args.run(args)
 
