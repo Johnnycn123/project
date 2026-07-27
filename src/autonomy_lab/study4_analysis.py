@@ -357,6 +357,27 @@ def decomposition_figure(results: dict) -> str:
                                    x_label="J 的配对差", band=results["delta_J"], columns=2)
 
 
+def selection_figure(protocol: dict, results: dict) -> str:
+    """Each frozen candidate's selection-stage mean against its held-out mean; the winners are labelled."""
+    panels = []
+    for key, f in results["families"].items():
+        series = []
+        for index, (name, family) in enumerate((("A", "静默族 A"), ("B", "付费族 B"))):
+            points = []
+            for arm, held in f["increments"][name]["heldout_means"].items():
+                spec = protocol["arms"][arm]
+                winner = arm == (f["a0"] if name == "A" else f["b0"])
+                points.append({"x": spec["selection_mean_J"], "y": held, "emphasis": winner,
+                               "label": ("a₀" if name == "A" else "b₀") if winner else "",
+                               "tip": f"{arm}（{spec['kind']}）：选择期 {spec['selection_mean_J']:.4f}，留出 {held:.4f}"})
+            series.append({"series": index, "line": False, "points": points})
+        panels.append({"title": f"{ROLE_ZH[f['role']]} · {ACTIONS_ZH[f['actions']]}", "x_label": "选择期平均 J",
+                       "y_label": "留出平均 J", "series": series})
+    return svgplot.xy_panels(panels, title="冻结候选在选择期与留出上的平均代价",
+                             subtitle="每点一条冻结规则；放大的点是校准优胜者，越低越好",
+                             legend=[(0, "静默族 A"), (1, "付费族 B")], columns=2)
+
+
 def antecedent_figure(antecedent: dict) -> str:
     rows_ratio, rows_brier = [], []
     for role, e in antecedent["conditions"].items():
@@ -427,6 +448,7 @@ def command_figures(args: argparse.Namespace) -> int:
     out.mkdir(parents=True, exist_ok=True)
     documents = {"study004_bounds.svg": bounds_figure(results),
                  "study004_decomposition.svg": decomposition_figure(results),
+                 "study004_selection.svg": selection_figure(protocol, results),
                  "study004_antecedent.svg": antecedent_figure(read_json(s4.ANTECEDENT_PATH))}
     for name, text in documents.items():
         (out / name).write_text(text, encoding="utf-8", newline="\n")
