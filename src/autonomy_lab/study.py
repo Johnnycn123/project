@@ -166,7 +166,10 @@ def method_from_dict(data: dict) -> Method:
                          policy["alpha"], tuple(policy.get("fast_keys", ())), tuple(policy.get("cuts_us", ())),
                          policy.get("split", ""),
                          tuple((name, tuple(cuts)) for name, cuts in policy.get("history_cuts", ())),
-                         tuple((key, action) for key, action in policy.get("actions", ()))),
+                         tuple((key, action) for key, action in policy.get("actions", ())),
+                         tuple((name, intercept, tuple((token, weight) for token, weight in table))
+                               for name, intercept, table in policy.get("weights", ())),
+                         tuple(policy.get("interactions", ()))),
                   tuple(data["thresholds_us"]), data["margin_us"], data["oracle"])
 
 

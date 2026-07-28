@@ -24,6 +24,8 @@ python -B tools/run_replay.py examples/paid_feedback.json --summary
 
 `python -B tools/run_study3.py replay --episodes 2` 从场景生成重跑 STUDY-003 补充研究的两个留出回合、全部 12 个臂，逐字段核对入库记录并给出交互差；`analyze --original`、`analyze`、`tables`、`figures` 按协议核对全部输入后，由入库的留出记录再生两轮的结果、表格和图。感知测量、主工况选择、两轮协议和结论见 [STUDY-003 研究报告](docs/reports/STUDY-003.md)。
 
+`python -B tools/run_study4.py replay --episodes 2` 从场景生成重跑 STUDY-004 两个工况、两个动作集校准臂的留出回合，逐字段核对记录；`antecedent-analyze`、`analyze`、`tables`、`figures` 按协议核对全部输入后，由入库记录再生 H2 前件读数、冻结族的期望净价值界、表格和图，`bounds-example` 输出界的可手算例。前件协议、冻结协议和结论见 [STUDY-004 研究报告](docs/reports/STUDY-004.md)。
+
 ## 继续开发
 
 | 工作 | 入口 |

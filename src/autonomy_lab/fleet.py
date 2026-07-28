@@ -35,6 +35,7 @@ import math
 import random
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
+from functools import cached_property
 
 from . import vision
 from .calibration import ServiceProfile, derive_seed
@@ -531,6 +532,34 @@ def legal_features(view: LocalView, alpha: float = 0.5) -> dict:
             "since_ack_us": None if view.last_ack_us is None else view.now_us - view.last_ack_us}
 
 
+# STUDY-004: the legal features plus the age of the latest broadcast delivered to the leader. The delivery is an
+# event of the leader's own history (decision 0005); before the first one, and in arms without a broadcast, the
+# age is missing.
+RICH_FEATURES = LEGAL_FEATURES + ("feedback_age_us",)
+
+
+def rich_features(view: LocalView, alpha: float = 0.5) -> dict:
+    """``legal_features`` and the time since the latest broadcast reached the leader."""
+    values = legal_features(view, alpha)
+    values["feedback_age_us"] = None if view.feedback is None else view.now_us - view.feedback[2]
+    return values
+
+
+def linear_tokens(view: LocalView, history_cuts, split: str, interactions=()) -> list[str]:
+    """The indicator tokens a ``linear`` policy reads: the leader's group, the class of each named rich feature,
+    and, with ``split="symbol"``, the latest delivered symbol (``none`` before the first) and its products with
+    the tokens of the features named in ``interactions`` (``group`` names the group token)."""
+    values = rich_features(view)
+    named = [("group", f"g{view.group}")]
+    named += [(name, f"{name}:{feature_class(values[name], cuts)}") for name, cuts in history_cuts]
+    tokens = [token for _, token in named]
+    if split == "symbol":
+        symbol = f"symbol:{view.feedback[0] if view.feedback else 'none'}"
+        tokens.append(symbol)
+        tokens += [f"{symbol}&{token}" for name, token in named if name in interactions]
+    return tokens
+
+
 def feature_class(value, cuts) -> int:
     """The class of a feature against cut points; a missing value (nothing seen yet) takes the top class."""
     return sum((value if value is not None else float("inf")) >= cut for cut in cuts)
@@ -559,6 +588,12 @@ class Policy:
     An ``action_table`` policy (STUDY-003) reads the same key as a ``history_table`` and maps it through
     ``actions``, pairs of a key and an action name, so a key may take any of the three actions; every other
     key takes ``high``.
+
+    A ``linear`` policy (STUDY-004) scores each alternative to ``high`` from the indicator tokens of
+    ``linear_tokens``: ``weights`` lists, per alternative action, its intercept and its token weights, an
+    estimate of the change in window cost from taking that action instead of ``high``. It takes the
+    alternative with the lowest score when that score is below ``-threshold``, earlier alternatives first on
+    ties, and ``high`` otherwise. Its ``history_cuts`` may name every rich feature.
     """
 
     kind: str
@@ -571,11 +606,18 @@ class Policy:
     split: str = ""
     history_cuts: tuple[tuple[str, tuple[float, ...]], ...] = ()
     actions: tuple[tuple[str, str], ...] = ()
+    weights: tuple = ()
+    interactions: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if self.kind not in ("history", "quantized", "coder", "oracle", "table", "history_table", "action_table",
-                             "fixed"):
+                             "fixed", "linear"):
             raise ValueError(f"unknown policy kind {self.kind!r}")
+        if self.kind == "linear":
+            self._check_linear()
+            return
+        if self.weights or self.interactions:
+            raise ValueError("only a linear policy has weights or interactions")
         tables = ("table", "history_table", "action_table")
         if self.split not in ("", "symbol", "queue") or (self.kind not in tables and (self.split or self.fast_keys
                                                                                         or self.cuts_us)):
@@ -592,6 +634,37 @@ class Policy:
         unknown = [name for name, _ in self.history_cuts if name not in LEGAL_FEATURES]
         if unknown:
             raise ValueError(f"not a legal history feature: {unknown}")
+
+    def _check_linear(self) -> None:
+        if self.split not in ("", "symbol") or self.fast_keys or self.cuts_us or self.actions:
+            raise ValueError("a linear policy reads tokens, an optional symbol split and nothing else")
+        unknown = [name for name, _ in self.history_cuts if name not in RICH_FEATURES]
+        if unknown:
+            raise ValueError(f"not a rich history feature: {unknown}")
+        if any(name not in ("group", *(n for n, _ in self.history_cuts)) for name in self.interactions):
+            raise ValueError("an interaction names the group or a feature the policy reads")
+        if self.interactions and self.split != "symbol":
+            raise ValueError("interactions are products with the symbol")
+        names = [entry[0] for entry in self.weights]
+        if len(set(names)) != len(names) or any(Action(name) is self.high for name in names):
+            raise ValueError("each alternative to the base action is scored once")
+        if self.threshold < 0:
+            raise ValueError("the margin is not negative")
+
+    @cached_property
+    def _linear_tables(self) -> tuple:
+        return tuple((Action(name), float(intercept), dict(table)) for name, intercept, table in self.weights)
+
+    def linear_scores(self, view: LocalView) -> dict:
+        """Each alternative's score at ``view``: its intercept plus the weights of the tokens present."""
+        tokens = linear_tokens(view, self.history_cuts, self.split, self.interactions)
+        scores = {}
+        for action, intercept, table in self._linear_tables:
+            score = intercept
+            for token in tokens:
+                score += table.get(token, 0.0)
+            scores[action] = score
+        return scores
 
     @property
     def reads_queue(self) -> bool:
@@ -631,6 +704,11 @@ class Policy:
             action = self.low if self.table_key(view) in self.fast_keys else self.high
         elif self.kind == "action_table":
             action = Action(dict(self.actions).get(self.table_key(view), self.high.value))
+        elif self.kind == "linear":
+            action, best = self.high, -self.threshold
+            for alternative, score in self.linear_scores(view).items():
+                if score < best:
+                    action, best = alternative, score
         elif self.kind == "coder":
             action = SYMBOL_ACTION[view.feedback[0]] if view.feedback else self.low
         else:
@@ -658,6 +736,11 @@ class Policy:
         elif self.kind == "action_table":
             out.update(actions=[[key, action] for key, action in self.actions], split=self.split,
                        history_cuts=[[name, list(cuts)] for name, cuts in self.history_cuts])
+        elif self.kind == "linear":
+            out.update(split=self.split, history_cuts=[[name, list(cuts)] for name, cuts in self.history_cuts],
+                       interactions=list(self.interactions),
+                       weights=[[name, intercept, [[token, weight] for token, weight in table]]
+                                for name, intercept, table in self.weights])
         return out
 
 
@@ -782,6 +865,7 @@ class EpisodeResult:
     decisions: tuple | None = None
     stage_costs: tuple | None = None
     diagnostics: dict | None = None
+    cpu_log: tuple | None = None
 
 
 DIAGNOSTIC_DELAY_CUTS_US = (300, 700, 1500, 3000)
@@ -895,7 +979,8 @@ class _Diagnostics:
 
 def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile: ServiceProfile, *,
                 fidelity: str = "replay", trace: bool = False, forced: Mapping | None = None,
-                stop_tick: int | None = None, record: bool = False, diagnose: bool | str = False) -> EpisodeResult:
+                stop_tick: int | None = None, record: bool = False, diagnose: bool | str = False,
+                cpu_log: bool = False) -> EpisodeResult:
     """Run one episode.
 
     The profile decides how results are sent: one with a ``codec`` (STUDY-003's ladder profile) encodes and
@@ -918,6 +1003,10 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
       a digest of the leader's complete observation log, and, for evaluation only, the true backlog split
       into the frame on the air, frames the arbiter registered and requests not yet received; plus the
       per-tick stage costs of every group. Nothing recorded reaches a node.
+
+    ``cpu_log`` (STUDY-004, evaluation only) returns every frame's decision in sampling order: its group, tick,
+    sample time, darkness, the service times drawn for it, whether its coarse stage fails, the action or a skip,
+    and each processor job it submitted with its kind, submission, start and duration.
     """
     if fidelity not in ("replay", "image"):
         raise ValueError("fidelity is replay or image")
@@ -948,6 +1037,7 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
     if diagnose not in (False, True, "raw"):
         raise ValueError("diagnose is False, True or 'raw'")
     diagnostics = _Diagnostics(config, raw=diagnose == "raw") if diagnose else None
+    jobs_log: list[dict] | None = [] if cpu_log else None
     times = {path: math.ceil(profile.median_service_us(path) * config.cpu_scale) for path in vision.PATHS}
     q = (config.disturbance_mm_s2 * 2.0) ** 2 * 0.2
     v0, dt = config.speed_mm_s, config.period_us / 1e6
@@ -1189,12 +1279,15 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
                 diagnostics.frame(leader.frames[stale])
             del leader.frames[stale]
 
-    def run_job(leader: _Leader, context: dict, duration: int, done) -> None:
+    def run_job(leader: _Leader, context: dict, duration: int, done, kind: str) -> None:
         context["pending"] += 1
+        # The job starts when the processor has finished everything submitted before it.
+        start = max(loop.now_us, leader.cpu.busy_until) + sum(d for d, _ in leader.cpu.queue[1:])
         if diagnostics is not None:
-            # The job starts when the processor has finished everything submitted before it.
-            context.setdefault("starts", []).append((max(loop.now_us, leader.cpu.busy_until)
-                                                     + sum(d for d, _ in leader.cpu.queue[1:]), duration))
+            context.setdefault("starts", []).append((start, duration))
+        if jobs_log is not None:
+            context["log"]["jobs"].append({"kind": kind, "submit_us": loop.now_us, "start_us": start,
+                                           "duration_us": duration})
 
         def finished():
             context["pending"] -= 1
@@ -1216,6 +1309,11 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
     def decide(group: int, tick: int) -> None:
         leader = leaders[group]
         context = leader.frames[tick]
+        if jobs_log is not None:
+            context["log"] = {"group": group, "tick": tick, "sample_us": loop.now_us, "dark": context["dark"],
+                              "service_us": dict(context["service_us"]),
+                              "coarse_fails": context["results"]["fast"] is None, "action": None, "jobs": []}
+            jobs_log.append(context["log"])
         if leader.cpu.backlog_us() >= config.period_us:
             # A fixed local rule in every arm: an overloaded processor drops the new frame.
             context["action"] = None
@@ -1250,6 +1348,8 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
                             "last_us": last_observed[group], "registered_us": leader.last_registered_us},
                 "backlog": backlog_parts()})
         context["action"] = action
+        if jobs_log is not None:
+            context["log"]["action"] = action.value
         context["view"] = {"grant_delays_us": list(view.grant_delays_us), "feedback": view.feedback,
                            "cpu_backlog_us": view.cpu_backlog_us, "queue_us": queue}
         if diagnostics is not None:
@@ -1261,15 +1361,15 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
         counts[action.value] += 1
         service = context["service_us"]
         if action is Action.FAST:
-            run_job(leader, context, service["fast"], lambda: publish(leader, tick, "fast"))
+            run_job(leader, context, service["fast"], lambda: publish(leader, tick, "fast"), "fast")
         elif action is Action.PRECISE:
-            run_job(leader, context, service["precise"], lambda: publish(leader, tick, "precise"))
+            run_job(leader, context, service["precise"], lambda: publish(leader, tick, "precise"), "precise")
         else:
             def coarse_done():
                 publish(leader, tick, "fast")
                 if not context.get("refine_skipped"):
-                    run_job(leader, context, service["refine"], lambda: publish(leader, tick, "refine"))
-            run_job(leader, context, service["fast"], coarse_done)
+                    run_job(leader, context, service["refine"], lambda: publish(leader, tick, "refine"), "refine")
+            run_job(leader, context, service["fast"], coarse_done, "fast")
 
     costs = [[] for _ in range(config.groups)]
     ages: list[float] = []
@@ -1375,7 +1475,8 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
     return EpisodeResult(method.name, scenario.condition, scenario.episode, ordered_sum(group_costs) / len(group_costs),
                          group_costs, metrics, counts, ledger_dict, trace_document,
                          tuple(decisions) if record else None, tuple(tuple(c) for c in costs) if record else None,
-                         diagnostics.result() if diagnostics is not None else None)
+                         diagnostics.result() if diagnostics is not None else None,
+                         tuple(jobs_log) if jobs_log is not None else None)
 
 
 def _group_errors(values: list[float], groups: int) -> list[list[float]]:

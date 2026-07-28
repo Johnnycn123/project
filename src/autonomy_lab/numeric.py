@@ -42,3 +42,25 @@ def reproduces(value: float, recorded: float, scale: float | None = None) -> boo
         return True
     reference = max(abs(value), abs(recorded), 1.0) if scale is None else max(scale, 1.0)
     return abs(value - recorded) <= REPRODUCTION_RTOL * reference
+
+
+def solve(matrix: list[list[float]], vector: list[float]) -> list[float]:
+    """The solution of a square linear system by Gaussian elimination with partial pivoting, every inner product
+    summed left to right, so the result does not depend on the Python version."""
+    n = len(vector)
+    a = [list(row) + [vector[i]] for i, row in enumerate(matrix)]
+    for col in range(n):
+        pivot = max(range(col, n), key=lambda r: abs(a[r][col]))
+        if abs(a[pivot][col]) < 1e-300:
+            raise ArithmeticError("singular system")
+        a[col], a[pivot] = a[pivot], a[col]
+        for r in range(col + 1, n):
+            factor = a[r][col] / a[col][col]
+            if factor:
+                row, top = a[r], a[col]
+                for c in range(col, n + 1):
+                    row[c] -= factor * top[c]
+    x = [0.0] * n
+    for r in range(n - 1, -1, -1):
+        x[r] = (a[r][n] - ordered_sum(a[r][c] * x[c] for c in range(r + 1, n))) / a[r][r]
+    return x

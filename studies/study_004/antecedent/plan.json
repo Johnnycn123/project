@@ -1,0 +1,89 @@
+{
+ "combination": "the antecedent is covered when all three parts are, not covered when any part is not, otherwise insufficient precision; only a covered antecedent lets the closed-loop comparison judge H2 conditionally, and every other reading still reports the bounds within the condition",
+ "conditions": {
+  "main": "poisson0.65-cpu8",
+  "mechanism": "poisson0.65-cpu4"
+ },
+ "crowding": {
+  "definition": "per charged frame, the replay of the leader's processor with fixed sample instants and drawn services, with and without refinement jobs; crowded when its first job starts later or it is skipped only because refinements were queued; the replay with refinements must equal the logged schedule",
+  "level": 0.95,
+  "margin": 0.01,
+  "measure": "share of charged frames crowded, per episode",
+  "rule": "covered when the two-sided t interval lies above the margin, not covered when below, otherwise insufficient precision; waits, skips and missed control ticks with and without refinement are reported"
+ },
+ "opportunity_sha256": "dc26669c23b2eaee763d36d7a1d063e2712304f0c46887ba5d070c55a5a49b79",
+ "predictability": {
+  "eligible": "decisions that are neither skipped by the processor nor dark, from the warm-up to the second-to-last tick",
+  "fit": "logistic regression, unpenalised intercept, ridge penalty 1 on every token weight, Newton's method; cut points at the training quartiles",
+  "level": 0.95,
+  "margin": 0.0025,
+  "min_class": 200,
+  "min_episodes": 50,
+  "models": {
+   "H": "group, quartile classes of the smoothed and latest grant delay, processor backlog and time since the last grant and acknowledgement, the three transaction flags",
+   "H+T": "H and the class of the time since the latest broadcast arrived",
+   "H+T+S": "H+T, the latest symbol and its products with the group and the arrival class"
+  },
+  "penalty": 1.0,
+  "rule": "the message increment Brier(H) - Brier(H+T+S): covered when its interval lies above the margin, not covered when below, otherwise (or without the minimum support) insufficient precision; the timing and symbol increments are reported apart",
+  "score": "Brier score per test episode; differences paired by episode with a two-sided t interval",
+  "target": "the frame decided now reaches the follower no later than the first control tick after its sample; frames superseded, never sent or late count as not reached"
+ },
+ "probes": {
+  "predict": {
+   "method": "always precise with the quantized broadcast at the condition's thresholds",
+   "records": "every decision's legal record and whether the frame reached the follower by the next control tick; no cost",
+   "test": {
+    "episodes": [
+     0,
+     100
+    ],
+    "namespace": "study004-predict-test"
+   },
+   "train": {
+    "episodes": [
+     0,
+     100
+    ],
+    "namespace": "study004-predict-train"
+   }
+  },
+  "progressive": {
+   "episodes": [
+    0,
+    400
+   ],
+   "method": "always progressive, silent",
+   "namespace": "study004-antecedent",
+   "records": "waits, refinement services, progressive outcomes, service tails and the processor job log; no cost"
+  }
+ },
+ "profile_sha256": "07f67551e799275533c5dba473b37637bc0be44b4bbcb42814e6a65c409303ab",
+ "purpose": "H2's antecedent at both conditions, read on fixed-action probes before any closed-loop comparison",
+ "ratio": {
+  "band": [
+   0.3333333333333333,
+   3
+  ],
+  "definition": "STUDY-003: upper median of the wait from a progressive frame's first result to the start of its data frame, over the direct precise path's median service minus the coarse stage's at the condition's scale",
+  "level": 0.95,
+  "min_values": 1000,
+  "resamples": 2000,
+  "rule": "covered when the bootstrap interval lies in the band, not covered when it lies outside, otherwise insufficient precision",
+  "seed": [
+   "study004",
+   "ratio"
+  ]
+ },
+ "study": "STUDY-004",
+ "thresholds_us": {
+  "main": [
+   2232,
+   6736
+  ],
+  "mechanism": [
+   1616,
+   3868
+  ]
+ }
+}
