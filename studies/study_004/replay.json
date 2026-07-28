@@ -1,0 +1,28 @@
+{
+ "arms": [
+  "main/exclusive-constant",
+  "main/exclusive-null/00",
+  "main/exclusive-quantized/00",
+  "main/exclusive-silent/06",
+  "main/progressive-constant",
+  "main/progressive-null/17",
+  "main/progressive-quantized/10",
+  "main/progressive-silent/08",
+  "mechanism/exclusive-constant",
+  "mechanism/exclusive-null/00",
+  "mechanism/exclusive-quantized/00",
+  "mechanism/exclusive-silent/00",
+  "mechanism/progressive-constant",
+  "mechanism/progressive-null/12",
+  "mechanism/progressive-quantized/11",
+  "mechanism/progressive-silent/13"
+ ],
+ "compared": 32,
+ "episodes": [
+  0,
+  1
+ ],
+ "identical": 32,
+ "protocol_sha256": "b3e9e1ffe84555192b37652911180d27e76ebdc9d8fab833326ff166e5bd34f0",
+ "run_sha256": "b8b160cc6adf876637e56ee5c2f76e2584518b0a166f08ecd832b1ce14c6ecd5"
+}
