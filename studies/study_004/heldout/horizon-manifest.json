@@ -1,0 +1,55 @@
+{
+ "episodes": [
+  0,
+  200
+ ],
+ "failed_runs": 0,
+ "files": {
+  "main": {
+   "content_sha256": "e1bc01341c9f64b33545117f60a570588592e022b9388a9dee3d19c08343c077",
+   "file_sha256": "f89d3959396dd4d88ac3dc7422540feec30df7145bfe6961d0bc439cad8971e8",
+   "outcomes_sha256": {
+    "main/exclusive-constant": "44c07e5aca1434f9c95baaf4c6aa649d8333aa6d0e526635e7615c417301cc33",
+    "main/exclusive-null/00": "44c07e5aca1434f9c95baaf4c6aa649d8333aa6d0e526635e7615c417301cc33",
+    "main/exclusive-quantized/00": "44c07e5aca1434f9c95baaf4c6aa649d8333aa6d0e526635e7615c417301cc33",
+    "main/exclusive-silent/06": "597d0595cec4b40fc038e3ed90e980be7a6afc0be4716a2b6b735afe1001ef9c",
+    "main/progressive-constant": "8f6df8b114722a59611bd7d381eba037efad69d05659f65f03d5103c08aa959c",
+    "main/progressive-null/17": "5132f9228cfc101b5d4c7745cd0c8936df7c350c0476aefa1ecdf7d7df5e4d5b",
+    "main/progressive-quantized/10": "8f6df8b114722a59611bd7d381eba037efad69d05659f65f03d5103c08aa959c",
+    "main/progressive-silent/08": "09c765422f168e310594b3a055687ad798615a6c1212e3e0235787a8acd57ca2"
+   },
+   "path": "studies/study_004/heldout/horizon-main.json.gz"
+  },
+  "mechanism": {
+   "content_sha256": "791d3102a5dd88e6a7ffb75585fc4f43892be1f72ca2cbf368b7ed726834aeb2",
+   "file_sha256": "29b53ecf48b25c8267e63e2946717c5f21f0dc440e04ac18cc354bbeb3948130",
+   "outcomes_sha256": {
+    "mechanism/exclusive-constant": "f55cda110eea29110062a7b6b6390a211bbf20b8566bc0c9acb480a332b35929",
+    "mechanism/exclusive-null/00": "f55cda110eea29110062a7b6b6390a211bbf20b8566bc0c9acb480a332b35929",
+    "mechanism/exclusive-quantized/00": "f55cda110eea29110062a7b6b6390a211bbf20b8566bc0c9acb480a332b35929",
+    "mechanism/exclusive-silent/00": "5bf5c4b9be14a354578e9f95204f8f2659ca69172972e65bee6e1c1b88ea4256",
+    "mechanism/progressive-constant": "086c41dbd337c239e7c8cf19b9468aa2a82386accf31dbde9271ff7253b764fc",
+    "mechanism/progressive-null/12": "abace70ec2efe1409a5014cd866d3ec982616cc69ca782cc60207e7115a78cc6",
+    "mechanism/progressive-quantized/11": "8b891f5971b9166c3dbd79e62b877c68b6550af14dbdf9645f59cd07531eedc0",
+    "mechanism/progressive-silent/13": "3f8f31e3f4e5a0280b3ce6e799ed068e17e48a88853a8a4a9ff166ad2fb4d8e0"
+   },
+   "path": "studies/study_004/heldout/horizon-mechanism.json.gz"
+  }
+ },
+ "head_commit": "091da697ada99e2d163d7614d13556db3c9d37e2",
+ "label": "horizon",
+ "logical_processors": 16,
+ "namespace": "study004-heldout",
+ "peak_worker_memory_mb": 62.40625,
+ "platform": "Windows-10-10.0.26300-SP0",
+ "processor": "Intel64 Family 6 Model 141 Stepping 1, GenuineIntel",
+ "protocol_sha256": "b3e9e1ffe84555192b37652911180d27e76ebdc9d8fab833326ff166e5bd34f0",
+ "python": "3.10.5",
+ "run_sha256": "b8b160cc6adf876637e56ee5c2f76e2584518b0a166f08ecd832b1ce14c6ecd5",
+ "run_wall_s_total": 7634.48370740001,
+ "runs": 3200,
+ "source_sha256": "9451127c65f0d3804d24307318efbbbbc9dc9fe92be99fe3c2c11e697888c48f",
+ "ticks": 440,
+ "wall_s": 672.9024004999956,
+ "workers": 12
+}
