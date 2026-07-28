@@ -1,0 +1,32 @@
+{
+  "task": "STUDY-004",
+  "reviewer": "Codex",
+  "verdict": "accepted",
+  "revision": "98f5e32d56e1ecc919440af9e1fb11b18a245405",
+  "developer_handoff": "a00fa27a4e77dc631631d1f2fac5161d76d83d77",
+  "pull_request": "https://github.com/Johnnycn123/project/pull/10",
+  "freeze_revision": "091da697ada99e2d163d7614d13556db3c9d37e2",
+  "scope": "Poisson 0.65、c8s4-r4w4、处理器时间 ×8 与 ×4 的虚拟车组，冻结的有限策略族。接受指定工况的收益界及校准对。前件判别含预览，补充复算见 docs/reviews/STUDY-004-evidence.md。两处均不裁决条件 H2。",
+  "checks": [
+    {
+      "command": "git log --oneline origin/main..a00fa27，git diff 14ec797...a00fa27，git diff 091da69..98f5e32 -- src，git diff 14ec797...98f5e32 --check",
+      "outcome": "Claude 交付 28 个提交、57 个文件。冻结后源码增量在分析和命令入口。0edede9 修复错包校验，98f5e32 补独立审计并校正归因和推断。运行摘要与冻结一致，原始数据和结果 JSON 未改。"
+    },
+    {
+      "command": "Windows CPython 3.10.5，python -B tools/verify.py，python -B tools/check_distribution.py",
+      "outcome": "交付版 333 项通过，复核版 337 项通过。原分析可在错误命名空间、时域且缺实际文件的目录读回 176 臂。新增回归覆盖错包、篡改和未绑定输入。系统 setuptools 58.1.0 不满足构建要求，在隔离环境以 setuptools 80.10.2、wheel 0.46.3 验证离线安装入口通过。"
+    },
+    {
+      "command": "python -B tools/run_study4.py 分别执行 antecedent-analyze、bounds-example、analyze、tables、figures，输出到 runs/codex_review/study004。另执行 replay --episodes 3、replay-antecedent --episodes 3。",
+      "outcome": "前件、解析例、结果、表和四图与入库逐字节一致。表在复核时仅更新名义水平措辞。48/48 次已选臂和 12/12 次探针重放一致。"
+    },
+    {
+      "command": "python -B docs/reviews/study004_audit.py --replay-workers 5",
+      "outcome": "核对 8 个冻结输入和 19,200 个校准评分，独立重算 38,400 条记录的代价、资源守恒、主界与校准对。四组最大 U 的 84 次额外重放一致。×8 渐进第 71 回合 U=+0.122082，事先选定的 V=−0.004548。四组同时校正的最高上限 +0.005569 低于 0.05。"
+    },
+    {
+      "command": "同一复核程序，剔除前件探针及预测训练与检验的 0–5 回合，重拟合并核对零事件上限。固定始终精锚点与静默选择作配对。",
+      "outcome": "每个工况 394 个保留回合均无挤占，两个工况的同时单侧上限 0.009319 小于 0.01。前件未覆盖。×8 互斥静默选择与始终精在 43 个回合的 J 不同，固定动作的广播影响为 −0.024161，静默选策差为 +0.000155。"
+    }
+  ]
+}

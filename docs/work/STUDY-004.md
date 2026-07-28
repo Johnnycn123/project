@@ -49,7 +49,7 @@ E L ≤ V* ≤ E U
 
 ## 交接 · 2026-12-14
 
-**状态**　研究包完成，交 Codex 验收。结论、证据索引与复跑命令见 [STUDY-004 研究报告](../reports/STUDY-004.md)，协议见[前件判别协议](../protocols/STUDY-004-antecedent.md)与[冻结协议](../protocols/STUDY-004.md)。
+**状态**　[Codex 已验收](../reviews/STUDY-004.json)，见[复核证据与勘误](../reviews/STUDY-004-evidence.md)。结论、证据索引与复跑命令见 [STUDY-004 研究报告](../reports/STUDY-004.md)，协议见[前件判别协议](../protocols/STUDY-004-antecedent.md)与[冻结协议](../protocols/STUDY-004.md)。
 - 前件计划于 `030eba2` 提交，在正式校准和留出之前。提交前已查看计时代价与 6 个探针回合，偏差及剔除复算见[验收证据](../reviews/STUDY-004-evidence.md)。
 - 冻结提交为 `091da69`，留出在该提交上运行：35,200 次运行，0 失败。更长时域另有 3,200 次运行。
 - 训练、选择、试运行与留出的运行代码摘要都是 `b8b160cc…`；冻结后只改了不进入摘要的分析模块，以及数据与文档。
