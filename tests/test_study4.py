@@ -8,12 +8,14 @@ import tempfile
 import unittest
 from dataclasses import replace
 from pathlib import Path
+from unittest.mock import patch
 
 from autonomy_lab import contrast_model as cm
 from autonomy_lab import ladder_profile as lp
 from autonomy_lab import study3 as s3
 from autonomy_lab import study4 as s4
 from autonomy_lab import study4_analysis as a4
+from autonomy_lab import study4_cli
 from autonomy_lab import study4_family as f4
 from autonomy_lab.enumeration import Action
 from autonomy_lab.fleet import Method, make_scenario, run_episode
@@ -189,10 +191,11 @@ class RecordTests(unittest.TestCase):
         path = self.directory / "one" / "heldout-main.json.gz"
         document = lp.read_gz(path)
         change(document)
-        lp.write_gz(path, document)
+        content = lp.write_gz(path, document)
         manifest_path = self.directory / "one" / "heldout-manifest.json"
         manifest = __import__("json").loads(manifest_path.read_text(encoding="utf-8"))
         manifest["files"]["main"]["file_sha256"] = sha256_file(path)
+        manifest["files"]["main"]["content_sha256"] = content
         write_json(manifest_path, manifest)
         with self.assertRaises(a4.IntegrityError):
             a4.load_records(self.protocol, self.sha, self.directory / "one")
@@ -216,6 +219,42 @@ class RecordTests(unittest.TestCase):
         self.run_once(1, "one")
         with self.assertRaises(a4.IntegrityError):
             a4.load_records(self.protocol, "0" * 64, self.directory / "one")
+
+    def test_manifest_cannot_borrow_a_missing_file_or_relabel_another_run(self):
+        manifest = self.run_once(1, "one")
+        copy = self.directory / "copy"
+        copy.mkdir()
+        dest = copy / "heldout-manifest.json"
+        write_json(dest, manifest)
+        with self.assertRaises(a4.IntegrityError):
+            a4.load_records(self.protocol, self.sha, copy)
+        shutil.copyfile(manifest["files"]["main"]["path"], copy / "heldout-main.json.gz")
+        self.assertEqual(len(a4.load_records(self.protocol, self.sha, copy)), 2)
+        for key, value in (("label", "horizon"), ("namespace", "wrong"), ("ticks", 440),
+                           ("episodes", [0, 2]), ("runs", 5), ("failed_runs", 1)):
+            with self.subTest(key=key), self.assertRaises(a4.IntegrityError):
+                write_json(dest, {**manifest, key: value})
+                a4.load_records(self.protocol, self.sha, copy)
+        manifest["files"]["main"]["content_sha256"] = "0" * 64
+        write_json(dest, manifest)
+        with self.assertRaises(a4.IntegrityError):
+            a4.load_records(self.protocol, self.sha, copy)
+
+    def test_rehashed_wrong_namespace_or_horizon_is_refused(self):
+        self._tamper(lambda d: d.update(namespace="another-probe"))
+        self._tamper(lambda d: d.update(ticks=440))
+        self._tamper(lambda d: d.update(label="horizon"))
+
+    def test_finite_substitution_still_needs_the_outcome_digest(self):
+        self._tamper(lambda d: d["arms"]["main/x/01"][0].update(cost=8.0))
+
+    def test_cli_refuses_unbound_analysis_inputs_before_writing(self):
+        target = self.directory / "unwritten"
+        for module, field, command in ((s4, "ANTECEDENT_PATH", "figures"), (f4, "SELECT_PATH", "tables"),
+                                       (s4, "PROFILE_PATH", "replay"), (s4, "PREDICT_PATH", "replay-antecedent")):
+            with self.subTest(command=command), patch.object(module, field, self.path):
+                self.assertEqual(study4_cli.main([command, "--out", str(target)]), 2)
+                self.assertFalse(target.exists())
 
 
 if __name__ == "__main__":

@@ -15,6 +15,9 @@ E L <= V* <= E U, conditional on the frozen families), confidence statements fro
 from __future__ import annotations
 
 import argparse
+import gzip
+import hashlib
+import json
 import math
 from pathlib import Path
 
@@ -49,9 +52,15 @@ class IntegrityError(ValueError):
 
 def check_protocol_inputs(protocol: dict) -> list[str]:
     checked = []
+    expected = {"antecedent": s4.ANTECEDENT_PATH, "antecedent_plan": s4.ANTECEDENT_PLAN_PATH,
+                "select": f4.SELECT_PATH, "profile": s4.PROFILE_PATH}
+    if not expected.keys() <= protocol["inputs"]["files"].keys():
+        raise IntegrityError("protocol omits a required analysis input")
     for name, entry in protocol["inputs"]["files"].items():
         path = Path(entry["path"])
-        if not path.exists() or sha256_file(path) != entry["sha256"]:
+        if name in expected and path.resolve() != expected[name].resolve():
+            raise IntegrityError(f"input {name} does not point to the file used by the analysis")
+        if not path.is_file() or sha256_file(path) != entry["sha256"]:
             raise IntegrityError(f"input {name} ({entry['path']}) is not the one the protocol froze")
         checked.append(name)
     return checked
@@ -69,6 +78,14 @@ def load_records(protocol: dict, protocol_sha: str, directory: Path, label: str 
     names = arms if arms is not None else protocol["arm_order"]
     first, last = protocol["heldout"]["episodes"]
     planned = list(range(first, last)) if episodes is None else list(episodes)
+    namespace = f4.NAMESPACES["dry_run"] if label == "dryrun" else protocol["heldout"]["namespace"]
+    ticks = protocol["horizon"]["ticks"] if label == "horizon" else None
+    scope = {"label": label, "namespace": namespace, "ticks": ticks}
+    if (any(k not in manifest or manifest[k] != v for k, v in scope.items())
+            or manifest["episodes"] != [planned[0], planned[-1] + 1]
+            or manifest["runs"] != len(planned) * len(names) or manifest["failed_runs"] != 0
+            or set(manifest["files"]) != {protocol["arms"][a]["role"] for a in names}):
+        raise IntegrityError(f"{label}: manifest does not match the planned runs")
     out: dict = {}
     for role in protocol["conditions"]:
         mine = [a for a in names if protocol["arms"][a]["role"] == role]
@@ -77,14 +94,20 @@ def load_records(protocol: dict, protocol_sha: str, directory: Path, label: str 
         entry = manifest["files"].get(role)
         if entry is None:
             raise IntegrityError(f"{label}: no file for {role}")
-        path = Path(entry["path"])
-        if sha256_file(path) != entry["file_sha256"]:
+        # A copied bundle must be self-contained, even when the original checkout still exists.
+        path = directory / f"{label}-{role}.json.gz"
+        if Path(entry["path"]).name != path.name or not path.is_file() or sha256_file(path) != entry["file_sha256"]:
             raise IntegrityError(f"{label}: {path} is not the file the manifest lists")
-        document = lp.read_gz(path)
+        raw = gzip.decompress(path.read_bytes())
+        if hashlib.sha256(raw).hexdigest() != entry["content_sha256"]:
+            raise IntegrityError(f"{label}: wrong content digest for {path}")
+        document = json.loads(raw)
+        if any(k not in document or document[k] != v for k, v in scope.items()):
+            raise IntegrityError(f"{label}: wrong label, namespace or horizon in {path}")
         if (document["protocol_sha256"], document["run_sha256"], document["role"]) != (
                 protocol_sha, protocol["inputs"]["run_sha256"], role):
             raise IntegrityError(f"{label}: {path} belongs to another protocol, code or condition")
-        if set(document["arms"]) != set(mine):
+        if set(document["arms"]) != set(mine) or set(entry["outcomes_sha256"]) != set(mine):
             raise IntegrityError(f"{label}: {path} holds arms {sorted(set(document['arms']) ^ set(mine))} "
                                  "outside or missing from the plan")
         for arm in mine:
@@ -97,8 +120,11 @@ def load_records(protocol: dict, protocol_sha: str, directory: Path, label: str 
             for r in records:
                 if r["method_sha256"] != method_sha:
                     raise IntegrityError(f"{label}: {arm} episode {r['episode']} ran another method")
-                if r["status"] != "ok" or not isinstance(r.get("cost"), (int, float)) or not math.isfinite(r["cost"]):
+                if r["status"] != "ok" or type(r.get("cost")) not in (int, float) or not math.isfinite(r["cost"]):
                     raise IntegrityError(f"{label}: {arm} episode {r['episode']} failed or has a non-finite cost")
+            fields = ("episode", "status", "cost", "group_costs", "counts", "ledger", "metrics")
+            if digest([{k: r[k] for k in fields} for r in records]) != entry["outcomes_sha256"][arm]:
+                raise IntegrityError(f"{label}: wrong outcome digest for {arm}")
             out[arm] = {r["episode"]: r for r in records}
     return out
 
@@ -256,7 +282,7 @@ def render_tables(protocol: dict, results: dict, antecedent: dict, select: dict)
             lines.append(f"| {ROLE_ZH[role]} {cell} | {c['distinct']} | {len(c['duplicates'])} | {c['selected']} | "
                          f"{chosen['kind']} | {chosen['mean_J']:.5f} | {c['new_minus_old_J']:+.5f} |")
     lines += ["", "## 3　冻结族的期望净价值界", "",
-              "E L 的单侧下限与 E U 的单侧上限各取 α/2 = 0.025，合计联合置信至少 95%；t 与按回合自助的读法须一致。",
+              "每组 E L 的单侧下限与 E U 的单侧上限各取 α/2 = 0.025，组内联合名义置信水平为 95%。t 与按回合自助的读法须一致。",
               "", "| 工况 / 动作集 | E L 均值 | E L 下限 (t / 自助) | E U 均值 | E U 上限 (t / 自助) | 读法 | 同时区间（次要） |",
               "| --- | ---: | --- | ---: | --- | --- | --- |"]
     for key, f in results["families"].items():
@@ -435,6 +461,7 @@ def command_analyze(args: argparse.Namespace) -> int:
 
 def command_tables(args: argparse.Namespace) -> int:
     protocol, sha = _load(Path(args.protocol))
+    check_protocol_inputs(protocol)
     results = read_json(Path(args.results))
     if results["protocol_sha256"] != sha:
         print("tables stopped: the results are not of this protocol")
@@ -448,6 +475,7 @@ def command_tables(args: argparse.Namespace) -> int:
 def command_figures(args: argparse.Namespace) -> int:
     results = read_json(Path(args.results))
     protocol, sha = _load(Path(args.protocol))
+    check_protocol_inputs(protocol)
     if results["protocol_sha256"] != sha:
         print("figures stopped: the results are not of this protocol")
         return 2
@@ -466,6 +494,7 @@ def command_figures(args: argparse.Namespace) -> int:
 def command_replay(args: argparse.Namespace) -> int:
     """Rerun held-out episodes of the calibrated arms from scenario generation and compare with the records."""
     protocol, sha = _load(Path(args.protocol))
+    check_protocol_inputs(protocol)
     records = load_records(protocol, sha, Path(args.heldout))
     profile = s3.load_profile(s4.PROFILE_PATH)
     compared, same = 0, 0
@@ -491,6 +520,11 @@ def command_replay(args: argparse.Namespace) -> int:
 
 def command_replay_antecedent(args: argparse.Namespace) -> int:
     """Rerun the first probe episodes of both conditions with this code and compare with the committed probes."""
+    check_protocol_inputs(read_json(f4.PROTOCOL_PATH))
+    frozen = read_json(s4.ANTECEDENT_PATH)
+    for key, path in (("probes", s4.PROBES_PATH), ("predict", s4.PREDICT_PATH)):
+        if sha256_file(path) != frozen[key + "_sha256"]:
+            raise IntegrityError(f"{key} does not match the frozen antecedent analysis")
     plan = read_json(s4.ANTECEDENT_PLAN_PATH)
     s4.check_antecedent_plan(plan)
     progressive, predict = lp.read_gz(s4.PROBES_PATH), lp.read_gz(s4.PREDICT_PATH)
