@@ -15,6 +15,7 @@
   "kernel": [],
   "ladder": ["numeric", "vision"],
   "ladder_profile": ["calibration", "ladder", "numeric", "vision"],
+  "marginal": [],
   "numeric": [],
   "paid_feedback": ["channel", "enumeration", "information", "kernel"],
   "reference": [],
