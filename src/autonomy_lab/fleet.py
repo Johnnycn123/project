@@ -48,7 +48,9 @@ LIGHT_GAIN = {"dark": 10.0, "dim": 25.0, "normal": 130.0, "bright": 220.0}
 NOISE_LEVEL = {"clean": 2.0, "noisy": 8.0}
 CONTRAST = 0.6
 DARK_GAIN = 20.0
-FEEDBACKS = ("silent", "uninformative", "quantized", "task", "free", "constant")
+FEEDBACKS = ("silent", "uninformative", "quantized", "task", "free", "constant", "masked")
+CALENDARS = ("bernoulli", "periodic")
+WORLDS = ("off", "on", "mask", "constant")
 SYMBOL_ACTION = {0: Action.FAST, 1: Action.PROGRESSIVE, 2: Action.PRECISE}
 
 
@@ -755,17 +757,53 @@ class Method:
     thresholds_us: tuple[int, ...] = ()
     margin_us: int = 0
     oracle: bool = False
+    calendar: tuple = ()
 
     def __post_init__(self) -> None:
         if self.feedback not in FEEDBACKS:
             raise ValueError(f"unknown feedback {self.feedback!r}")
         if self.policy.reads_queue != self.oracle:
             raise ValueError("only the reference arm may read the true queue")
+        if self.calendar:
+            kind, p = self.calendar
+            if kind not in CALENDARS or not 0 <= p <= 1:
+                raise ValueError("a calendar is ('bernoulli' or 'periodic', p) with p in [0, 1]")
+            if self.feedback in ("silent", "task"):
+                raise ValueError("only a broadcast has a sending calendar")
 
     def describe(self) -> dict:
-        return {"name": self.name, "progressive": self.progressive, "feedback": self.feedback,
-                "policy": self.policy.describe(), "thresholds_us": list(self.thresholds_us),
-                "margin_us": self.margin_us, "oracle": self.oracle}
+        out = {"name": self.name, "progressive": self.progressive, "feedback": self.feedback,
+               "policy": self.policy.describe(), "thresholds_us": list(self.thresholds_us),
+               "margin_us": self.margin_us, "oracle": self.oracle}
+        if self.calendar:
+            out["calendar"] = [self.calendar[0], self.calendar[1]]
+        return out
+
+
+def calendar_uniform(namespace: str, condition: str, episode: int, group: int, tick: int) -> float:
+    """The opportunity's own uniform number (decision 0007): one stable key per opportunity, shared by every
+    sending probability, apart from every exogenous stream of the scenario."""
+    return random.Random(derive_seed(namespace, condition, episode, "feedback-calendar", group, tick)).random()
+
+
+def periodic_on(p: float, group: int, tick: int, groups: int) -> bool:
+    """A public, evenly spaced calendar of share p, the groups' phases spread over one period."""
+    if p <= 0:
+        return False
+    if p >= 1:
+        return True
+    phase = round(group / (groups * p))
+    return math.floor((tick + phase + 1) * p) > math.floor((tick + phase) * p)
+
+
+def opportunity_on(method: Method, scenario, group: int, tick: int, groups: int) -> bool:
+    """Whether the calendar of ``method`` opens the broadcast opportunity of (group, tick); no calendar opens all."""
+    if not method.calendar:
+        return True
+    kind, p = method.calendar
+    if kind == "periodic":
+        return periodic_on(p, group, tick, groups)
+    return calendar_uniform(scenario.namespace, scenario.condition, scenario.episode, group, tick) < p
 
 
 # --- the episode ---------------------------------------------------------------------------------
@@ -866,9 +904,11 @@ class EpisodeResult:
     stage_costs: tuple | None = None
     diagnostics: dict | None = None
     cpu_log: tuple | None = None
+    feedback_log: dict | None = None
 
 
 DIAGNOSTIC_DELAY_CUTS_US = (300, 700, 1500, 3000)
+FEEDBACK_AGE_EDGES_US = (1100, 2000, 5000, 10_000, 20_000, 40_000)
 DIAGNOSTIC_WAIT_EDGES_US = (250, 500, 1000, 2000, 4000, 8000)
 
 
@@ -980,7 +1020,8 @@ class _Diagnostics:
 def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile: ServiceProfile, *,
                 fidelity: str = "replay", trace: bool = False, forced: Mapping | None = None,
                 stop_tick: int | None = None, record: bool = False, diagnose: bool | str = False,
-                cpu_log: bool = False) -> EpisodeResult:
+                cpu_log: bool = False, opportunity: Mapping | None = None,
+                feedback_log: bool = False) -> EpisodeResult:
     """Run one episode.
 
     The profile decides how results are sent: one with a ``codec`` (STUDY-003's ladder profile) encodes and
@@ -1007,6 +1048,16 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
     ``cpu_log`` (STUDY-004, evaluation only) returns every frame's decision in sampling order: its group, tick,
     sample time, darkness, the service times drawn for it, whether its coarse stage fails, the action or a skip,
     and each processor job it submitted with its kind, submission, start and duration.
+
+    STUDY-005 (decision 0007) adds a sending calendar to the method: an opportunity whose switch is off is not
+    registered, takes no airtime and produces no message. The ``masked`` feedback sends the quantized broadcast on
+    its calendar and charges it in full, and delivers nothing to the leader: its last symbol, and that symbol's
+    delivery time, stay as they were. ``opportunity`` (evaluation only) sets one opportunity, given by group and
+    tick, to a world: ``off``, ``on`` (sent and delivered as usual), ``mask`` (sent and charged, not delivered) or
+    ``constant`` (delivered with the symbol 0); every other opportunity follows the calendar. ``feedback_log``
+    (evaluation only) returns the opportunities opened, the broadcasts delivered and masked with their waits, and
+    the charged decisions by the age of the leader's latest symbol, with those whose action the delivered message
+    changed.
     """
     if fidelity not in ("replay", "image"):
         raise ValueError("fidelity is replay or image")
@@ -1038,6 +1089,13 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
         raise ValueError("diagnose is False, True or 'raw'")
     diagnostics = _Diagnostics(config, raw=diagnose == "raw") if diagnose else None
     jobs_log: list[dict] | None = [] if cpu_log else None
+    if opportunity is not None and (opportunity["world"] not in WORLDS or method.feedback in ("silent", "free",
+                                                                                              "task")):
+        raise ValueError("an opportunity world needs a broadcast and one of off, on, mask or constant")
+    forced_world = {} if opportunity is None else {f"fb{opportunity['group']}.{opportunity['tick']}": opportunity["world"]}
+    fb_log = {"opportunities": 0, "opened": 0, "delivered": 0, "masked": 0, "wait_us": 0, "delivery_us": 0,
+              "age_edges_us": list(FEEDBACK_AGE_EDGES_US), "decisions": {}, "changed": {}} if feedback_log else None
+    opened_at: dict = {}
     times = {path: math.ceil(profile.median_service_us(path) * config.cpu_scale) for path in vision.PATHS}
     q = (config.disturbance_mm_s2 * 2.0) ** 2 * 0.2
     v0, dt = config.speed_mm_s, config.period_us / 1e6
@@ -1199,11 +1257,23 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
                         send(leader, held)
         elif name.startswith("fb") and kind == "deliver":
             group = int(name[2:].split(".")[0])
+            world = forced_world.get(name)
+            record = channel.record(name)
+            if fb_log is not None and name in opened_at:
+                fb_log["wait_us"] += record.start_us - opened_at[name]
+                fb_log["delivery_us"] += event.at_us - opened_at[name]
+            if method.feedback == "masked" or world == "mask":
+                # Sent and charged, never handed to the leader: its last symbol and that symbol's time stay.
+                if fb_log is not None:
+                    fb_log["masked"] += 1
+                return
             # The constant-symbol diagnostic sends the quantized broadcast unchanged and hands the leader 0 in
             # place of the symbol it carried; the delivery itself, and its time, stay as they were.
-            symbol = 0 if method.feedback == "constant" else channel.record(name).wire_symbol
-            leaders[group].feedback = (symbol, channel.record(name).start_us, event.at_us)
+            symbol = 0 if method.feedback == "constant" or world == "constant" else record.wire_symbol
+            leaders[group].feedback = (symbol, record.start_us, event.at_us)
             observed(group, "feedback", event.at_us, symbol)
+            if fb_log is not None:
+                fb_log["delivered"] += 1
 
     channel.observe(observe)
 
@@ -1219,25 +1289,35 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
     if method.feedback == "free":
         for group in range(config.groups):
             for tick in range(config.ticks):
-                opportunity = config.sample_us(group, tick) - config.feedback_lead_us
-                if opportunity >= 0:
-                    loop.schedule(opportunity, Phase.DISPATCH,
+                at_us = config.sample_us(group, tick) - config.feedback_lead_us
+                if at_us >= 0 and opportunity_on(method, scenario, group, tick, config.groups):
+                    loop.schedule(at_us, Phase.DISPATCH,
                                   lambda group=group: free_symbol(group, RemainingQuantizer(method.thresholds_us, phy)))
     elif method.feedback != "silent":
         for group in range(config.groups):
             for tick in range(config.ticks):
-                opportunity = config.sample_us(group, tick) - config.feedback_lead_us
-                if opportunity < 0:
+                at_us = config.sample_us(group, tick) - config.feedback_lead_us
+                if at_us < 0:
                     continue
+                frame_id = f"fb{group}.{tick}"
+                if fb_log is not None:
+                    fb_log["opportunities"] += 1
+                world = forced_world.get(frame_id)
+                if world == "off" or (world is None and not opportunity_on(method, scenario, group, tick,
+                                                                            config.groups)):
+                    continue
+                if fb_log is not None:
+                    fb_log["opened"] += 1
+                    opened_at[frame_id] = at_us
                 if method.feedback == "uninformative":
                     encoder = Constant(0)
-                elif method.feedback in ("quantized", "constant"):
+                elif method.feedback in ("quantized", "constant", "masked"):
                     encoder = RemainingQuantizer(method.thresholds_us, phy)
                 else:
                     encoder = TaskCoder(loop, config.sample_us(group, tick), times, method.margin_us,
                                         method.progressive, phy)
-                channel.submit(Frame(f"fb{group}.{tick}", FrameKind.FEEDBACK, "arbiter", (f"leader{group}",),
-                                     opportunity, config.header_bytes, config.feedback_bytes, encoder))
+                channel.submit(Frame(frame_id, FrameKind.FEEDBACK, "arbiter", (f"leader{group}",),
+                                     at_us, config.header_bytes, config.feedback_bytes, encoder))
 
     def conditions_at(group: int, position: float, speed: float) -> vision.Conditions:
         zones = scenario.zones[group]
@@ -1352,6 +1432,13 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
             context["log"]["action"] = action.value
         context["view"] = {"grant_delays_us": list(view.grant_delays_us), "feedback": view.feedback,
                            "cpu_backlog_us": view.cpu_backlog_us, "queue_us": queue}
+        if fb_log is not None and tick >= config.warmup_ticks and not is_forced:
+            age = None if view.feedback is None else view.now_us - view.feedback[2]
+            cell = "none" if age is None else str(_bucket(age, FEEDBACK_AGE_EDGES_US))
+            fb_log["decisions"][cell] = fb_log["decisions"].get(cell, 0) + 1
+            if view.feedback is not None and method.policy.decide(replace(view, feedback=None),
+                                                                  method.progressive) is not action:
+                fb_log["changed"][cell] = fb_log["changed"].get(cell, 0) + 1
         if diagnostics is not None:
             context["classes"] = diagnostics.classes(view)
             if view.feedback is not None and not is_forced:
@@ -1476,7 +1563,7 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
                          group_costs, metrics, counts, ledger_dict, trace_document,
                          tuple(decisions) if record else None, tuple(tuple(c) for c in costs) if record else None,
                          diagnostics.result() if diagnostics is not None else None,
-                         tuple(jobs_log) if jobs_log is not None else None)
+                         tuple(jobs_log) if jobs_log is not None else None, fb_log)
 
 
 def _group_errors(values: list[float], groups: int) -> list[list[float]]:
