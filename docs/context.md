@@ -37,6 +37,6 @@ STUDY-002 的证据边界见[裁决 0005](decisions/0005-history-information.md)
 
 ## 维护方式
 
-[项目状态](../project/state.json)是当前任务、实施状态与验收证据的唯一索引。由其 `current_task` 打开任务说明，按 `decisions` 阅读生效决策。修改时序或信息结构时同时更新[架构](architecture.md)、决策和对应反例测试。新证据改变前段内容时，在此注明它所支持的模型与条件。阶段结果仍保留原始输入、记录和被审版本。
+[项目状态](../project/state.json)是当前任务、实施状态与验收证据的唯一索引。用 `python -B tools/resume.py` 接续，按任务引用查生效决策。分工见[决策 0008](decisions/0008-independent-review.md)。修改时序或信息结构时同时更新[架构](architecture.md)、决策和对应反例测试。新证据改变前段内容时，在此注明它所支持的模型与条件。阶段结果仍保留原始输入、记录和被审版本。
 
 [STUDY-004 验收](reviews/STUDY-004.json)保留冻结结论并修正占用归因。当前交付为 [STUDY-005](work/STUDY-005.md)。以 ×4 渐进为主工况，检验选定的中间发送预算能否同时优于静默和全频，分开估计固定规则下单次发送的作用。信息、成本与边际推导见[决策 0007](decisions/0007-feedback-budget.md)。

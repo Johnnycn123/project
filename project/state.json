@@ -1,9 +1,9 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "research_plan": "分布式自主系统研究计划.md",
   "context": "docs/context.md",
   "architecture": "docs/architecture.md",
-  "decisions": ["docs/decisions/0001-foundation.md", "docs/decisions/0002-two-tick-grants.md", "docs/decisions/0003-delivery-reviews.md", "docs/decisions/0004-wire-payload.md", "docs/decisions/0005-history-information.md", "docs/decisions/0006-feedback-comparisons.md", "docs/decisions/0007-feedback-budget.md"],
+  "decisions": ["docs/decisions/0001-foundation.md", "docs/decisions/0002-two-tick-grants.md", "docs/decisions/0003-delivery-reviews.md", "docs/decisions/0004-wire-payload.md", "docs/decisions/0005-history-information.md", "docs/decisions/0006-feedback-comparisons.md", "docs/decisions/0007-feedback-budget.md", "docs/decisions/0008-independent-review.md"],
   "current_task": "STUDY-005",
   "tasks": [
     {
@@ -66,7 +66,8 @@
       "spec": "docs/work/STUDY-005.md",
       "status": "in_progress",
       "prior_states": ["ready"],
-      "developer": "Claude",
+      "developer": "Codex",
+      "implementation_contexts": ["01a27635-9265-7c90-bbdd-3ca19b14e783", "01a2763a-f69a-70c3-9d43-496521a58ef8"],
       "reviewer": "Codex",
       "review_record": null
     }

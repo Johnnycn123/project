@@ -1,8 +1,15 @@
 # STUDY-005　少发送反馈，能否让信息收益抵过广播代价？
 
-2026-12-14 · Claude 主开发 · Codex 验收 · 一项完整交付，一个 PR
+2026-12-14 · Codex 接管 · 独立上下文验收 · 一项完整交付，一个 PR
 
-先读[研究上下文](../context.md)、[上轮结果](../reports/STUDY-004.md)第 7–9 节、[复核](../reviews/STUDY-004-evidence.md)和决策 [0005](../decisions/0005-history-information.md)、[0006](../decisions/0006-feedback-comparisons.md)、[0007](../decisions/0007-feedback-budget.md)。本次授权从推导、系统实现到完整留出、机制检验、反例、图表和报告，按以下条件连续完成。
+必要时查[研究上下文](../context.md)、[上轮结果](../reports/STUDY-004.md)第 7–9 节、[复核](../reviews/STUDY-004-evidence.md)和决策 [0005](../decisions/0005-history-information.md)、[0006](../decisions/0006-feedback-comparisons.md)、[0007](../decisions/0007-feedback-budget.md)。本次授权从推导、系统实现到完整留出、机制检验、反例、图表和报告，按以下条件连续完成。
+
+## 接续
+
+- `codex/study-005` 从 `012dfe1` 接管，完整审查基线 `c4b3470`。[分工](../decisions/0008-independent-review.md)。
+- [设计](../protocols/STUDY-005-design.md) · [补充](../protocols/STUDY-005-supplement.md) · [冻结说明](../protocols/STUDY-005.md) · [机器协议](../../studies/study_005/protocol.json)。
+- `84d37ae` 校准和补算已入库，`0933a5a` 已冻结。正式任务按 `heldout`、`mechanism` 顺序运行，各 12 个进程。恢复前核对进程、`runs/study_005/*_chunks` 和正式清单。仅在对应进程已退出且无完整产物时用 `python -B tools/run_study5.py <阶段> --workers 12` 续跑。禁止重选。
+- 后续核对完整数据包，执行 analyze、tables、figures、replay、全套验证与报告。独立验收待完整交付。
 
 ## 研究问题与判断
 
@@ -32,4 +39,4 @@
 
 ## 继续和停止条件
 
-领取后置为 `in_progress`。从设计协议到正式冻结、留出、机制诊断和报告连续推进，无需逐段送审。负结果、最优点落在端点、内容无效、方差过大、不同日历结论相反或新方法未胜出，均按原计划完成。只有必须改变可见信息、物理服务、主损失、对照公平性或冻结证据用途，才附最小反例暂停受影响部分。其余工作继续。完整交付后置为 `in_review`，在同一 PR 一次提交 Codex 验收。
+领取后置为 `in_progress`。从设计协议到正式冻结、留出、机制诊断和报告连续推进，无需逐段送审。负结果、最优点落在端点、内容无效、方差过大、不同日历结论相反或新方法未胜出，均按原计划完成。只有必须改变可见信息、物理服务、主损失、对照公平性或冻结证据用途，才附最小反例暂停受影响部分。其余工作继续。完整交付后置为 `in_review`，由全新 Codex 上下文独立验收。
