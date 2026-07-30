@@ -168,6 +168,18 @@ class BundleTests(unittest.TestCase):
     def test_duplicates_gaps_other_methods_and_non_finite_costs_are_refused(self):
         self.tamper(lambda d: d["arms"]["x4/S"].append(dict(d["arms"]["x4/S"][0])))
 
+    def test_record_scope_is_checked_even_if_rehashed(self):
+        self.tamper(lambda d: d.update(namespace="another stream"))
+
+    def test_wrong_horizon_is_refused(self):
+        self.tamper(lambda d: d.update(episodes=[1, 4]))
+
+    def test_spurious_intervention_is_refused(self):
+        self.tamper(lambda d: d["arms"]["x4/S"][0].update(opportunity={"group": 0, "tick": 1, "world": "on"}))
+
+    def test_boolean_is_not_a_cost_or_episode(self):
+        self.tamper(lambda d: d["arms"]["x4/S"][0].update(cost=True, episode=False))
+
     def test_a_gap_is_refused(self):
         self.tamper(lambda d: d["arms"]["x4/S"].pop())
 
@@ -198,6 +210,29 @@ class StatisticTests(unittest.TestCase):
         self.assertAlmostEqual(g["estimate"], 0.0, places=12)          # min of the means, not the mean of minima (-1)
         self.assertLessEqual(g["low"], 0.0)
         self.assertGreaterEqual(g["high"], 0.0)
+
+    def test_overlap_covariance_prevents_counting_the_same_noise_twice(self):
+        values = [-1.0, 1.0, 0.0, 1.0]
+        check = a5.paired_integral_check(values, values)
+        self.assertAlmostEqual(check["se"], 0, places=7)
+        self.assertEqual(check["overlap"], 4)
+        check = a5.paired_integral_check([-1.0, 1.0, -1.0, 1.0], [1.0, -1.0])
+        self.assertAlmostEqual(check["se"] ** 2, 1 / 3 + 1 + 1)
+        with self.assertRaises(a5.IntegrityError):
+            a5.paired_integral_check([1.0, 2.0], values)
+
+    def test_world_intervention_keys_and_ledger_are_checked_separately_from_method(self):
+        key = {"group": 1, "tick": 2, "world": "mask"}
+        plan = {"opportunities": {0: key}}
+        ledger = dict(window_us=[1, 11], data=4, feedback=1, request=1, grant=1, ack=1,
+                      idle=2, sensing_data=2, cpu_busy=[2])
+        row = dict(episode=0, opportunity=key, status="ok", cost=1, ledger=ledger, wall_s=0.1)
+        a5.check_record(row, None, plan, "world/mask")
+        for change in (dict(opportunity=None), dict(opportunity=dict(key, group=0)),
+                       dict(opportunity=dict(key, world="on")), dict(ledger=dict(ledger, idle=3)),
+                       dict(ledger=dict(ledger, sensing_data=5)), dict(cost=True)):
+            with self.subTest(change=change), self.assertRaises(a5.IntegrityError):
+                a5.check_record(dict(row, **change), None, plan, "world/mask")
 
     def test_readings(self):
         clear = [0.01 + 0.001 * (i % 3) for i in range(60)]

@@ -14,9 +14,9 @@ estimates of decision 0007, and identities that must hold exactly.
 from __future__ import annotations
 
 import argparse
+import statistics
 import math
 import random
-from fractions import Fraction
 from pathlib import Path
 
 from . import ladder_profile as lp
@@ -26,7 +26,7 @@ from . import study3 as s3
 from . import study5 as s5
 from . import study5_run as r5
 from .calibration import derive_seed
-from .fleet import make_scenario, run_episode
+from .fleet import FEEDBACK_AGE_EDGES_US, make_scenario, run_episode
 from .numeric import ordered_sum
 from .study import config_from_dict, digest, method_from_dict, read_json, sha256_file, write_json
 
@@ -52,6 +52,71 @@ def check_inputs(protocol: dict) -> None:
             raise IntegrityError(f"input {name} ({entry['path']}) is not the one the protocol froze")
 
 
+def number(value):
+    return type(value) in (int, float) and math.isfinite(value)
+
+
+def count(value):
+    return type(value) is int and value >= 0
+
+
+def check_record(row, config, plan, arm):
+    e = row["episode"]
+    if "opportunity" not in row or digest(row["opportunity"]) != digest(plan.get("opportunities", {}).get(e)):
+        raise IntegrityError(f"{arm} {e}: wrong opportunity or intervention")
+    if (row.get("status") != "ok" or not number(row.get("cost")) or row["cost"] < 0
+            or not number(row.get("wall_s")) or row["wall_s"] < 0):
+        raise IntegrityError(f"{arm} {e}: invalid status, time or cost")
+    ledger = row["ledger"]
+    fields = ("request", "grant", "data", "ack", "feedback", "idle")
+    start, end = ledger["window_us"]
+    if (not all(count(ledger[k]) for k in fields) or not count(start) or not count(end)
+            or end <= start or sum(ledger[k] for k in fields) != end - start
+            or not count(ledger["sensing_data"]) or ledger["sensing_data"] > ledger["data"]
+            or not all(count(v) and v <= end - start for v in ledger["cpu_busy"])):
+        raise IntegrityError(f"{arm} {e}: invalid airtime ledger")
+    if config is None:
+        return
+    period, groups = config["period_us"], config["groups"]
+    if ((start, end) != (config["warmup_ticks"] * period, config["ticks"] * period)
+            or len(ledger["cpu_busy"]) != groups):
+        raise IntegrityError(f"{arm} {e}: wrong time window or group count")
+    if plan.get("heldout"):
+        costs, counts = row["group_costs"], row["counts"]
+        if (counts["fast"] + counts["precise"] + counts["progressive"] + counts["skipped_cpu"] != counts["frames"]
+                or len(costs) != groups or not all(map(number, costs)) or ordered_sum(costs) / groups != row["cost"]
+                or not all(map(count, counts.values())) or counts["frames"] != groups * config["ticks"]
+                or counts["measurements_duplicate"] or row["metrics"]["worst_group_cost"] != max(costs)
+                or (plan["detailed"] and not row.get("diagnostics"))):
+            raise IntegrityError(f"{arm} {e}: invalid episode totals")
+    mode = plan.get("feedback")
+    if mode is None:
+        return
+    log = row["feedback_log"]
+    if mode == "silent":
+        if log is not None or ledger["feedback"]:
+            raise IntegrityError(f"{arm} {e}: feedback on a silent channel")
+        return
+    if not isinstance(log, dict):
+        raise IntegrityError(f"{arm} {e}: missing feedback log")
+    totals = ("opportunities", "opened", "delivered", "masked", "wait_us", "delivery_us")
+    arrived = log["delivered"] + log["masked"]
+    decisions, changed = log["decisions"], log["changed"]
+    width = config["overhead_us"] + math.ceil(8 * (config["header_bytes"] + config["feedback_bytes"])
+                                              / config["rate_bits_per_us"])
+    if (not all(count(log[k]) for k in totals)
+            or log["opportunities"] != plan["frame"] or not arrived <= log["opened"] <= plan["frame"]
+            or (plan["p"] in (0, 1) and log["opened"] != plan["p"] * plan["frame"])
+            or (log["delivered"] if mode == "masked" else log["masked"])
+            or log["delivery_us"] != log["wait_us"] + arrived * width
+            or ledger["feedback"] > log["opened"] * width
+            or log["age_edges_us"] != list(FEEDBACK_AGE_EDGES_US)
+            or not set(decisions) <= {"none", *(str(i) for i in range(len(FEEDBACK_AGE_EDGES_US) + 1))}
+            or not all(map(count, decisions.values())) or sum(decisions.values()) > groups * ((end - start) // period)
+            or any(k == "none" or not count(v) or v > decisions.get(k, 0) for k, v in changed.items())):
+        raise IntegrityError(f"{arm} {e}: inconsistent feedback log")
+
+
 def load_bundle(directory: Path, label: str, protocol: dict, protocol_sha: str, planned: dict, scope: dict) -> dict:
     """``planned`` maps role -> arm -> {"episodes": [...], "methods": {episode: method digest}}."""
     manifest_path = directory / f"{label}-manifest.json"
@@ -61,7 +126,8 @@ def load_bundle(directory: Path, label: str, protocol: dict, protocol_sha: str, 
     if manifest.get("protocol_sha256") != protocol_sha or manifest.get("run_sha256") != protocol["inputs"]["run_sha256"]:
         raise IntegrityError(f"{label}: the runs are not of this protocol and code")
     expected_runs = sum(len(a["episodes"]) for arms in planned.values() for a in arms.values())
-    if (manifest.get("label") != label or any(manifest.get(k) != v for k, v in scope.items())
+    if (not count(manifest.get("runs")) or not count(manifest.get("failed_runs"))
+            or manifest.get("label") != label or any(manifest.get(k) != v for k, v in scope.items())
             or manifest.get("runs") != expected_runs or manifest.get("failed_runs") != 0
             or set(manifest.get("files", {})) != set(planned)):
         raise IntegrityError(f"{label}: the manifest does not match the planned runs")
@@ -77,19 +143,20 @@ def load_bundle(directory: Path, label: str, protocol: dict, protocol_sha: str, 
         if ((document.get("protocol_sha256"), document.get("run_sha256"), document.get("label"), document.get("role"))
                 != (protocol_sha, protocol["inputs"]["run_sha256"], label, role)):
             raise IntegrityError(f"{label}: {path} belongs to another protocol, code, label or condition")
-        if set(document["arms"]) != set(arms):
+        if any(document.get(k) != v for k, v in scope.items()):
+            raise IntegrityError(f"{label}: record scope differs from the manifest")
+        if set(document["arms"]) != set(arms) or set(entry["outcomes_sha256"]) != set(arms):
             raise IntegrityError(f"{label}: {path} holds arms outside or missing from the plan")
         mine = {}
         for arm, plan in arms.items():
             records = document["arms"][arm]
-            if [r["episode"] for r in records] != sorted(plan["episodes"]):
+            if (not all(count(r.get("episode")) for r in records)
+                    or [r["episode"] for r in records] != sorted(plan["episodes"])):
                 raise IntegrityError(f"{label}: {arm} has episodes other than the planned ones")
             for r in records:
                 if r.get("method_sha256") != plan["methods"][r["episode"]]:
                     raise IntegrityError(f"{label}: {arm} episode {r['episode']} ran another method")
-                cost = r.get("cost")
-                if r.get("status") != "ok" or not isinstance(cost, (int, float)) or not math.isfinite(cost):
-                    raise IntegrityError(f"{label}: {arm} episode {r['episode']} failed or has a non-finite cost")
+                check_record(r, protocol["conditions"].get(role, {}).get("config"), plan, arm)
             if digest([{k: r.get(k) for k in OUTCOME_KEYS} for r in records]) != entry["outcomes_sha256"][arm]:
                 raise IntegrityError(f"{label}: {arm} outcomes do not match the manifest")
             mine[arm] = {r["episode"]: r for r in records}
@@ -108,7 +175,12 @@ def heldout_plan(protocol: dict, episodes: list | None = None) -> dict:
     planned: dict = {}
     for arm, spec in protocol["arms"].items():
         method = digest(spec["method"])
-        planned.setdefault(spec["role"], {})[arm] = {"episodes": episodes, "methods": {e: method for e in episodes}}
+        config = protocol["conditions"].get(spec["role"], {}).get("config")
+        planned.setdefault(spec["role"], {})[arm] = {
+            "episodes": episodes, "methods": {e: method for e in episodes}, "heldout": True,
+            "detailed": spec.get("detailed"), "feedback": spec["method"]["feedback"],
+            "p": (spec["method"].get("calendar") or [0])[-1],
+            "frame": len(r5.opportunities(config)) if config else 0}
     return planned
 
 
@@ -121,12 +193,16 @@ def mechanism_plans(protocol: dict, role: str) -> tuple[dict, dict, list]:
     curve: dict = {}
     for task in r5.curve_tasks(rule, c, mech["namespace"], curve_episodes[:1], role):
         arm = task["key"][0]
-        curve[arm] = {"episodes": curve_episodes, "methods": {e: digest(task["method"]) for e in curve_episodes}}
+        curve[arm] = {"episodes": curve_episodes, "feedback": task["method"]["feedback"],
+                      "frame": len(r5.opportunities(c["config"])), "p": task["method"]["calendar"][-1],
+                      "methods": {e: digest(task["method"]) for e in curve_episodes}}
     plan = r5.sample_plan(c, mech["namespace"], mech["samples"][role], mech["samples"]["first_episode"])
     worlds: dict = {f"world/{w}": {"episodes": [s["episode"] for s in plan], "methods": {}} for w in
                     ("off", "on", "mask", "constant")}
     for task in r5.world_tasks(rule, c, mech["namespace"], plan, role):
-        worlds[task["key"][0]]["methods"][task["key"][1]] = digest(task["method"])
+        arm, e = task["key"]
+        worlds[arm]["methods"][e] = digest(task["method"])
+        worlds[arm].setdefault("opportunities", {})[e] = task["opportunity"]
     return {role: curve}, {role: worlds}, plan
 
 
@@ -224,6 +300,12 @@ def analyze_heldout(protocol: dict, protocol_sha: str, records: dict, *, episode
             engineering = ("gain of delta_J" if versus_s["low"] > s5.DELTA_J else
                            "excluded" if versus_s["high"] < s5.DELTA_J else "undecided")
             out["G"] = {**g, "engineering": engineering}
+            if "balance" in protocol:
+                reference = protocol["balance"][role]["reference"]
+                out["S48"] = {"arm": reference,
+                              "G": g if reference == f"{role}/S" else g_bounds(
+                                  diff(reference, f"{role}/Q{pd}"), diff(f"{role}/Q1", f"{role}/Q{pd}"),
+                                  0.05, seed=seed, resamples=inference["tails"]["bootstrap_resamples"])}
             values = [min(x, y) for x, y in zip(diff(f"{role}/S", f"{role}/Q{pd}"), diff(f"{role}/Q1", f"{role}/Q{pd}"))]
             index = max(range(len(episodes)), key=lambda i: (values[i], -i))
             low = min(range(len(episodes)), key=lambda i: (values[i], i))
@@ -278,6 +360,17 @@ def analyze_heldout(protocol: dict, protocol_sha: str, records: dict, *, episode
                 ablation[kind] = {"new": sides["new"], "old": sides["old"],
                                   "new - old": interval(diff(sides["new"], sides["old"]), 0.95)
                                   if sides["new"] != sides["old"] else None}
+            if (entry["residual"] > 1e-12 or (ignores and not entry["identity_M_Q"]["holds"])
+                    or not entry.get("identity_R", {}).get("holds", True)):
+                raise IntegrityError(f"{role} p={b}: failed held-out identity")
+            if "balance" in protocol:
+                entry["original_ablation"] = ablation
+                ablation = {}
+                for kind in ("Q", "N"):
+                    pair = protocol["balance"][role]["paired"][kind + b]
+                    sides = pair["arms"]
+                    ablation[kind] = {**sides, "per_side": pair["per_side"],
+                                      "new - old": interval(diff(sides["new"], sides["old"]), 0.95)}
             entry["ablation"] = ablation
             out["per_budget"][b] = entry
             for kind in ("Q", "N", "M", "R"):
@@ -287,6 +380,19 @@ def analyze_heldout(protocol: dict, protocol_sha: str, records: dict, *, episode
         out["means"] = {arm: ordered_sum(cost(arm)) / len(episodes) for arm in sorted(arms)}
         results["roles"][role] = out
     return results
+
+
+def paired_integral_check(integral, direct):
+    """The first m of n independent draws share scenarios with the endpoint differences."""
+    n, m = len(integral), len(direct)
+    if not 2 <= m <= n:
+        raise IntegrityError("invalid episode overlap")
+    cov = statistics.covariance(integral[:m], direct)
+    variance = statistics.variance(integral) / n + statistics.variance(direct) / m - 2 * cov / n
+    se = math.sqrt(max(0.0, variance))
+    difference = statistics.mean(integral) - statistics.mean(direct)
+    return {"integral - whole": difference, "se": se, "overlap": m, "covariance": cov,
+            "z": difference / se if se else None}
 
 
 def analyze_mechanism(protocol: dict, curve: dict, worlds: dict, plan: list, role: str) -> dict:
@@ -306,6 +412,10 @@ def analyze_mechanism(protocol: dict, curve: dict, worlds: dict, plan: list, rol
                               "content F_constant(p) - F(p)": interval([x - y for x, y in zip(series("constant", b),
                                                                                               series("normal", b))], 0.95)}
                           for b in s5.BUDGETS if b != "0"}
+    if [s["episode"] for s in plan[:len(episodes)]] != episodes:
+        raise IntegrityError("unexpected shared episodes")
+    if any(series(mode, "0") != series("normal", "0") for mode in r5.CURVE_MODES):
+        raise IntegrityError("the three curves differ without broadcasts")
     rows = []
     for sample in plan:
         e = sample["episode"]
@@ -321,10 +431,12 @@ def analyze_mechanism(protocol: dict, curve: dict, worlds: dict, plan: list, rol
                       "residual": max((abs(r["D"] - r["occupancy"] - r["refresh"] - r["content"]) for r in rows),
                                       default=0.0)}
     out["integral"] = {k: interval(v, 0.95) for k, v in scaled.items()}
-    est, direct = out["integral"]["D"], out["whole_change"]
-    se = math.sqrt((est["sd"] / math.sqrt(est["n"])) ** 2 + (direct["sd"] / math.sqrt(direct["n"])) ** 2)
-    out["consistency"] = {"integral - whole": est["mean"] - direct["mean"], "se": se,
-                          "z": (est["mean"] - direct["mean"]) / se if se else None}
+    if out["samples"]["residual"] > 1e-12:
+        raise IntegrityError("four-world decomposition failed")
+    frame = rows[0]["n"]
+    out["samples"].update(weight=frame, probability=1 / frame,
+                          nonzero={k: sum(x != 0 for x in values) for k, values in scaled.items()})
+    out["consistency"] = paired_integral_check(scaled["D"], whole)
     bins = [(0.0, 0.2), (0.2, 0.4), (0.4, 0.6), (0.6, 0.8), (0.8, 1.0)]
     out["derivative_bins"] = {}
     for lo, hi in bins:
@@ -332,10 +444,6 @@ def analyze_mechanism(protocol: dict, curve: dict, worlds: dict, plan: list, rol
         if len(mine) > 1:
             out["derivative_bins"][f"{lo:.1f}-{hi:.1f}"] = {k: interval([r["n"] * r[k] for r in mine], 0.95)
                                                            for k in ("D", "occupancy", "refresh", "content")}
-    grid = [s5.p_value(b) for b in s5.BUDGETS]
-    means = [out["curve"]["normal"][b]["mean"] for b in s5.BUDGETS]
-    trapezoid = ordered_sum((grid[i + 1] - grid[i]) * (means[i] - means[i + 1]) for i in range(len(grid) - 1))
-    out["trapezoid_check"] = {"sum of curve steps": trapezoid, "whole_change": direct["mean"]}
     return out
 
 
@@ -374,38 +482,52 @@ def render_tables(protocol: dict, results: dict) -> str:
                       f"| G | {g['estimate']:+.5f} | [{g['low']:+.5f}, {g['high']:+.5f}] | "
                       f"[{g['bootstrap']['low']:+.5f}, {g['bootstrap']['high']:+.5f}] |", "",
                       f"读法：{READING_ZH[g['reading']]}；工程判断（相对静默对 δ_J）：{g['engineering']}。", ""]
+        if "S48" in out:
+            ref = out["S48"]
+            gs = ref["G"]
+            lines += [f"补足静默至 48 条（{ref['arm']}），S48 − Q† 为 {_fmt(gs['first'])}，"
+                      f"G = {gs['estimate']:+.5f} [{gs['low']:+.5f}, {gs['high']:+.5f}]，"
+                      f"{READING_ZH[gs['reading']]}。", ""]
         if "secondary" in out:
             lines += ["| 中间预算 | S − Q_p（99.375%） | Q₁ − Q_p（99.375%） | G_p 界 | 读法 |", "| --- | --- | --- | --- | --- |"]
-            for b, entry in out["secondary"]["per_budget"].items():
+            for b in s5.INTERMEDIATE:
+                entry = out["secondary"]["per_budget"][b]
                 lines.append(f"| {b} | {_fmt(entry['S - Qp'])} | {_fmt(entry['Q1 - Qp'])} | "
                              f"[{entry['low']:+.5f}, {entry['high']:+.5f}] | {READING_ZH[entry['reading']]} |")
             lines += ["", f"次要检验的总体：{out['secondary']['overall']}。", ""]
         lines += [f"全频相对静默：S − Q₁ = {_fmt(out['full_vs_silent'])}（95%）。", "",
                   "| 预算 | S − Q | S − N | N − M | M − Q | 资源 S − R | M ≡ Q | R ≡ IQ ≡ IN |",
                   "| --- | --- | --- | --- | --- | --- | --- | --- |"]
-        for b, e in out["per_budget"].items():
+        for b in out["budgets"]:
+            e = out["per_budget"][b]
             ident = e["identity_M_Q"]
             m_q = f"适用，{ident['identical']}" if ident["applies"] else f"不适用，{ident['identical']} 相同"
             r_id = (f"{e['identity_R']['IQ']}/{e['identity_R']['IN']}" if "identity_R" in e else "—")
             lines.append(f"| {b} | {_fmt(e['S - Q'])} | {_fmt(e['S - N'])} | {_fmt(e['N - M'])} | {_fmt(e['M - Q'])} | "
                          f"{_fmt(e['S - R'])} | {m_q} | {r_id} |")
-        lines += ["", "| 臂 | 空口 µs/回合 | 空口份额 | 开启/回合 | 送达/回合 | 送达率 | 平均等待 µs | 平均送达时延 µs |",
+        lines += ["", "空口按计分窗截取。登记、物理送达（含屏蔽）、等待及交付时延覆盖含预热的全回合。", "",
+                  "| 臂 | 空口 µs/回合 | 空口份额 | 登记/回合 | 物理送达/回合 | 送达率 | 平均等待 µs | 平均送达时延 µs |",
                   "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"]
-        for arm, f in out["feedback"].items():
+        for arm in ["S"] + [kind + b for b in out["budgets"] for kind in ("Q", "N", "M", "R", "PQ")
+                            if kind + b in out["feedback"]]:
+            f = out["feedback"][arm]
             if "opened" in f:
                 lines.append(f"| {arm} | {f['airtime_us']:.0f} | {f['airtime_share']:.4f} | {f['opened']:.1f} | "
-                             f"{f['delivered']:.1f} | {f['delivery_rate']:.4f} | {f['mean_wait_us']:.0f} | "
+                             f"{f['delivered'] + f['masked']:.1f} | {f['delivery_rate']:.4f} | {f['mean_wait_us']:.0f} | "
                              f"{f['mean_delivery_us']:.0f} |")
             else:
                 lines.append(f"| {arm} | {f['airtime_us']:.0f} | {f['airtime_share']:.4f} | — | — | — | — | — |")
-        rows = [(b, e) for b, e in out["per_budget"].items() if "periodic" in e]
+        rows = [(b, out["per_budget"][b]) for b in out["budgets"] if "periodic" in out["per_budget"][b]]
         if rows:
             lines += ["", "| 预算 | 周期：S − PQ | PQ − Q（周期相对伯努利） | 周期资源 S − PR |", "| --- | --- | --- | --- |"]
             for b, e in rows:
                 lines.append(f"| {b} | {_fmt(e['periodic']['S - PQ'])} | {_fmt(e['periodic']['PQ - Q'])} | "
                              f"{_fmt(e['periodic']['S - PR'])} |")
+        if "S48" in out:
+            lines += ["", "配平消融采用每侧 7 条共享规则和等量本格规则。未配平结果保留在 JSON 的 original_ablation。"]
         lines += ["", "| 预算 / 格 | 新方法最优 | 旧方法最优 | J(新) − J(旧)（95%） |", "| --- | --- | --- | --- |"]
-        for b, e in out["per_budget"].items():
+        for b in out["budgets"]:
+            e = out["per_budget"][b]
             for kind, a in e["ablation"].items():
                 text = "同一规则" if a["new - old"] is None else _fmt(a["new - old"])
                 lines.append(f"| {b} {kind} | {a['new']} | {a['old']} | {text} |")
@@ -416,13 +538,21 @@ def render_tables(protocol: dict, results: dict) -> str:
         for b in s5.BUDGETS:
             lines.append(f"| {b} | {_fmt(m['curve']['normal'][b])} | {_fmt(m['curve']['mask'][b])} | "
                          f"{_fmt(m['curve']['constant'][b])} |")
+        z = m["consistency"]["z"]
+        z_text = "未定义" if z is None else f"{z:.2f}"
         lines += ["", f"F(0) − F(1) = {_fmt(m['whole_change'])}；样本积分 E[n(J⁰ − J¹)] = {_fmt(m['integral']['D'])}；"
-                      f"差 {m['consistency']['integral - whole']:+.5f}（z = {m['consistency']['z']:.2f}）。", "",
+                      f"差 {m['consistency']['integral - whole']:+.5f}（z = {z_text}）。", "",
                   "| 项（n 倍，样本均值） | 估计 [95%] |", "| --- | --- |"]
         for k in ("D", "occupancy", "refresh", "content"):
             lines.append(f"| {k} | {_fmt(m['integral'][k])} |")
         lines += ["", f"样本 {m['samples']['count']} 个；J⁰ = J¹ 的 {m['samples']['zero_D']} 个；三项全零 "
                       f"{m['samples']['zero_all']} 个；逐样本分解残差最大 {m['samples']['residual']:.1e}。", ""]
+        lines += ["| p 范围（左闭右开） | 回合 | 总边际 | 占用 | 刷新 | 内容 |",
+                  "| --- | ---: | --- | --- | --- | --- |"]
+        for group, terms in m["derivative_bins"].items():
+            parts = " | ".join(_fmt(terms[k]) for k in ("D", "occupancy", "refresh", "content"))
+            lines.append(f"| {group} | {terms['D']['n']} | {parts} |")
+        lines.append("")
     return "\n".join(lines) + "\n"
 
 
@@ -432,7 +562,8 @@ def net_gain_figure(results: dict) -> str:
         series = []
         for index, (kind, label) in enumerate((("Q", "量化 Q_p"), ("N", "空广播 N_p"))):
             points = [{"x": 0.0, "y": 0.0, "tip": "静默 S"}]
-            for b, e in out["per_budget"].items():
+            for b in out["budgets"]:
+                e = out["per_budget"][b]
                 entry = e["S - Q"] if kind == "Q" else e["S - N"]
                 points.append({"x": s5.p_value(b), "y": entry["mean"], "emphasis": b == results["p_dagger"] and kind == "Q",
                                "label": "p†" if b == results["p_dagger"] and kind == "Q" else "",
@@ -442,7 +573,7 @@ def net_gain_figure(results: dict) -> str:
                        "series": series})
         airtime = [{"x": 0.0, "y": 0.0, "tip": "静默"}] + [
             {"x": s5.p_value(b), "y": out["feedback"][f"Q{b}"]["airtime_share"],
-             "tip": f"Q p = {b}：空口份额 {out['feedback'][f'Q{b}']['airtime_share']:.4f}"} for b in out["per_budget"]]
+             "tip": f"Q p = {b}：空口份额 {out['feedback'][f'Q{b}']['airtime_share']:.4f}"} for b in out["budgets"]]
         panels.append({"title": f"{role}：实际反馈空口份额", "x_label": "发送概率 p", "y_label": "计分窗内份额",
                        "series": [{"series": 0, "line": True, "points": airtime}]})
     return svgplot.xy_panels(panels, title="稀疏反馈预算：净收益与实际空口",
@@ -454,7 +585,8 @@ def decomposition_figure(results: dict) -> str:
     panels = []
     for role, out in results["roles"].items():
         rows = []
-        for b, e in out["per_budget"].items():
+        for b in out["budgets"]:
+            e = out["per_budget"][b]
             for index, (key, label) in enumerate((("S - R", "资源 S − R"), ("S - N", "S − N"), ("N - M", "N − M"),
                                                    ("M - Q", "M − Q"))):
                 rows.append({"label": f"p = {b} {label}", "series": index,
@@ -467,21 +599,42 @@ def decomposition_figure(results: dict) -> str:
 def age_figure(results: dict) -> str:
     out = results["roles"]["x4"]
     pd = results["p_dagger"]
-    edges = ["<1.1", "1.1–2", "2–5", "5–10", "10–20", "20–40", "≥40"]
-    rows = []
+    edges = ["<1.1", "1.1–2", "2–5", "5–10", "10–20", "20–40", "≥40", "无消息"]
+    panels = []
     for arm in (f"Q{pd}", "Q1"):
         f = out["feedback"][arm]
-        total = sum(f["ages"].values()) or 1
-        shares = [f["ages"].get(str(i), 0) / total for i in range(len(edges))] + [f["ages"].get("none", 0) / total]
-        rows.append({"label": f"{arm} 决定的消息年龄", "values": shares,
-                     "tips": [f"{arm}：{name} ms {s:.1%}" for name, s in zip(edges + ["无消息"], shares)]})
-        changed = [f["changed"].get(str(i), 0) / max(f["ages"].get(str(i), 0), 1) for i in range(len(edges))]
-        rows.append({"label": f"{arm} 消息改变决定的份额", "values": [c / max(len(edges), 1) for c in changed] + [0.0],
-                     "tips": [f"{arm}：{name} ms 中 {c:.1%} 的决定因消息而改变" for name, c in zip(edges, changed)]})
-    return svgplot.stacked_bars(rows, title="主工况按消息年龄的支持量与决策变化",
-                                subtitle="上行：计分期决定按最近消息年龄的分布；下行：各年龄段中被消息改变的份额（按段数缩放）",
-                                categories=[(i % 8, name) for i, name in enumerate(edges + ["无消息"])],
-                                x_label="份额")
+        total = sum(f["ages"].values())
+        rows = []
+        for index, label in enumerate(edges):
+            key = "none" if index == 7 else str(index)
+            support, changes = f["ages"].get(key, 0), f["changed"].get(key, 0)
+            if not support:
+                continue
+            for i, (term, value) in enumerate((("占比", support / total), ("改变率", changes / support))):
+                if i and key == "none":
+                    continue
+                axis = label if key == "none" else label + " ms"
+                rows.append({"label": f"{axis} {term} {value:.2%}", "series": i, "mean": value,
+                             "low": value, "high": value, "tip": f"{changes} / {support}，总决定 {total}"})
+        panels.append({"title": f"{arm}，共 {total} 次决定", "rows": rows})
+    return svgplot.interval_panels(panels, title="×4 计分期的消息年龄与动作变化",
+                                   subtitle="占比按全部决定计算。改变率为该段内移除最近消息会改变动作的比例，悬停查看计数。",
+                                   legend=[(0, "占比    "), (1, "改变率")], x_label="比例", columns=2)
+
+
+def marginal_figure(results: dict) -> str:
+    panels = []
+    for role, m in results["mechanism"].items():
+        rows = []
+        for group, terms in [("全区间", m["integral"]), *m["derivative_bins"].items()]:
+            for i, (key, label) in enumerate((("D", "合计"), ("occupancy", "占用"), ("refresh", "刷新"),
+                                              ("content", "内容"))):
+                rows.append({"label": f"{group}  {label}", "series": i,
+                             **{k: terms[key][k] for k in ("mean", "low", "high")}})
+        panels.append({"title": role, "rows": rows})
+    return svgplot.interval_panels(panels, title="单次发送的边际价值分解",
+                                   subtitle="每回合随机抽一个机会，乘机会总数。横线为描述性 95% 区间，正值表示降低损失。",
+                                   x_label="按 p 分段的平均边际价值", columns=2)
 
 
 def mechanism_figure(results: dict) -> str:
@@ -501,18 +654,25 @@ def mechanism_figure(results: dict) -> str:
 # --- commands ---------------------------------------------------------------------------------------------------------
 
 
-def load_all(protocol_path: Path, heldout_dir: Path, mechanism_dir: Path) -> tuple[dict, str, dict, dict | None]:
+def load_all(protocol_path: Path, heldout_dir: Path, mechanism_dir: Path | None, *, rehearsal=False) -> tuple[dict, str, dict, dict | None]:
     protocol = read_json(protocol_path)
     sha = sha256_file(protocol_path)
+    if not rehearsal and (sha != sha256_file(r5.PROTOCOL_PATH) or "balance" not in protocol):
+        raise IntegrityError("different protocol from the repository freeze")
+    if protocol["inputs"]["run_sha256"] != s5.run_digest():
+        raise IntegrityError("simulation code differs from the freeze")
     check_inputs(protocol)
     first, last = protocol["heldout"]["episodes"]
     heldout = load_bundle(heldout_dir, "heldout", protocol, sha, heldout_plan(protocol),
                           {"namespace": protocol["heldout"]["namespace"], "episodes": [first, last]})
     mechanism = None
-    if protocol["mechanism"]["rule"]["method"] is not None and (mechanism_dir / "curve-x4-manifest.json").exists():
+    if mechanism_dir is not None and protocol["mechanism"]["rule"]["method"] is not None:
         mechanism = {}
         for role in sorted(protocol["conditions"]):
             curve_plan, world_plan, plan = mechanism_plans(protocol, role)
+            saved = read_json(mechanism_dir / f"plan-{role}.json")
+            if digest(saved) != digest({"protocol_sha256": sha, "samples": plan}):
+                raise IntegrityError(f"{role}: sampling plan differs from the frozen draws")
             scope = {"namespace": protocol["mechanism"]["namespace"], "role": role}
             curve = load_bundle(mechanism_dir, f"curve-{role}", protocol, sha, curve_plan, scope)
             worlds = load_bundle(mechanism_dir, f"worlds-{role}", protocol, sha, world_plan, scope)
@@ -524,7 +684,7 @@ def command_analyze(args: argparse.Namespace) -> int:
     try:
         protocol, sha, heldout, mechanism = load_all(Path(args.protocol), Path(args.heldout), Path(args.mechanism))
         results = analyze(protocol, sha, heldout, mechanism)
-    except (IntegrityError, KeyError) as error:
+    except (ValueError, KeyError, TypeError, OSError, EOFError, IndexError) as error:
         print(f"analysis stopped: {error}")
         return 2
     results["inputs"] = {"protocol": str(Path(args.protocol)).replace("\\", "/"), "protocol_sha256": sha}
@@ -561,6 +721,7 @@ def command_figures(args: argparse.Namespace) -> int:
                  "study005_ages.svg": age_figure(results)}
     if results.get("mechanism"):
         documents["study005_mechanism.svg"] = mechanism_figure(results)
+        documents["study005_marginal.svg"] = marginal_figure(results)
     for name, text in documents.items():
         (out / name).write_text(text, encoding="utf-8", newline="\n")
     print(f"figures {sorted(documents)} -> {out}")
@@ -570,11 +731,15 @@ def command_figures(args: argparse.Namespace) -> int:
 def command_replay(args: argparse.Namespace) -> int:
     """Rerun whole held-out episodes of the main arms from scenario generation and compare with the records; by default
     the first episodes and the one closest to overturning the primary reading."""
-    protocol, sha, heldout, _ = load_all(Path(args.protocol), Path(args.heldout), Path("nonexistent"))
+    protocol, sha, heldout, _ = load_all(Path(args.protocol), Path(args.heldout), None)
     results = read_json(Path(args.results))
+    if results["protocol_sha256"] != sha or protocol["inputs"]["run_sha256"] != s5.run_digest():
+        raise IntegrityError("replay inputs differ from the frozen protocol")
     pd = protocol["p_dagger"]
     episodes = list(range(protocol["heldout"]["episodes"][0], protocol["heldout"]["episodes"][0] + args.episodes))
-    closest = results["roles"]["x4"]["closest"]["most_favourable"]["episode"]
+    primary = results["roles"]["x4"]
+    key = "least_favourable" if primary["G"]["reading"] == "supported" else "most_favourable"
+    closest = primary["closest"][key]["episode"]
     episodes = sorted(set(episodes + [closest]))
     arms = [a for a in (f"x4/S", f"x4/Q{pd}", "x4/Q1", f"x4/N{pd}", f"x4/M{pd}", f"x4/R{pd}") if a in protocol["arms"]]
     profile = s3.load_profile(s5.PROFILE_PATH)
@@ -590,7 +755,8 @@ def command_replay(args: argparse.Namespace) -> int:
             record = heldout[arm][e]
             ok = (result.cost == record["cost"] and list(result.group_costs) == record["group_costs"]
                   and result.counts == record["counts"] and result.ledger == record["ledger"]
-                  and result.metrics == record["metrics"])
+                  and result.metrics == record["metrics"] and result.feedback_log == record["feedback_log"]
+                  and digest(result.diagnostics) == digest(record["diagnostics"]))
             compared += 1
             same += ok
             rows.append({"arm": arm, "episode": e, "cost": result.cost, "identical": ok})
@@ -605,7 +771,8 @@ def command_dry_run(args: argparse.Namespace) -> int:
     """Rehearse the held-out and mechanism stages on spare episodes with an uncommitted protocol."""
     selects = r5.load_selects()
     frequency, pilot = read_json(s5.FREQUENCY_PATH), lp.read_gz(r5.PILOT_PATH)
-    protocol = r5.build_protocol(selects, frequency, pilot, commit=s3.git("rev-parse", "HEAD"))
+    protocol = (r5.load_protocol(True)[0] if r5.PROTOCOL_PATH.exists() else
+                r5.build_protocol(selects, frequency, pilot, commit=s3.git("rev-parse", "HEAD")))
     protocol["heldout"] = {**protocol["heldout"], "namespace": s5.NAMESPACES["dry_run"], "episodes": [0, args.episodes]}
     protocol["mechanism"] = {**protocol["mechanism"], "namespace": s5.NAMESPACES["dry_run"] + "-mechanism",
                              "curve": {"x4": [0, args.episodes], "x8": [0, args.episodes]},
@@ -613,6 +780,8 @@ def command_dry_run(args: argparse.Namespace) -> int:
                                          "x8": args.episodes, "first_episode": 0}}
     out = Path(args.out)
     path = out / "protocol.json"
+    if path.resolve() == r5.PROTOCOL_PATH.resolve():
+        raise IntegrityError("dry run may not overwrite the freeze")
     write_json(path, protocol)
     sha = sha256_file(path)
     first, last = protocol["heldout"]["episodes"]
@@ -636,7 +805,8 @@ def command_dry_run(args: argparse.Namespace) -> int:
             scope = {"namespace": mech["namespace"], "role": role}
             r5.write_records(curve, protocol, sha, f"curve-{role}", out, scope)
             r5.write_records(worlds, protocol, sha, f"worlds-{role}", out, scope)
-    _, _, heldout, mechanism = load_all(path, out, out)
+            write_json(out / f"plan-{role}.json", {"protocol_sha256": sha, "samples": plan})
+    _, _, heldout, mechanism = load_all(path, out, out, rehearsal=True)
     results = analyze(protocol, sha, heldout, mechanism)
     write_json(out / "results.json", results)
     (out / "tables.md").write_text(render_tables(protocol, results), encoding="utf-8", newline="\n")

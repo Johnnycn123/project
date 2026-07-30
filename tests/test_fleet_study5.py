@@ -77,6 +77,21 @@ class DeliveryTests(unittest.TestCase):
         self.assertEqual(outcome(masked), outcome(quantized))
         self.assertEqual(outcome(null), outcome(quantized))
 
+    def test_ignored_messages_preserve_physical_trajectories(self):
+        def physical(mode):
+            episode = run(mode, 0.25, PRECISE, trace=True, record=True)
+            trace = episode.trace
+            for frame in trace["frames"]:
+                frame.pop("wire_symbol")
+            for row in trace["rows"]:
+                if row.get("view"):
+                    row["view"].pop("feedback")
+            return trace, episode.stage_costs
+
+        reference = physical("masked")
+        self.assertEqual(reference, physical("quantized"))
+        self.assertEqual(reference, physical("uninformative"))
+
     def test_the_four_worlds_share_their_prefix_and_differ_as_specified(self):
         # An opportunity whose successor is closed, so that the next decision reads what it delivered.
         u = lambda g, k: calendar_uniform(SCENARIO.namespace, SCENARIO.condition, SCENARIO.episode, g, k)
