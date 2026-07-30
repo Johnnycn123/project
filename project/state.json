@@ -64,8 +64,8 @@
     {
       "id": "STUDY-005",
       "spec": "docs/work/STUDY-005.md",
-      "status": "in_progress",
-      "prior_states": ["ready"],
+      "status": "in_review",
+      "prior_states": ["ready", "in_progress"],
       "developer": "Codex",
       "implementation_contexts": ["01a27635-9265-7c90-bbdd-3ca19b14e783", "01a2763a-f69a-70c3-9d43-496521a58ef8"],
       "reviewer": "Codex",

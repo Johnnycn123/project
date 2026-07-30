@@ -567,7 +567,7 @@ def render_tables(protocol: dict, results: dict) -> str:
             parts = " | ".join(_fmt(terms[k]) for k in ("D", "occupancy", "refresh", "content"))
             lines.append(f"| {group} | {terms['D']['n']} | {parts} |")
         lines.append("")
-    return "\n".join(lines) + "\n"
+    return "\n".join(lines).rstrip() + "\n"
 
 
 def net_gain_figure(results: dict) -> str:

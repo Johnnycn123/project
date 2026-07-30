@@ -8,8 +8,10 @@
 
 - `codex/study-005` 从 `012dfe1` 接管，完整审查基线 `c4b3470`。[分工](../decisions/0008-independent-review.md)。
 - [设计](../protocols/STUDY-005-design.md) · [补充](../protocols/STUDY-005-supplement.md) · [冻结说明](../protocols/STUDY-005.md) · [机器协议](../../studies/study_005/protocol.json)。
-- `84d37ae` 校准和补算已入库，`0933a5a` 已冻结。`92a7fa3` 版完成 [留出](../../studies/study_005/heldout/heldout-manifest.json)，16,980 次全通过包校验。机制运行中，恢复前核对进程、`runs/study_005/mechanism_chunks` 和正式清单。仅在进程退出且无完整产物时用 `python -B tools/run_study5.py mechanism --workers 12` 续跑。禁止重选。
-- 后续核对完整数据包，执行 analyze、tables、figures、replay、全套验证与报告。独立验收待完整交付。
+- `84d37ae` 校准和补算，`0933a5a` 冻结，`99e5f78` 留出，`bac4b11` 机制，均已入库。36,648 次正式运行零失败。无需重启长任务。
+- 下一动作由未参与实现的上下文执行。固定当前 HEAD，核对 `git diff c4b3470...HEAD`，按[报告](../reports/STUDY-005.md)末节复算。重点尝试推翻 1/8 的同时改善判读，核对配平索引、端点规则差异与重叠回合协方差。[表格](../../studies/study_005/tables.md) · [重放](../../studies/study_005/replay.json)。
+- 本地 Python 3.10.5 执行 `python -B tools/verify.py` 通过 381 项。结果、表、重放与 5 张图重建后逐字节一致。相对 `c4b3470` 的 `git diff --check` 报告原设计第 82 行及 staleness_model.py 第 104 行的文件末尾空行，保留冻结字节。接管增量单独检查。
+- 仅本地交付，未推送或开 PR。双平台 CI 待授权发布后核对，独立验收尚未签发。
 
 ## 研究问题与判断
 

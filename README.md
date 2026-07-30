@@ -26,6 +26,8 @@ python -B tools/run_replay.py examples/paid_feedback.json --summary
 
 `python -B tools/run_study4.py replay --episodes 2` 从场景生成重跑 STUDY-004 两个工况、两个动作集校准臂的留出回合，逐字段核对记录；`antecedent-analyze`、`analyze`、`tables`、`figures` 按协议核对全部输入后，由入库记录再生 H2 前件读数、冻结族的期望净价值界、表格和图，`bounds-example` 输出界的可手算例。前件协议、冻结协议和结论见 [STUDY-004 研究报告](docs/reports/STUDY-004.md)。
 
+`python -B tools/run_study5.py analyze` 校验留出与机制记录并重新估计中间预算相对静默和全频的收益。`tables`、`figures` 和 `replay` 生成表图并复查反例。结果、证据与边界见 [STUDY-005 报告](docs/reports/STUDY-005.md)。
+
 ## 继续开发
 
 先运行 `python -B tools/resume.py`，按当前阶段打开任务、协议或独立审查证据。
