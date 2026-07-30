@@ -1,40 +1,94 @@
-# 资源受限的分布式自主系统
+<p align="center"><strong>简体中文</strong>　·　<a href="README.en.md">English</a></p>
 
-这个项目研究室内运输车组共享一条无线信道时，感知节点提前知道队列状态能改善多少闭环跟踪性能。节点也可以在等待发送许可期间继续精化同一帧。两种能力可能相互替代，也可能同时占用其他作业需要的资源。
+![三组室内运输车通过同一条无线信道交换队列信息，橙色区域标出感知范围](docs/assets/shared-channel.png)
 
-## 从本地运行
+# 共享信道下的多车协同控制
 
-在仓库根目录使用 Python 3.10 或更高版本。以下入口只使用标准库，可离线运行。
+*Cooperative robot control over a shared channel*
+
+**提前知道信道有多忙，值得占用信道去问吗？**
+
+三组运输车共享一条无线信道。引导车可以马上发出粗略位置，也可以趁排队时继续算，给跟随车更精确的位置。提前知道队列状态有助于选路，但广播本身也会让测量晚到。这个项目用可重放的 Python 仿真，测量两种效应合起来如何改变跟踪误差和控制代价。
+
+[运行示例](#运行示例) · [研究结果](#研究结果) · [系统架构](docs/architecture.md) · [完整研究计划](分布式自主系统研究计划.md) · [持续集成](https://github.com/Johnnycn123/project/actions/workflows/verify.yml)
+
+## 运行示例
+
+使用 **Python 3.10+**，从 Git 仓库根目录运行。示例和测试仅依赖标准库，可离线执行。
 
 ```sh
-python -B tools/verify.py
-python -B tools/run_reference.py examples/two_tick.json
 python -B tools/run_replay.py examples/paid_feedback.json --summary
 ```
 
-第二条命令输出可审查的 JSON。示例中，两拍互斥感知的最优期望损失由无提前反馈的 `5/4` 降到免费知道当前队列时的 `9/8`。允许零额外代价的同帧精化后，两者均为 `9/8`。这是一组有明确假设的解析参考值，车组闭环中的实验结果见下文的研究报告。参数与推导见[两拍输入](examples/two_tick.json)和[研究计划第三节](分布式自主系统研究计划.md)。
+只改第二个控制时刻，反馈的净收益就可能变号。下表是命令输出中的 `net_gain`，等于静默时的期望损失减去广播队列信息时的期望损失。正数表示广播有益。
 
-需要留存记录时，运行 `python -B tools/run_reference.py examples/two_tick.json --output runs/two_tick.json`。记录含原始输入和包源码的 SHA-256、Python 版本、操作系统及全部损失。相同内容可以安全重试，已有的不同记录会触发错误。换参数或执行环境时使用另一个输出名。Windows 使用同目录重命名发布记录，POSIX 系统使用硬链接，也可直接从标准输出读取 JSON。
+| 控制时刻 | 快、精路径二选一 | 允许同帧渐进精化 |
+| :--- | ---: | ---: |
+| 5 µs 和 8 µs | **−1/4** | −3/8 |
+| 5 µs 和 10 µs | **+1/8** | 0 |
 
-第三条命令在共享信道的虚拟时钟上重放付费反馈实验，列出两个控制日历下静默、等长无信息广播和真实队列位三种协议的最优期望损失，以及广播代价、内容收益与净差。去掉 `--summary` 输出完整记录，`--output` 的发布规则同上。记录中每次运行都有编号，例如用 `--run 5-8/exclusive/uninformative/fast/late` 查看该次运行的发送区间、合法动作与控制拍损失。`examples/channel_ab.json` 重放固定帧的信道手算轨迹。设定与结论见[任务书](docs/work/NET-001.md)。
+在晚许可情形中，广播把测量送达时刻从 8 µs 推迟到 10 µs。第二拍在 8 µs 时，跟随车错过了这帧测量。第二拍在 10 µs 时，跟随车刚好能用上它。这个两拍算例的时序与假设见 [NET-001](docs/work/NET-001.md)。
 
-`python -B tools/run_study.py offline --episodes 2` 用本机校准的服务轮廓重放三组车的闭环，打印两个留出回合中四个主格的代价。从校准、调参、冻结到留出分析的全部阶段命令、冻结协议和结论见 [STUDY-001 研究报告](docs/reports/STUDY-001.md)。
+<details>
+<summary><strong>追踪一帧测量，或算出免费反馈的价值</strong></summary>
 
-`python -B tools/run_study2.py replay` 重跑 STUDY-002 的一个自然抽样决策机会：同一前缀上一次走快路径、一次走精路径，离散记录逐位核对，代价与配对差按跨环境判据核对。`python -B tools/run_study2_revision.py analyze` 由入库的回合记录重算冻结设计、审查后修正的固定前缀重抽和选路契约下的规则族，`tables` 与 `figures` 生成修订后的主表和图。各阶段命令、冻结与修订协议和结论见 [STUDY-002 研究报告](docs/reports/STUDY-002.md)。
+下面的轨迹使用等长、无信息的广播来隔离信道占用的影响。查看输出中的 `events`，可以看到测量帧 `obs` 在第 8 微秒开始发送，第 10 微秒交付。
 
-`python -B tools/run_study3.py replay --episodes 2` 从场景生成重跑 STUDY-003 补充研究的两个留出回合、全部 12 个臂，逐字段核对入库记录并给出交互差；`analyze --original`、`analyze`、`tables`、`figures` 按协议核对全部输入后，由入库的留出记录再生两轮的结果、表格和图。感知测量、主工况选择、两轮协议和结论见 [STUDY-003 研究报告](docs/reports/STUDY-003.md)。
+```sh
+python -B tools/run_replay.py examples/paid_feedback.json --run 5-8/exclusive/uninformative/fast/late
+python -B tools/run_replay.py examples/channel_ab.json --summary
+```
 
-`python -B tools/run_study4.py replay --episodes 2` 从场景生成重跑 STUDY-004 两个工况、两个动作集校准臂的留出回合，逐字段核对记录；`antecedent-analyze`、`analyze`、`tables`、`figures` 按协议核对全部输入后，由入库记录再生 H2 前件读数、冻结族的期望净价值界、表格和图，`bounds-example` 输出界的可手算例。前件协议、冻结协议和结论见 [STUDY-004 研究报告](docs/reports/STUDY-004.md)。
+去掉 `--summary` 可查看完整记录。作为对照，假定队列信息即时、免费，运行下面的解析基准。
 
-## 继续开发
+```sh
+python -B tools/run_reference.py examples/two_tick.json
+```
 
-| 工作 | 入口 |
-| --- | --- |
-| 在新对话中恢复研究背景、判断证据强度 | [研究上下文](docs/context.md) |
-| 找到当前任务、负责人、决策与验收记录 | [项目状态](project/state.json) |
-| 理解实际的模块、信息边界和下一阶段接口 | [系统架构](docs/architecture.md) |
-| 领取工作、提交审查、处理退回、接续交付 | [开发与审查流程](CONTRIBUTING.md) |
-| Codex 做决策与审查，Claude 做主要开发 | [Codex 项目指引](AGENTS.md)、[Claude 项目指引](CLAUDE.md) |
-| 管理分支、工作树、原子提交和 PR | [Git 协作约定](docs/GIT.md) |
+快、精路径互斥时，提前反馈使最优期望损失从 `5/4` 降到 `9/8`。同帧精化无额外代价时，两种信息条件下的损失都是 `9/8`。可对照[输入参数](examples/two_tick.json)、[解析计算](src/autonomy_lab/reference.py)和[独立枚举](src/autonomy_lab/enumeration.py)。
 
-研究目标、文献、可证伪假设和实验设计保存在[完整研究计划](分布式自主系统研究计划.md)。后续改变模型语义的决定写入决策记录。构建可安装发行包时，使用[离线发行检查](CONTRIBUTING.md#发行检查)。
+加上 `--output runs/two_tick.json` 可保存带输入和源码指纹的结果。重复写入相同内容是安全的，内容不同时请换文件名。Windows 用同目录重命名保存结果，POSIX 系统需要文件系统支持硬链接。也可直接读取标准输出。
+
+</details>
+
+## 研究结果
+
+四项研究从单次感知决策推进到多车闭环。报告给出适用条件和复现方法，复核记录说明如何检查结论。
+
+| 报告 | 在所测条件下观察到什么 | 复核 |
+| :--- | :--- | :--- |
+| [01 · 多车闭环](docs/reports/STUDY-001.md) | 600 个独立回合中，四个主要对照组始终选精路径。广播占用 3.84% 的信道时间，使控制代价上升。 | [记录](docs/reviews/STUDY-001.json) |
+| [02 · 动作选择](docs/reports/STUDY-002.md) | 个别轨迹上快路径更好，但按选路时可见的信息分组后，12 个分组中精路径的平均代价都更低。 | [记录](docs/reviews/STUDY-002.json) |
+| [03 · 渐进精化](docs/reports/STUDY-003.md) | 补充研究中，精化对反馈收益的影响落在预设等效范围内。区间跨零，方向仍未确定。 | [记录](docs/reviews/STUDY-003.json) |
+| [04 · 高负载](docs/reports/STUDY-004.md) | 在两种处理速度和两种动作集下，所测策略族的净收益上界均低于预设工程阈值 `0.05`。 | [记录](docs/reviews/STUDY-004.json) |
+
+**下一步**　如果只在部分机会广播，能否同时优于始终静默和每次广播？[STUDY-005 研究设计](docs/work/STUDY-005.md)
+
+<details>
+<summary><strong>逐项重放实验和再生图表</strong></summary>
+
+```sh
+python -B tools/run_study.py offline --episodes 2
+python -B tools/run_study2.py replay
+python -B tools/run_study3.py replay --episodes 2
+python -B tools/run_study4.py replay --episodes 2
+```
+
+第一条打印三组车的闭环代价。第二条从同一决策前缀分别走快、精路径。后两条重放留出回合，并逐字段核对保存的记录。
+
+- **STUDY-002**　用 `python -B tools/run_study2_revision.py analyze` 重算修订结果。
+- **STUDY-003**　用 `python -B tools/run_study3.py analyze` 重算补充研究，加 `--original` 可查看原设计。
+- **STUDY-004**　用 `python -B tools/run_study4.py analyze` 重算策略族的界。换用 `antecedent-analyze` 检查条件，或用 `bounds-example` 查看手算例。
+- 将上述三个分析命令中的 `analyze` 分别换成 `tables` 或 `figures`，可再生表格或图。
+
+</details>
+
+## 验证与开发
+
+```sh
+python -B tools/verify.py
+```
+
+- **研究依据**　[研究上下文](docs/context.md) · [反馈预算决策](docs/decisions/0007-feedback-budget.md) · [任务与验收状态](project/state.json)
+- **参与开发**　[贡献流程](CONTRIBUTING.md) · [Git 协作](docs/GIT.md) · [离线发行检查](CONTRIBUTING.md#发行检查)
+- **协作指引**　[Codex](AGENTS.md) · [Claude](CLAUDE.md)
