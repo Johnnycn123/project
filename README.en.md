@@ -1,4 +1,4 @@
-<p align="center"><a href="README.md">简体中文</a>　·　<strong>English</strong></p>
+[简体中文](https://github.com/Johnnycn123/project#readme-ov-file)　·　**English**
 
 ![Three pairs of transport robots share a wireless channel. Orange cones show the sensing areas.](docs/assets/shared-channel.png)
 
@@ -29,7 +29,7 @@ Changing only the second control tick can reverse the sign of the benefit. The t
 
 When permission to transmit comes late, the broadcast moves delivery from 8 µs to 10 µs. At an 8 µs deadline the follower misses the measurement. At 10 µs it arrives just in time. See [NET-001](docs/work/NET-001.md) for the timing assumptions of this two-tick example.
 
-<details>
+<details markdown="1">
 <summary><strong>Trace a measurement or calculate the value of free feedback</strong></summary>
 
 An equal-length broadcast with no information isolates the effect of airtime. Look for `obs` in the event log. Transmission starts at 8 µs and delivery occurs at 10 µs.
@@ -64,7 +64,7 @@ Four studies connect individual sensing decisions to closed-loop fleet behaviour
 
 **Next question**　Can intermittent updates outperform both silence and broadcasting at every opportunity? [STUDY-005 design](docs/work/STUDY-005.md)
 
-<details>
+<details markdown="1">
 <summary><strong>Replay individual studies and regenerate figures</strong></summary>
 
 ```sh

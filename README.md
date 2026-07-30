@@ -1,4 +1,4 @@
-<p align="center"><strong>简体中文</strong>　·　<a href="README.en.md">English</a></p>
+**简体中文**　·　[English](README.en.md)
 
 ![三组室内运输车通过同一条无线信道交换队列信息，橙色区域标出感知范围](docs/assets/shared-channel.png)
 
@@ -29,7 +29,7 @@ python -B tools/run_replay.py examples/paid_feedback.json --summary
 
 在晚许可情形中，广播把测量送达时刻从 8 µs 推迟到 10 µs。第二拍在 8 µs 时，跟随车错过了这帧测量。第二拍在 10 µs 时，跟随车刚好能用上它。这个两拍算例的时序与假设见 [NET-001](docs/work/NET-001.md)。
 
-<details>
+<details markdown="1">
 <summary><strong>追踪一帧测量，或算出免费反馈的价值</strong></summary>
 
 下面的轨迹使用等长、无信息的广播来隔离信道占用的影响。查看输出中的 `events`，可以看到测量帧 `obs` 在第 8 微秒开始发送，第 10 微秒交付。
@@ -64,7 +64,7 @@ python -B tools/run_reference.py examples/two_tick.json
 
 **下一步**　如果只在部分机会广播，能否同时优于始终静默和每次广播？[STUDY-005 研究设计](docs/work/STUDY-005.md)
 
-<details>
+<details markdown="1">
 <summary><strong>逐项重放实验和再生图表</strong></summary>
 
 ```sh
