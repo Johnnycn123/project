@@ -1,0 +1,44 @@
+{
+ "failed_runs": 0,
+ "files": {
+  "x4": {
+   "content_sha256": "038ca67e19d2c5fbab2f7ce35feb930e583a57a65a68bf49a483b219c91c1caa",
+   "file_sha256": "dfd75c304e5ff120e1f819a20b03b113c252eddf03834e8bc5d223a65e249101",
+   "outcomes_sha256": {
+    "curve/constant/0": "cb4e9d3f4d70a7c296ab3e4cbafe117f17da8259b68f1074bfb893294cfd6bd7",
+    "curve/constant/1": "b345cd15d6ebcd8702a89f82d62ea8162fd62d521027a0b30af0b92b950e9b55",
+    "curve/constant/1/2": "3798bf6df56e232e4dcecb51a2cf60e3e39b8ad1f3c4c750d26ea5a381dfd504",
+    "curve/constant/1/4": "eac6f6ecf9b8fb05d35b6fc0eebb2940accf934762a472316b8b3b5f196d1217",
+    "curve/constant/1/8": "427fa43eb27686ef5b40cf8e1470de867a7f0b61dde72c9245abae2ba58bb635",
+    "curve/constant/3/4": "37a3fbd36f0f4dd1f3bf67ac894f3a006d681ac69822b069480f7aceb9173cbc",
+    "curve/mask/0": "cb4e9d3f4d70a7c296ab3e4cbafe117f17da8259b68f1074bfb893294cfd6bd7",
+    "curve/mask/1": "7d9fd2544ff80f04dcecea06aedb055c7b9af84f2c2877faa35dbf0234867efb",
+    "curve/mask/1/2": "58efda6173846c5e929794698f2769c7e6294b6737ca0f21ee1787aae1c3a3cb",
+    "curve/mask/1/4": "e03ee2b76946bacbc1d068743e9d72d6eeb09d57bcd1b6da4e9887ec44a408d1",
+    "curve/mask/1/8": "15d4c0c106ddd317a6f0852895c0e1b56c169dc8be8ce9b4ad5f15ebe7038efe",
+    "curve/mask/3/4": "fd5aad1fbe1c9477b2c03f068b3d9277e770a94a6225457e4764b81068b7bb33",
+    "curve/normal/0": "cb4e9d3f4d70a7c296ab3e4cbafe117f17da8259b68f1074bfb893294cfd6bd7",
+    "curve/normal/1": "012036dfd49d2eb211a1e28148bc474c47f51dbe0dedb445147fcde543ed3fb2",
+    "curve/normal/1/2": "f9a0ada94098f7d49e34c3990658e75513a4a0e872331e41dae8393122e1bbe2",
+    "curve/normal/1/4": "c8a75fa0c055570f3380addfb6f9631593a2a2f20e70437d23748b8d9c574c8c",
+    "curve/normal/1/8": "30c6ac1c149aaf48e4191d4f35b25f101f0945a6dd5400118e843cc7be00497f",
+    "curve/normal/3/4": "47fc8c533395eba0599fc680aea248426a76d3b79fa65e4093123d89a1227ea2"
+   },
+   "path": "curve-x4-x4.json.gz"
+  }
+ },
+ "head_commit": "99e5f78ab8c78513a700692fccf84d08cf199237",
+ "label": "curve-x4",
+ "logical_processors": 16,
+ "namespace": "study005-mechanism",
+ "peak_worker_memory_mb": 60.390625,
+ "platform": "Windows-10-10.0.26300-SP0",
+ "processor": "Intel64 Family 6 Model 141 Stepping 1, GenuineIntel",
+ "protocol_sha256": "29933ecb6fbfede655d18ef3a22ba16f531a86492571c1a74dc09fec39289ce7",
+ "python": "3.10.5",
+ "role": "x4",
+ "run_sha256": "d153cbb92524775b2da730bd5a473ac2dbc455d53b9ea5ecacdcdaa274f37a49",
+ "run_wall_s_total": 13902.473257099482,
+ "runs": 3600,
+ "source_sha256": "96d7aed23c8542312aa99b1b37b1fd72eb64ccb7f791099c4e3fde378d609e6d"
+}

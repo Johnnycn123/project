@@ -1,0 +1,30 @@
+{
+ "failed_runs": 0,
+ "files": {
+  "x8": {
+   "content_sha256": "bc56f8498d3bb67aca9d6c8c6702b3c424f358f63e095aca3f32e82a65a9454d",
+   "file_sha256": "960b77dc87d3cef2b1f3b4bb47b11686b201d4a6325af91e4793da7a4805e395",
+   "outcomes_sha256": {
+    "world/constant": "e33e68bf64676ea2a8501b51b62516cb0b4dadcf23f4161924dad928dd0bbf8d",
+    "world/mask": "32f8d774017beb01373040812b70e70167a927562d161d2fde5f021a1db5187c",
+    "world/off": "c4ddb0e93bdfcfd0c3f286f883c785ad153a96d27763465879d365462fc5c949",
+    "world/on": "0b0e0fad549da6d3eddb7a29d1b554f8c883a8c64765faf6bc178659521766d9"
+   },
+   "path": "worlds-x8-x8.json.gz"
+  }
+ },
+ "head_commit": "99e5f78ab8c78513a700692fccf84d08cf199237",
+ "label": "worlds-x8",
+ "logical_processors": 16,
+ "namespace": "study005-mechanism",
+ "peak_worker_memory_mb": 59.99609375,
+ "platform": "Windows-10-10.0.26300-SP0",
+ "processor": "Intel64 Family 6 Model 141 Stepping 1, GenuineIntel",
+ "protocol_sha256": "29933ecb6fbfede655d18ef3a22ba16f531a86492571c1a74dc09fec39289ce7",
+ "python": "3.10.5",
+ "role": "x8",
+ "run_sha256": "d153cbb92524775b2da730bd5a473ac2dbc455d53b9ea5ecacdcdaa274f37a49",
+ "run_wall_s_total": 4457.665265000687,
+ "runs": 2000,
+ "source_sha256": "96d7aed23c8542312aa99b1b37b1fd72eb64ccb7f791099c4e3fde378d609e6d"
+}
