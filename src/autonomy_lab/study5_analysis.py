@@ -248,6 +248,14 @@ def g_bounds(first: list, second: list, alpha: float, *, seed: int, resamples: i
             "reading": t_reading if t_reading == b_reading else "undecided (tails)", "level_each": level}
 
 
+def paired_diagnostics(first, second):
+    """Post-hoc leverage and counterexamples, outside the predeclared tests."""
+    n = len(first)
+    total = ordered_sum(first)
+    return {"wins_both": sum(a > 0 and b > 0 for a, b in zip(first, second, strict=True)),
+            "silent_difference_leave_one_out": [(total - max(first)) / (n - 1), (total - min(first)) / (n - 1)]}
+
+
 def same_outcome(a: dict, b: dict) -> bool:
     return all(a.get(k) == b.get(k) for k in ("cost", "group_costs", "counts", "ledger", "metrics"))
 
@@ -300,6 +308,8 @@ def analyze_heldout(protocol: dict, protocol_sha: str, records: dict, *, episode
             engineering = ("gain of delta_J" if versus_s["low"] > s5.DELTA_J else
                            "excluded" if versus_s["high"] < s5.DELTA_J else "undecided")
             out["G"] = {**g, "engineering": engineering}
+            out["post_hoc"] = paired_diagnostics(diff(f"{role}/S", f"{role}/Q{pd}"),
+                                                 diff(f"{role}/Q1", f"{role}/Q{pd}"))
             if "balance" in protocol:
                 reference = protocol["balance"][role]["reference"]
                 out["S48"] = {"arm": reference,
@@ -435,6 +445,7 @@ def analyze_mechanism(protocol: dict, curve: dict, worlds: dict, plan: list, rol
         raise IntegrityError("four-world decomposition failed")
     frame = rows[0]["n"]
     out["samples"].update(weight=frame, probability=1 / frame,
+                          positive={k: sum(x > 0 for x in values) for k, values in scaled.items()},
                           nonzero={k: sum(x != 0 for x in values) for k, values in scaled.items()})
     out["consistency"] = paired_integral_check(scaled["D"], whole)
     bins = [(0.0, 0.2), (0.2, 0.4), (0.4, 0.6), (0.6, 0.8), (0.8, 1.0)]
@@ -474,6 +485,7 @@ def render_tables(protocol: dict, results: dict) -> str:
         lines += [f"## {role}", ""]
         if "G" in out:
             g = out["G"]
+            engineering = {"excluded": "排除达到门槛", "undecided": "未决", "gain of delta_J": "超过门槛"}
             lines += ["| 量 | 估计 | 区间（各 97.5%，联合 95%） | 自助 |", "| --- | --- | --- | --- |",
                       f"| E[J(S) − J(Q†)] | {g['first']['mean']:+.5f} | [{g['first']['low']:+.5f}, {g['first']['high']:+.5f}] | "
                       f"[{g['bootstrap']['first'][0]:+.5f}, {g['bootstrap']['first'][1]:+.5f}] |",
@@ -481,7 +493,7 @@ def render_tables(protocol: dict, results: dict) -> str:
                       f"[{g['bootstrap']['second'][0]:+.5f}, {g['bootstrap']['second'][1]:+.5f}] |",
                       f"| G | {g['estimate']:+.5f} | [{g['low']:+.5f}, {g['high']:+.5f}] | "
                       f"[{g['bootstrap']['low']:+.5f}, {g['bootstrap']['high']:+.5f}] |", "",
-                      f"读法：{READING_ZH[g['reading']]}；工程判断（相对静默对 δ_J）：{g['engineering']}。", ""]
+                      f"读法：{READING_ZH[g['reading']]}；相对静默的工程判断（δ_J）：{engineering[g['engineering']]}。", ""]
         if "S48" in out:
             ref = out["S48"]
             gs = ref["G"]
@@ -494,7 +506,9 @@ def render_tables(protocol: dict, results: dict) -> str:
                 entry = out["secondary"]["per_budget"][b]
                 lines.append(f"| {b} | {_fmt(entry['S - Qp'])} | {_fmt(entry['Q1 - Qp'])} | "
                              f"[{entry['low']:+.5f}, {entry['high']:+.5f}] | {READING_ZH[entry['reading']]} |")
-            lines += ["", f"次要检验的总体：{out['secondary']['overall']}。", ""]
+            overall = {"every intermediate budget excluded": "所有测试点均排除严格改善",
+                       "at least one intermediate budget improves": "至少一个测试点同时改善", "undecided": "未决"}
+            lines += ["", f"次要检验总体判断为{overall[out['secondary']['overall']]}。", ""]
         lines += [f"全频相对静默：S − Q₁ = {_fmt(out['full_vs_silent'])}（95%）。", "",
                   "| 预算 | S − Q | S − N | N − M | M − Q | 资源 S − R | M ≡ Q | R ≡ IQ ≡ IN |",
                   "| --- | --- | --- | --- | --- | --- | --- | --- |"]
@@ -731,7 +745,7 @@ def command_figures(args: argparse.Namespace) -> int:
 def command_replay(args: argparse.Namespace) -> int:
     """Rerun whole held-out episodes of the main arms from scenario generation and compare with the records; by default
     the first episodes and the one closest to overturning the primary reading."""
-    protocol, sha, heldout, _ = load_all(Path(args.protocol), Path(args.heldout), None)
+    protocol, sha, heldout, mechanism = load_all(Path(args.protocol), Path(args.heldout), Path(args.mechanism))
     results = read_json(Path(args.results))
     if results["protocol_sha256"] != sha or protocol["inputs"]["run_sha256"] != s5.run_digest():
         raise IntegrityError("replay inputs differ from the frozen protocol")
@@ -762,9 +776,44 @@ def command_replay(args: argparse.Namespace) -> int:
             rows.append({"arm": arm, "episode": e, "cost": result.cost, "identical": ok})
     document = {"protocol_sha256": sha, "episodes": episodes, "closest_episode": closest, "arms": arms,
                 "compared": compared, "identical": same, "rows": rows, "run_sha256": s5.run_digest()}
+    if mechanism:
+        document["post_hoc_extremes"] = replay_extremes(protocol, mechanism["x4"], profile)
     write_json(Path(args.out), document)
     print(f"replayed {compared} runs of episodes {episodes} (closest {closest}): {same} identical -> {args.out}")
     return 0 if same == compared else 1
+
+
+def replay_extremes(protocol, bundle, profile):
+    """Explain both tails without selecting on the direction of the estimated mean."""
+    _, worlds, plan, role = bundle
+    condition = protocol["conditions"][role]
+    config = config_from_dict(condition["config"])
+    namespace = protocol["mechanism"]["namespace"]
+    rule = protocol["mechanism"]["rule"]["method"]
+
+    def effect(sample):
+        e = sample["episode"]
+        return worlds["world/off"][e]["cost"] - worlds["world/on"][e]["cost"]
+
+    output = []
+    for sample in (min(plan, key=effect), max(plan, key=effect)):
+        e, group, tick = sample["episode"], sample["group"], sample["tick"]
+        scenario = make_scenario(config, namespace, condition["name"], e)
+        runs = {}
+        for task in r5.world_tasks(rule, condition, namespace, [sample], role):
+            arm = task["key"][0]
+            result = run_episode(config, scenario, method_from_dict(task["method"]), profile, trace=True,
+                                 record=True, opportunity=task["opportunity"])
+            saved = worlds[arm][e]
+            if saved["cost"] != result.cost or saved["ledger"] != result.ledger:
+                raise IntegrityError(f"{role} {arm} {e}: four-world replay differs")
+            after = [d for d in result.decisions if d["group"] == group and d["tick"] >= tick and not d["skipped"]]
+            frames = [f for f in result.trace["frames"] if f["id"] == f"fb{group}.{tick}"]
+            runs[arm] = {"cost": result.cost, "transmission": frames,
+                         "progressive_from_tick": sum(d["action"] == "progressive" for d in after),
+                         "first_decisions": [[d["tick"], d["action"], d["view"]["feedback"]] for d in after[:2]]}
+        output.append({"sample": sample, "off_minus_on": effect(sample), "runs": runs})
+    return output
 
 
 def command_dry_run(args: argparse.Namespace) -> int:
@@ -836,6 +885,7 @@ def register(commands) -> None:
     parser = commands.add_parser("replay", help="rerun whole held-out episodes of the main arms and compare")
     parser.add_argument("--protocol", default=defaults["protocol"])
     parser.add_argument("--heldout", default=defaults["heldout"])
+    parser.add_argument("--mechanism", default=defaults["mechanism"])
     parser.add_argument("--results", default=str(RESULTS_PATH))
     parser.add_argument("--episodes", type=int, default=2)
     parser.add_argument("--out", default=str(REPLAY_PATH))

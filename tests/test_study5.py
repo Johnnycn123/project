@@ -234,6 +234,11 @@ class StatisticTests(unittest.TestCase):
             with self.subTest(change=change), self.assertRaises(a5.IntegrityError):
                 a5.check_record(dict(row, **change), None, plan, "world/mask")
 
+    def test_leave_one_out_uses_whole_pairs(self):
+        d = a5.paired_diagnostics([2, 0, -1, 3], [-3, 4, 0, 1])
+        self.assertEqual(d["wins_both"], 1)
+        self.assertEqual(d["silent_difference_leave_one_out"], [1/3, 5/3])
+
     def test_readings(self):
         clear = [0.01 + 0.001 * (i % 3) for i in range(60)]
         self.assertEqual(a5.g_bounds(clear, clear, 0.05, seed=1, resamples=300)["reading"], "supported")
