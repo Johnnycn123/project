@@ -8,7 +8,7 @@
 
 - `codex/study-005` 从 `012dfe1` 接管，完整审查基线 `c4b3470`。[分工](../decisions/0008-independent-review.md)。
 - [设计](../protocols/STUDY-005-design.md) · [补充](../protocols/STUDY-005-supplement.md) · [冻结说明](../protocols/STUDY-005.md) · [机器协议](../../studies/study_005/protocol.json)。
-- `84d37ae` 校准和补算已入库，`0933a5a` 已冻结。正式任务按 `heldout`、`mechanism` 顺序运行，各 12 个进程。恢复前核对进程、`runs/study_005/*_chunks` 和正式清单。仅在对应进程已退出且无完整产物时用 `python -B tools/run_study5.py <阶段> --workers 12` 续跑。禁止重选。
+- `84d37ae` 校准和补算已入库，`0933a5a` 已冻结。`92a7fa3` 版完成 [留出](../../studies/study_005/heldout/heldout-manifest.json)，16,980 次全通过包校验。机制运行中，恢复前核对进程、`runs/study_005/mechanism_chunks` 和正式清单。仅在进程退出且无完整产物时用 `python -B tools/run_study5.py mechanism --workers 12` 续跑。禁止重选。
 - 后续核对完整数据包，执行 analyze、tables、figures、replay、全套验证与报告。独立验收待完整交付。
 
 ## 研究问题与判断
