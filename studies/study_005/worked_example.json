@@ -1,0 +1,128 @@
+{
+ "F": {
+  "0": "1",
+  "1": "9/10",
+  "1/2": "127/160",
+  "1/4": "549/640",
+  "3/4": "517/640"
+ },
+ "F(0) - F(1)": "1/10",
+ "integral of -F'": "1/10",
+ "local sum at p = 0": "29/40",
+ "minus_derivative": {
+  "0": {
+   "polynomial": "29/40",
+   "sum of E[J0 - J1]": "29/40"
+  },
+  "1": {
+   "polynomial": "-21/40",
+   "sum of E[J0 - J1]": "-21/40"
+  },
+  "1/2": {
+   "polynomial": "1/10",
+   "sum of E[J0 - J1]": "1/10"
+  },
+  "1/4": {
+   "polynomial": "33/80",
+   "sum of E[J0 - J1]": "33/80"
+  },
+  "3/4": {
+   "polynomial": "-17/80",
+   "sum of E[J0 - J1]": "-17/80"
+  }
+ },
+ "model": {
+  "airtime": "1/5",
+  "congestion": "1/2",
+  "loss_B": "2",
+  "loss_E": "1",
+  "persist": "3/4"
+ },
+ "polynomial": [
+  "1",
+  "-29/40",
+  "5/8"
+ ],
+ "terms": {
+  "0": [
+   {
+    "J0 - J1": "17/40",
+    "content": "13/8",
+    "occupancy": "-1/5",
+    "opportunity": "0",
+    "refresh": "-1"
+   },
+   {
+    "J0 - J1": "3/10",
+    "content": "1",
+    "occupancy": "-1/5",
+    "opportunity": "1",
+    "refresh": "-1/2"
+   }
+  ],
+  "1": [
+   {
+    "J0 - J1": "-1/5",
+    "content": "1",
+    "occupancy": "-7/10",
+    "opportunity": "0",
+    "refresh": "-1/2"
+   },
+   {
+    "J0 - J1": "-13/40",
+    "content": "1",
+    "occupancy": "-7/10",
+    "opportunity": "1",
+    "refresh": "-5/8"
+   }
+  ],
+  "1/2": [
+   {
+    "J0 - J1": "9/80",
+    "content": "21/16",
+    "occupancy": "-9/20",
+    "opportunity": "0",
+    "refresh": "-3/4"
+   },
+   {
+    "J0 - J1": "-1/80",
+    "content": "1",
+    "occupancy": "-9/20",
+    "opportunity": "1",
+    "refresh": "-9/16"
+   }
+  ],
+  "1/4": [
+   {
+    "J0 - J1": "43/160",
+    "content": "47/32",
+    "occupancy": "-13/40",
+    "opportunity": "0",
+    "refresh": "-7/8"
+   },
+   {
+    "J0 - J1": "23/160",
+    "content": "1",
+    "occupancy": "-13/40",
+    "opportunity": "1",
+    "refresh": "-17/32"
+   }
+  ],
+  "3/4": [
+   {
+    "J0 - J1": "-7/160",
+    "content": "37/32",
+    "occupancy": "-23/40",
+    "opportunity": "0",
+    "refresh": "-5/8"
+   },
+   {
+    "J0 - J1": "-27/160",
+    "content": "1",
+    "occupancy": "-23/40",
+    "opportunity": "1",
+    "refresh": "-19/32"
+   }
+  ]
+ }
+}
