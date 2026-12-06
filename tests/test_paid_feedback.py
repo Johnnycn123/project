@@ -10,6 +10,7 @@ from autonomy_lab.enumeration import (FREE_CURRENT_QUEUE, NO_ADVANCE_FEEDBACK, A
 from autonomy_lab.enumeration import run as two_tick_run
 from autonomy_lab.enumeration import solve as two_tick_solve
 from autonomy_lab.information import NoticeKind
+from autonomy_lab.kernel import Phase
 from autonomy_lab.paid_feedback import (Broadcast, Estimation, HiddenState, Protocol, Scenario, Sensor,
                                         decision_view, run_experiment, simulate, solve_cell)
 
@@ -201,6 +202,18 @@ class TrajectoryTests(StandardExperiment):
         self.assertEqual([run.loss for run in informed.values()], [F(1), F(5, 4)])
         self.assertEqual(accounts(informed["late"].ledger), (8, 2, 0, 0, 0))
         self.assertEqual(accounts(self.runs((5, 10), False, SILENT, (PRECISE,))["late"].ledger), (8, 0, 0, 0, 2))
+
+    def test_every_event_records_the_phase_that_executed_it(self):
+        expected = {"register": Phase.SAMPLE, "start": Phase.DISPATCH, "complete": Phase.COMPLETE,
+                    "deliver": Phase.DELIVER, "replace": Phase.SAMPLE, "keep": Phase.SAMPLE}
+        seen = set()
+        for calendar, progressive, protocol in product(SIX_CELLS, (False, True), Protocol):
+            for entry in self.cell(calendar, progressive, protocol).policies:
+                for run in entry.runs:
+                    for event in run.events:
+                        self.assertIs(event.phase, expected[event.event], (run.state, event))
+                        seen.add(event.event)
+        self.assertEqual(seen, set(expected))
 
     def test_progressive_frame_keeps_its_slot_and_adapts_without_feedback(self):
         runs = self.runs((5, 10), True, SILENT, (REFINE,))
