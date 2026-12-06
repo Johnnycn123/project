@@ -169,6 +169,67 @@ class ReviewCounterexampleTests(unittest.TestCase):
         self.assertEqual(variant["ledger"]["feedback"], 1)
 
 
+def json_paths(value, prefix=()):
+    yield prefix
+    if isinstance(value, dict):
+        for key, item in value.items():
+            yield from json_paths(item, prefix + (key,))
+    elif isinstance(value, list):
+        for index, item in enumerate(value):
+            yield from json_paths(item, prefix + (index,))
+
+
+def substituted(document, path, value):
+    if not path:
+        return value
+    clone = json.loads(json.dumps(document))
+    target = clone
+    for step in path[:-1]:
+        target = target[step]
+    target[path[-1]] = value
+    return clone
+
+
+class InputDiagnosticsTests(unittest.TestCase):
+    UNKNOWN = "expected an input whose experiment is channel_trace or paid_feedback"
+
+    def test_experiment_values_of_any_json_type_get_the_unknown_experiment_diagnostic(self):
+        for value in ("other", [], {}, None, 1):
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, f"^{self.UNKNOWN}$"):
+                replay_record(json.dumps({"experiment": value}).encode())
+        with tempfile.TemporaryDirectory() as folder:
+            for name, value in (("list", []), ("object", {})):
+                path = Path(folder) / f"{name}.json"
+                path.write_text(json.dumps({"experiment": value}), encoding="utf-8")
+                status, shown, error = call(path)
+                with self.subTest(value=value):
+                    self.assertEqual((status, shown), (2, ""))
+                    self.assertTrue(error.rstrip().endswith(self.UNKNOWN), error)
+            result = replay(Path(folder) / "list.json", cwd=folder)
+            self.assertEqual(result.returncode, 2)
+            self.assertNotIn(b"Traceback", result.stderr)
+
+    def test_every_json_value_in_every_input_position_is_replayed_or_diagnosed(self):
+        # Any decodable input either replays or raises the ValueError that the command reports with
+        # exit status 2; no other exception may escape the input checks.
+        substitutes = (None, True, 0, -1, 1.5, "x", "", [], {}, [[]], [{}], {"a": 1})
+        outcomes = {"replayed": 0, "diagnosed": 0}
+        for case in (TRACE, FEEDBACK):
+            document = json.loads(case.read_bytes())
+            for path in list(json_paths(document)):
+                for value in substitutes:
+                    raw = json.dumps(substituted(document, path, value)).encode()
+                    try:
+                        replay_record(raw)
+                        outcomes["replayed"] += 1
+                    except ValueError:
+                        outcomes["diagnosed"] += 1
+                    except Exception as error:
+                        self.fail(f"{case.name} {list(path)} = {value!r}: {type(error).__name__}: {error}")
+        self.assertGreater(outcomes["replayed"], 0)
+        self.assertGreater(outcomes["diagnosed"], 1000)
+
+
 class InputValidationTests(unittest.TestCase):
     def test_example_inputs_load_as_the_specified_configurations(self):
         self.assertEqual(load_paid_feedback(FEEDBACK.read_bytes()), STANDARD)
@@ -207,6 +268,11 @@ class InputValidationTests(unittest.TestCase):
             replay_record(FEEDBACK.read_bytes().replace(b'"horizon_us": 12', b'"horizon_us": 12, "horizon_us": 13'))
         with self.assertRaisesRegex(ValueError, r"^variants\[0\]\.insert\[0\]: the content needs 2 symbols"):
             replay_record(json.dumps(empty_bit).encode())
+        for end in ("8", None, [8]):
+            with self.subTest(end=end), self.assertRaisesRegex(ValueError, "^observation_end_us must be"):
+                replay_record(json.dumps({**trace, "observation_end_us": end}).encode())
+        with self.assertRaisesRegex(ValueError, "^sensor: receiver must be a nonempty string"):
+            replay_record(json.dumps({**feedback, "sensor": {**feedback["sensor"], "receiver": ["follower"]}}).encode())
         with tempfile.TemporaryDirectory() as folder:
             invalid, output = Path(folder) / "bad.json", Path(folder) / "record.json"
             invalid.write_text(json.dumps({**feedback, "horizon_us": 1}), encoding="utf-8")
