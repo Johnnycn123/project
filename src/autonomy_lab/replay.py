@@ -42,9 +42,17 @@ def _names(data: object, where: str) -> tuple[str, ...]:
     return tuple(data)
 
 
+def _located(where: str, build):
+    """Build a model object and name the input section in any validation error."""
+    try:
+        return build()
+    except ValueError as error:
+        raise ValueError(f"{where}: {error}") from None
+
+
 def _physical(data: object) -> Physical:
     fields = _fields(data, "physical", {"rate_bits_per_us", "overhead_us"})
-    return Physical(fields["rate_bits_per_us"], fields["overhead_us"])
+    return _located("physical", lambda: Physical(fields["rate_bits_per_us"], fields["overhead_us"]))
 
 
 def _frame(data: object, where: str) -> Frame:
@@ -98,36 +106,35 @@ def load_channel_trace(raw: bytes):
 def load_paid_feedback(raw: bytes) -> Scenario:
     fields = _header(read_json(raw), "paid_feedback",
                      {"physical", "states", "broadcast", "sensor", "estimation", "calendars", "horizon_us"})
+    physical = _physical(fields["physical"])
     states = []
     for i, state in enumerate(_list(fields["states"], "states")):
         where = f"states[{i}]"
         entry = _fields(state, where, {"name", "probability", "refinement_cost", "background"})
         background = tuple(_frame(frame, f"{where}.background[{j}]")
                            for j, frame in enumerate(_list(entry["background"], f"{where}.background")))
-        states.append(HiddenState(entry["name"], rational(entry["probability"], f"{where}.probability"),
-                                  background, rational(entry["refinement_cost"], f"{where}.refinement_cost")))
+        probability = rational(entry["probability"], f"{where}.probability")
+        cost = rational(entry["refinement_cost"], f"{where}.refinement_cost")
+        states.append(_located(where, lambda: HiddenState(entry["name"], probability, background, cost)))
     broadcast = _fields(fields["broadcast"], "broadcast", {"id", "source", "receivers", "ready_us", "header_bytes",
                                                            "payload_bytes", "filler_symbol"})
+    receivers = _names(broadcast["receivers"], "broadcast.receivers")
+    broadcast = _located("broadcast", lambda: Broadcast(
+        broadcast["id"], broadcast["source"], receivers, broadcast["ready_us"], broadcast["header_bytes"],
+        broadcast["payload_bytes"], broadcast["filler_symbol"]))
     sensor = _fields(fields["sensor"], "sensor", {"node", "receiver", "frame_id", "header_bytes", "payload_bytes",
                                                   "decision_us", "fast_ready_us", "precise_ready_us"})
+    sensor = _located("sensor", lambda: Sensor(**sensor))
     estimation = _fields(fields["estimation"], "estimation",
                          {"prior_variance", "fast_variance", "precise_variance", "tick_weights"})
     weights = tuple(rational(weight, "estimation.tick_weights")
                     for weight in _list(estimation["tick_weights"], "estimation.tick_weights"))
+    variances = [rational(estimation[name], f"estimation.{name}")
+                 for name in ("prior_variance", "fast_variance", "precise_variance")]
+    estimation = _located("estimation", lambda: Estimation(*variances, weights))
     calendars = tuple(tuple(_list(calendar, "calendars[]")) for calendar in _list(fields["calendars"], "calendars"))
-    return Scenario(
-        _physical(fields["physical"]),
-        tuple(states),
-        Broadcast(broadcast["id"], broadcast["source"], _names(broadcast["receivers"], "broadcast.receivers"),
-                  broadcast["ready_us"], broadcast["header_bytes"], broadcast["payload_bytes"],
-                  broadcast["filler_symbol"]),
-        Sensor(**{name: sensor[name] for name in ("node", "receiver", "frame_id", "header_bytes", "payload_bytes",
-                                                   "decision_us", "fast_ready_us", "precise_ready_us")}),
-        Estimation(*(rational(estimation[name], f"estimation.{name}")
-                     for name in ("prior_variance", "fast_variance", "precise_variance")), weights),
-        calendars,
-        fields["horizon_us"],
-    )
+    return _located("input", lambda: Scenario(physical, tuple(states), broadcast, sensor, estimation, calendars,
+                                              fields["horizon_us"]))
 
 
 def _value(value: object) -> object:

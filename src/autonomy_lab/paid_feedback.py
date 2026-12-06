@@ -5,7 +5,8 @@ Every value here comes from executing the scenario on :mod:`autonomy_lab.channel
 * Each hidden state carries its own background frames, registered at their ready times. A cell that
   broadcasts submits its frame before any background frame, so the broadcast wins ties at its fixed
   opportunity, and sends it in every state. The uninformative broadcast carries a constant of the
-  same length; the informative one carries the arbiter's queue bit, composed when it starts.
+  same length; the informative one carries the arbiter's queue bit, composed when it starts. The bit
+  travels in the payload, so a broadcast must have at least one payload byte.
 * The sensing node decides once, in the DECIDE phase of ``decision_us``, by passing its own inbox
   view to a policy. The channel hands it nothing but addressed protocol frames, so only a delivered
   broadcast can separate the states.
@@ -84,7 +85,9 @@ class Broadcast:
     filler_symbol: int
 
     def __post_init__(self) -> None:
-        self.frame(Protocol.UNINFORMATIVE)
+        # Both payloads share one length, and the queue bit needs a payload byte to travel in.
+        for protocol in (Protocol.UNINFORMATIVE, Protocol.QUEUE_BIT):
+            self.frame(protocol)
 
     def frame(self, protocol: Protocol) -> Frame | None:
         protocol = Protocol(protocol)
