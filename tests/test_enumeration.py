@@ -104,8 +104,8 @@ class PolicyEnumerationTests(unittest.TestCase):
                                  for views in (NO_ADVANCE_FEEDBACK, FREE_CURRENT_QUEUE)]
                     self.assertEqual(tuple(len(solution.policies) for solution in solutions), counts)
                     for solution in solutions:
-                        tables = [entry.policy.actions for entry in solution.policies]
-                        self.assertEqual(len(set(tables)), len(tables))
+                        maps = [entry.policy.actions for entry in solution.policies]
+                        self.assertEqual(len(set(maps)), len(maps))
 
     def test_standard_input_reproduces_the_hand_values(self):
         found = {}
@@ -191,7 +191,9 @@ class BoundaryTests(unittest.TestCase):
             with self.subTest(p=problem.early_probability, progressive=progressive):
                 self.assertEqual((blind.optimal_loss, full.optimal_loss), (value, value))
                 self.assertEqual((tables(blind), tables(full)), (blind_best, full_best))
-                self.assertTrue(all(len(entry.outcomes) == 2 for entry in full.policies))
+                # Optimal maps price the impossible branch differently; it carries zero weight.
+                impossible = 0 if problem.early_probability == 0 else 1
+                self.assertGreater(len({entry.outcomes[impossible].loss for entry in full.optimal}), 1)
 
     def test_homogeneous_results_remove_the_flip(self):
         same = replace(STANDARD, precise_variance=STANDARD.fast_variance)
