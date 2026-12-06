@@ -1,0 +1,25 @@
+# Python interpreter, environments and build products
+__pycache__/
+*.py[cod]
+.venv/
+/build/
+/dist/
+*.egg-info/
+
+# Local test and analysis caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# Local settings and operating system metadata
+.env
+.env.local
+.claude/settings.local.json
+.DS_Store
+Thumbs.db
+
+# Generated experiment runs. Keep reproducible inputs and fixtures in Git.
+/runs/
