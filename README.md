@@ -4,16 +4,19 @@
 
 ## 从本地运行
 
-在仓库根目录使用 Python 3.10 或更高版本。以下两个入口只使用标准库，可离线运行。
+在仓库根目录使用 Python 3.10 或更高版本。以下入口只使用标准库，可离线运行。
 
 ```sh
 python -B tools/verify.py
 python -B tools/run_reference.py examples/two_tick.json
+python -B tools/run_replay.py examples/paid_feedback.json --summary
 ```
 
 第二条命令输出可审查的 JSON。示例中，两拍互斥感知的最优期望损失由无提前反馈的 `5/4` 降到免费知道当前队列时的 `9/8`。允许零额外代价的同帧精化后，两者均为 `9/8`。这是一组有明确假设的解析参考值，车组闭环表现仍待实验。参数与推导见[两拍输入](examples/two_tick.json)和[研究计划第三节](分布式自主系统研究计划.md)。
 
 需要留存记录时，运行 `python -B tools/run_reference.py examples/two_tick.json --output runs/two_tick.json`。记录含原始输入和包源码的 SHA-256、Python 版本、操作系统及全部损失。相同内容可以安全重试，已有的不同记录会触发错误。换参数或执行环境时使用另一个输出名。Windows 使用同目录重命名发布记录，POSIX 系统使用硬链接，也可直接从标准输出读取 JSON。
+
+第三条命令在共享信道的虚拟时钟上重放付费反馈实验，列出两个控制日历下静默、等长无信息广播和真实队列位三种协议的最优期望损失，以及广播代价、内容收益与净差。去掉 `--summary` 输出完整记录，`--output` 的发布规则同上。记录中每次运行都有编号，例如用 `--run 5-8/exclusive/uninformative/fast/late` 查看该次运行的发送区间、合法动作与控制拍损失。`examples/channel_ab.json` 重放固定帧的信道手算轨迹。设定与结论见[任务书](docs/work/NET-001.md)。
 
 ## 继续开发
 
