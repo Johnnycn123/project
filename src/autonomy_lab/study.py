@@ -30,7 +30,7 @@ import time
 from dataclasses import asdict, replace
 from pathlib import Path
 
-from . import calibration, stats
+from . import calibration, stats, svgplot
 from .enumeration import Action
 from .fleet import FleetConfig, Method, Policy, Traffic, make_scenario, run_episode
 
@@ -495,6 +495,44 @@ def command_validate_image(args: argparse.Namespace) -> int:
     return 0
 
 
+def trace_window(traces: dict, group: int = 0) -> dict:
+    """Pick the window where the two arms' deliveries for one group differ most, and extract it.
+
+    The first arm is the reference. The chosen frame is the one whose delivery the second arm makes
+    latest relative to the first; the window runs from its sample to two control ticks after both
+    deliveries, so the extract follows that frame from the image to the control that used it.
+    """
+    (first, a), (second, b) = list(traces.items())[:2]
+    frames_a = {r["frame"]: r for r in a["trace"]["rows"] if "frame" in r and r["group"] == group}
+    frames_b = {r["frame"]: r for r in b["trace"]["rows"] if "frame" in r and r["group"] == group}
+    best, gap = None, None
+    for frame, row in frames_a.items():
+        other = frames_b.get(frame)
+        if row["delivered"] and other and other["delivered"]:
+            difference = other["delivered"][0] - row["delivered"][0]
+            if gap is None or difference > gap:
+                best, gap = frame, difference
+    row_a, row_b = frames_a[best], frames_b[best]
+    period = BASE.period_us
+    start = row_a["sample_us"] - period // 2
+    end = max(row_a["delivered"][0], row_b["delivered"][0]) + 2 * period
+    extract = {"group": group, "frame": best, "delivery_gap_us": gap, "window_us": [start, end], "arms": {}}
+    for arm, data in ((first, a), (second, b)):
+        trace = data["trace"]
+        extract["arms"][arm] = {
+            "cost": data["cost"],
+            "frames": [f for f in trace["frames"] if f["start_us"] is not None and f["start_us"] < end
+                       and (f["end_us"] or end) > start],
+            "sensing_frames": [r for r in trace["rows"] if "frame" in r and r["group"] == group
+                               and start <= r["sample_us"] <= end],
+            "control": [r for r in trace["rows"] if "tick" in r and r["group"] == group
+                        and start - period <= r["t_us"] <= end + period],
+            "transactions": [t for t in trace["transactions"] if t["station"] == f"leader{group}"
+                             and t["request_ready_us"] is not None and start - period <= t["request_ready_us"] <= end],
+        }
+    return extract
+
+
 def command_trace(args: argparse.Namespace) -> int:
     protocol = read_json(Path(args.protocol))
     profile = calibration.ServiceProfile(read_json(PROFILE_PATH))
@@ -506,9 +544,166 @@ def command_trace(args: argparse.Namespace) -> int:
                              trace=True)
         traces[arm] = {"cost": result.cost, "group_costs": list(result.group_costs), "counts": result.counts,
                        "trace": result.trace}
-    write_json(Path(args.out), {"condition": args.condition, "namespace": args.namespace, "episode": args.episode,
-                                "arms": traces})
-    print({arm: round(t["cost"], 4) for arm, t in traces.items()})
+    header = {"condition": args.condition, "namespace": args.namespace, "episode": args.episode,
+              "protocol_sha256": sha256_file(Path(args.protocol))}
+    write_json(Path(args.full_out), {**header, "arms": traces})
+    write_json(Path(args.out), {**header, **trace_window(traces, args.group)})
+    print({arm: round(t["cost"], 4) for arm, t in traces.items()}, "->", args.out)
+    return 0
+
+
+CATEGORY = {"sensing data": 0, "background data": 1, "feedback": 2, "request, grant, ack": 3}
+
+
+def _category(frame: dict) -> int:
+    if frame["kind"] == "data":
+        return CATEGORY["sensing data" if frame["source"].startswith("leader") else "background data"]
+    return CATEGORY["feedback" if frame["kind"] == "feedback" else "request, grant, ack"]
+
+
+def trace_figure(extract: dict, title: str) -> str:
+    start, end = extract["window_us"]
+    lanes, markers, line_series = [], [], []
+    arms = list(extract["arms"])
+    for series, arm in enumerate(arms):
+        data = extract["arms"][arm]
+        spans = []
+        for frame in data["frames"]:
+            tip = (f"{arm}: {frame['id']} ({frame['kind']} from {frame['source']}) "
+                   f"{frame['start_us']}-{frame['end_us']} us"
+                   + (f", symbol {frame['wire_symbol']}" if frame["wire_symbol"] is not None else "")
+                   + (f", {frame['path']} estimate" if frame["path"] else ""))
+            spans.append({"start": frame["start_us"], "end": frame["end_us"] or end, "series": _category(frame),
+                          "tip": tip})
+        lanes.append({"label": f"channel, {arm}", "spans": spans})
+        lane = len(lanes) - 1
+        for row in data["sensing_frames"]:
+            if row["frame"] != extract["frame"]:
+                continue
+            markers.append({"t": row["sample_us"], "lane": lane, "label": "sample",
+                            "tip": f"{arm}: leader {extract['group']} samples frame {row['frame']} ({row['action']})"})
+            for at, path in row["published"]:
+                markers.append({"t": at, "lane": lane, "label": path,
+                                "tip": f"{arm}: {path} result of frame {row['frame']} ready at {at} us"})
+            if row["delivered"]:
+                markers.append({"t": row["delivered"][0], "lane": lane, "label": "delivered",
+                                "tip": f"{arm}: follower receives frame {row['frame']} at {row['delivered'][0]} us"})
+        line_series.append({"name": f"gap error, {arm}", "series": series,
+                            "points": [(r["t_us"], r["e_p"]) for r in data["control"]]})
+    ticks = sorted({r["t_us"] for data in extract["arms"].values() for r in data["control"]})
+    subtitle = (f"Group {extract['group']}, frame {extract['frame']}: delivered {extract['delivery_gap_us']} us later "
+                f"in {arms[1]} than in {arms[0]}; vertical hairlines are control ticks")
+    return svgplot.timeline(lanes, title=title, subtitle=subtitle, start_us=start, end_us=end, ticks_us=ticks,
+                            categories=[(v, k) for k, v in CATEGORY.items()], markers=markers,
+                            line_panel={"y_label": "Follower gap error e_p (mm) at each control tick",
+                                        "series": line_series})
+
+
+CONTRAST_ROWS = (
+    ("V_exclusive", "V, exclusive: silent - quantized", 0),
+    ("V_progressive", "V, progressive: silent - quantized", 0),
+    ("interaction", "I = V exclusive - V progressive", 0),
+    ("broadcast_cost_exclusive", "filler cost: filler - silent", 1),
+    ("content_gain_exclusive", "content: filler - quantized", 1),
+    ("free_queue_value_exclusive", "free queue: silent - oracle", 1),
+    ("refinement_effect_silent", "refinement: r0 - r1 silent", 1),
+)
+
+
+def contrast_figure(results: dict) -> str:
+    panels = []
+    for condition, entry in results["conditions"].items():
+        rows = []
+        for key, label, series in CONTRAST_ROWS:
+            c = entry["contrasts"][key]
+            rows.append({"label": label, "mean": c["mean"], "low": c["low"], "high": c["high"], "series": series,
+                         "tip": f"{condition}, {label}: {c['mean']:+.4f} [{c['low']:+.4f}, {c['high']:+.4f}], "
+                                f"n = {c['n']}"})
+        panels.append({"title": f"{condition} ({entry['episodes']} episodes)", "rows": rows})
+    return svgplot.interval_panels(
+        panels, title="Paired differences in closed-loop cost J on held-out episodes",
+        subtitle=f"Mean and 95% t interval per condition; positive favours the second arm; band: within "
+                 f"\u00b1delta_J = {results['delta_J']}",
+        x_label="difference in J", band=results["delta_J"],
+        legend=[(0, "primary contrasts"), (1, "controls and references")])
+
+
+def cost_figure(results: dict) -> str:
+    panels = []
+    labels = {"r0_silent": "exclusive, silent", "r0_quantized": "exclusive, quantized feedback",
+              "r1_silent": "progressive, silent", "r1_quantized": "progressive, quantized feedback"}
+    for condition, entry in results["conditions"].items():
+        rows = []
+        for arm, label in labels.items():
+            a = entry["arms"][arm]
+            rows.append({"label": label, "mean": a["mean"], "low": a["low"], "high": a["high"],
+                         "series": 0 if arm.startswith("r0") else 1,
+                         "tip": f"{condition}, {label}: J = {a['mean']:.4f} [{a['low']:.4f}, {a['high']:.4f}]"})
+        panels.append({"title": condition, "rows": rows})
+    return svgplot.interval_panels(
+        panels, title="Closed-loop cost J of the four primary cells",
+        subtitle="Mean and 95% t interval over held-out episodes; lower is better",
+        x_label="J (tolerance-normalised)", legend=[(0, "exclusive paths"), (1, "progressive refinement allowed")])
+
+
+def command_figures(args: argparse.Namespace) -> int:
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    results = read_json(Path(args.results))
+    (out / "contrasts.svg").write_text(contrast_figure(results), encoding="utf-8", newline="\n")
+    (out / "costs.svg").write_text(cost_figure(results), encoding="utf-8", newline="\n")
+    if args.trace and Path(args.trace).exists():
+        extract = read_json(Path(args.trace))
+        title = f"Event trace: {extract['condition']} episode {extract['episode']}"
+        (out / "trace.svg").write_text(trace_figure(extract, title), encoding="utf-8", newline="\n")
+    print(f"figures -> {out}")
+    return 0
+
+
+def _run_scaled(task: tuple) -> dict:
+    condition, scale, episode, method = task
+    config = replace(config_for(condition), cpu_scale=scale)
+    scenario = make_scenario(config, "calibration", f"sweep-{condition}", episode)
+    result = run_episode(config, scenario, method_from_dict(method), _PROFILE)
+    return {"scale": scale, "episode": episode, "arm": method["name"], "policy": method["policy"],
+            "cost": result.cost, "counts": result.counts}
+
+
+def command_sweep(args: argparse.Namespace) -> int:
+    """Exploratory, outside the frozen protocol: how much would free, perfect queue knowledge be worth
+    if every sensing path were slower by a factor? Calibration namespace only."""
+    fixed = {action: Method(f"always_{action.value}", True, "silent", Policy("fixed", low=action))
+             for action in (Action.FAST, Action.PRECISE, Action.PROGRESSIVE)}
+    families = {"exclusive": "r0_oracle", "progressive": "r1_oracle"}
+    tasks = []
+    for scale in args.scales:
+        for episode in range(args.episodes):
+            methods = list(fixed.values()) + candidates("r0_oracle") + candidates("r1_oracle")
+            tasks.extend((args.condition, scale, episode, method.describe()) for method in methods)
+    context = multiprocessing.get_context("spawn")
+    with context.Pool(args.workers, initializer=_init, initargs=(str(PROFILE_PATH),)) as pool:
+        records = pool.map(_run_scaled, tasks, chunksize=4)
+    summary = {}
+    for scale in args.scales:
+        rows = sorted((r for r in records if r["scale"] == scale), key=lambda r: r["episode"])
+        costs = lambda arm, threshold=None: [r["cost"] for r in rows if r["arm"] == arm and (
+            threshold is None or r["policy"]["threshold"] == threshold)]
+        always = {f"always_{a.value}": costs(f"always_{a.value}") for a in fixed}
+        entry = {"always": {name: sum(c) / len(c) for name, c in always.items()}}
+        for mode, family in families.items():
+            allowed = ["always_fast", "always_precise"] + (["always_progressive"] if mode == "progressive" else [])
+            best_fixed = min(allowed, key=lambda name: sum(always[name]))
+            oracle = {t: costs(family, t) for t in HISTORY_THRESHOLDS}
+            best = min(oracle, key=lambda t: (sum(oracle[t]), t))
+            entry[mode] = {"best_fixed": best_fixed, "best_oracle_threshold_us": best,
+                           "free_queue_value": stats.paired(always[best_fixed], oracle[best]).as_dict()}
+        summary[str(scale)] = entry
+    write_json(Path(args.out), {"exploratory": True, "condition": args.condition, "episodes": args.episodes,
+                                "namespace": "calibration", "summary": summary})
+    for scale, entry in summary.items():
+        print(scale, {k: round(v, 4) for k, v in entry["always"].items()},
+              {mode: (entry[mode]["best_fixed"], entry[mode]["best_oracle_threshold_us"],
+                      round(entry[mode]["free_queue_value"]["mean"], 4)) for mode in families})
     return 0
 
 
@@ -583,8 +778,22 @@ def main(argv: list[str] | None = None) -> int:
     trace.add_argument("--episode", type=int, default=0)
     trace.add_argument("--namespace", default="heldout")
     trace.add_argument("--arms", nargs="+", default=["r1_silent", "r1_quantized"])
+    trace.add_argument("--group", type=int, default=0)
     trace.add_argument("--out", default=str(STUDY_DIR / "trace" / "trace.json"))
+    trace.add_argument("--full-out", default=str(Path("runs") / "study_001" / "trace_full.json"))
     trace.set_defaults(run=command_trace)
+    sweep = commands.add_parser("sweep", help="exploratory: value of free queue knowledge under slower paths")
+    sweep.add_argument("--condition", default="poisson")
+    sweep.add_argument("--scales", nargs="+", type=float, default=[1.0, 4.0, 8.0, 16.0, 32.0])
+    sweep.add_argument("--episodes", type=int, default=4)
+    sweep.add_argument("--out", default=str(STUDY_DIR / "exploration" / "cpu_scale_sweep.json"))
+    add_workers(sweep)
+    sweep.set_defaults(run=command_sweep)
+    figures = commands.add_parser("figures", help="draw the report figures from results and the trace extract")
+    figures.add_argument("--results", default=str(STUDY_DIR / "results.json"))
+    figures.add_argument("--trace", default=str(STUDY_DIR / "trace" / "trace.json"))
+    figures.add_argument("--out", default=str(Path("docs") / "reports" / "figures"))
+    figures.set_defaults(run=command_figures)
     args = parser.parse_args(argv)
     try:
         return args.run(args)
