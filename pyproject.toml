@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "resource-aware-autonomy-lab"
+version = "0.1.0"
+description = "Local research infrastructure for queue feedback and progressive perception"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.scripts]
+autonomy-reference = "autonomy_lab.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["autonomy_lab*"]
