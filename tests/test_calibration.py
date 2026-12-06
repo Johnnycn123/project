@@ -61,12 +61,16 @@ class CampaignTests(unittest.TestCase):
         for path in v.PATHS:
             self.assertEqual(service.service_us[path], max(1, math.ceil(record[path]["ns"] / 1000)))
             self.assertEqual(service.error_mm[path], record[path]["error_mm"])
-            self.assertEqual(service.failed[path], record[path]["gross"])
+            self.assertEqual(service.ok[path], record[path]["ok"])
         self.assertEqual(profile.draw("normal", 0.5), service)
         self.assertEqual(profile.draw("normal", 0.999).record, [r for r in self.first["records"]
                                                                if r["bin"] == "normal"][2]["frame"])
         with self.assertRaises(ValueError):
             c.ServiceProfile({"kind": "other"})
+        good = [r["precise"]["error_mm"] for r in self.first["records"] if not r["precise"]["gross"]]
+        self.assertAlmostEqual(profile.error_variance("precise"), sum(e * e for e in good) / len(good))
+        self.assertEqual(profile.median_service_us("fast"), sorted(
+            max(1, math.ceil(r["fast"]["ns"] / 1000)) for r in self.first["records"])[3])
 
 
 class DistributionTests(unittest.TestCase):
