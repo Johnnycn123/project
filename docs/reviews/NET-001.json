@@ -1,0 +1,32 @@
+{
+  "task": "NET-001",
+  "reviewer": "Codex",
+  "verdict": "accepted",
+  "revision": "556eb404fd0c2950ec4c3480d5158cf0ec24225e",
+  "pull_request": "https://github.com/Johnnycn123/project/pull/5",
+  "decision": "docs/decisions/0004-wire-payload.md",
+  "scope": "单帧、两态、两拍，固定反馈机会及确定性策略枚举。证据为虚拟时钟上的事件重放。",
+  "checks": [
+    {
+      "command": "python -B tools/verify.py",
+      "outcome": "Windows、Python 3.10.5，干净被审工作树通过 107 项检查。相同实现提交的 Ubuntu/Python 3.10 与 Windows/Python 3.14 CI 均通过。",
+      "url": "https://github.com/Johnnycn123/project/actions/runs/47696026343"
+    },
+    {
+      "command": "python -B tools/run_replay.py examples/channel_ab.json --summary",
+      "outcome": "带反馈时 F、A、B 占用 [0,2)、[2,5)、[5,8)，第 4 微秒 A 尚未到。静默时 A 在第 4 微秒到达。[0,8) 内两格数据占用均为 6 微秒，反馈占用分别为 2 和 0。相同长度的常量帧复现反馈格的时序。"
+    },
+    {
+      "command": "python -B tools/run_replay.py examples/paid_feedback.json --summary",
+      "outcome": "强制发送相对静默的净收益按互斥、渐进顺序，在 (5,8) 为 −1/4、−3/8，在 (5,10) 为 1/8、0。可关闭反馈时两个日历的交互差分别为 0 和 1/8。"
+    },
+    {
+      "command": "$env:PYTHONPATH = 'src;tests'\npython -B -m unittest -q test_channel.WirePayloadTests test_replay.SecondReviewTests test_replay.ReviewCounterexampleTests",
+      "outcome": "9 项针对性回归通过。另独立改变任务书 ACK 反例的载荷与标签，详见下项。队列中预设值换为 0、1、255 后空载荷均在第 7 微秒交付 0，线上开始事件也记 0。1 字节可传 255、拒绝 256，2 字节可传 256。通用空数据帧占用 1 微秒、交付内容为空。(5,9) 合法感知输入净收益 −1/4，归零感知或队列位载荷均在 CLI 以退出码 2 拒绝。"
+    },
+    {
+      "command": "python -B tools/run_replay.py <case.json>",
+      "outcome": "从 examples/paid_feedback.json 构造任务书第二次交付审查中的 (5,10) 双态 ACK 对照。早态预设固定为 7，晚态分别取 7、8、255。三组空载荷均于第 1 微秒交付 0，静默互斥格只有一个信息集、损失 5/4。正对照仅把两态 ACK 改为 1 字节，均在第 2 微秒到达。7/7 仍为 5/4，7/8 和 7/255 均产生两个信息集、损失 9/8。独立复核通过 replay_record 调用同一输入入口。"
+    }
+  ]
+}
