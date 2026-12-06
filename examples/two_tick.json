@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "parameters": {
+    "early_probability": "1/2",
+    "prior_variance": "1",
+    "fast_variance": "1/2",
+    "precise_variance": "1/4",
+    "first_weight": "1",
+    "second_weight": "1",
+    "early_refinement_cost": "0",
+    "late_refinement_cost": "0"
+  }
+}
