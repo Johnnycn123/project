@@ -319,6 +319,115 @@ def git(*arguments: str) -> str:
     return subprocess.run(["git", *arguments], capture_output=True, text=True, check=True).stdout.strip()
 
 
+def _describe_method(method: dict) -> str:
+    policy = method["policy"]
+    if policy["kind"] == "history":
+        rule = ("always precise" if policy["threshold"] <= 0 else f"{policy['low']} unless the smoothed grant delay "
+                f"reaches {policy['threshold']} us" if policy["threshold"] < NEVER else f"always {policy['low']}")
+    elif policy["kind"] == "quantized":
+        rule = (f"code thresholds {method['thresholds_us']} us; precise when the symbol is at least "
+                f"{policy['threshold']:g}, else {policy['low']}")
+    elif policy["kind"] == "coder":
+        margin = method["margin_us"]
+        rule = ("follow the recommendation; always precise" if margin <= -NEVER else
+                f"follow the recommendation, margin {margin} us" if margin < NEVER else
+                f"follow the recommendation; never precise")
+    elif policy["kind"] == "oracle":
+        rule = ("always precise" if policy["threshold"] <= 0 else f"{policy['low']} unless the true queue reaches "
+                f"{policy['threshold']} us" if policy["threshold"] < NEVER else f"always {policy['low']}")
+    else:
+        rule = f"always {policy['low']}"
+    return rule + "; dark images always precise"
+
+
+def protocol_markdown(protocol: dict, path: str) -> str:
+    """A readable rendering of protocol.json, generated from the same data."""
+    lines = [
+        "# STUDY-001 冻结协议",
+        "",
+        f"本文件由 `tools/run_study.py freeze` 从 [`{path}`](../../{path}) 生成，二者内容一致。冻结时间 "
+        f"{protocol['frozen_at_utc']}。提交本文件和配置后才运行留出回合，留出清单记录冻结提交。",
+        "",
+        "## 问题与主比较",
+        "",
+        "多组引导车与跟随车共享一条半双工信道。比较在相同外生场景下，允许付费的队列反馈与否、允许同帧渐进精化与否，"
+        "对闭环代价 J 的影响。主比较的反馈设计为两比特的已登记剩余空口时间量化码；对照为等长、同机会的无信息帧，"
+        "以及同字母表、同机会、同调参预算的任务代价编码。免费全队列臂只作参考，是唯一读取队列的臂。",
+        "",
+        "| 对照 | 定义（回合级配对差，正值有利于后者） |",
+        "| --- | --- |",
+        "| V（互斥） | J(r0 静默) − J(r0 量化反馈) |",
+        "| V（渐进） | J(r1 静默) − J(r1 量化反馈) |",
+        "| 交互差 I | V（互斥） − V（渐进） |",
+        "| 广播代价 | J(无信息帧) − J(静默) |",
+        "| 内容收益 | J(无信息帧) − J(量化反馈) |",
+        "| 任务编码对量化 | J(任务编码) − J(量化反馈) |",
+        "| 免费队列价值 | J(静默) − J(免费全队列) |",
+        "",
+        "## 主指标与判读",
+        "",
+        f"每拍代价为 (e_p/{protocol['metric']['tol_position_mm']:g} mm)² + (e_v/{protocol['metric']['tol_speed_mm_s']:g} mm/s)² "
+        f"+ (u/{protocol['metric']['control_ref_mm_s2']:g} mm/s²)²，对各组和预热 {protocol['metric']['warmup_ticks']} 拍之后的"
+        f"控制拍取平均。最小有意义差异 δ_J = {protocol['metric']['delta_J']}：{protocol['metric']['delta_J_basis']}",
+        "",
+        f"区间：{protocol['interval']}。每个工况 {protocol['episodes_per_condition']} 个独立留出回合，依据："
+        f"{protocol['episodes_basis']}。判读：区间下界高于 δ_J 为有意义收益，上界低于 −δ_J 为有意义损失，"
+        "整段落在 ±δ_J 内为等效，其余按方向记为不足 δ_J 或未定。",
+        "",
+        f"失败口径：组失败指{protocol['failures']['group_failure']}；回合失败指{protocol['failures']['episode_failure']}；"
+        f"超时：{protocol['failures']['timeout']}。",
+        "",
+        "## 工况",
+        "",
+        "| 工况 | 背景业务 | 负载 | 计算耗时倍数 |",
+        "| --- | --- | ---: | ---: |",
+    ]
+    for name, spec in protocol["conditions"].items():
+        lines.append(f"| {name} | {spec['traffic']['kind']} | {spec['traffic']['load']} | {spec.get('cpu_scale', 1.0):g} |")
+    base = protocol["base_config"]
+    lines += [
+        "",
+        f"共同设定：{base['groups']} 组，控制周期 {base['period_us']} µs，每回合 {base['ticks']} 拍；信道 "
+        f"{base['rate_bits_per_us']} bit/µs，每帧固定开销 {base['overhead_us']} µs，头部 {base['header_bytes']} 字节；"
+        f"引导车速度 {base['speed_mm_s']:g} mm/s，跟随间距 {base['gap_mm']:g} mm，加速度扰动 {base['disturbance_mm_s2']:g} mm/s²"
+        f"（逐拍相关系数 {base['disturbance_rho']}）。慢 CPU 工况按倍数放大实测服务时间，属灵敏度检验，不是本机测量。",
+        "",
+        "## 各臂冻结的设定",
+        "",
+        "| 工况 | 臂 | 冻结的规则 |",
+        "| --- | --- | --- |",
+    ]
+    for condition, arms in protocol["arms"].items():
+        for arm, method in arms.items():
+            lines.append(f"| {condition} | {arm} | {_describe_method(method)} |")
+    lines += [
+        "",
+        "可关闭反馈时各工况的设计期选择（依校准验证回合）：",
+        "",
+        "| 工况 | 互斥 | 渐进 |",
+        "| --- | --- | --- |",
+    ]
+    for condition, choice in protocol["primary"]["allowed_off"].items():
+        lines.append(f"| {condition} | {choice['exclusive']} | {choice['progressive']} |")
+    inputs, resources = protocol["inputs"], protocol["resources"]
+    lines += [
+        "",
+        "## 种子、输入与资源",
+        "",
+        f"命名空间：调参用 {protocol['namespaces']['tuning']}，验证用 {protocol['namespaces']['pilot']}，留出用 "
+        f"{protocol['namespaces']['heldout']}。种子派生：{protocol['seed_derivation']}。",
+        "",
+        f"输入指纹：服务轮廓版本 `{inputs['profile_version']}`，SHA-256 `{inputs['profile_sha256']}`；调参记录 "
+        f"`{inputs['tuning_sha256']}`；验证记录 `{inputs['pilot_sha256']}`。",
+        "",
+        f"本机资源：{resources['workers']} 个工作进程，内存上限 {resources['memory_limit_mb']} MB；验证阶段每臂每回合约 "
+        f"{resources['pilot_per_episode_arm_wall_s']:.2f} s，单进程峰值约 {resources['pilot_peak_worker_memory_mb']:.0f} MB。"
+        f"批量运行采用 {protocol['fidelity']['batch']} 保真度，验证用 {protocol['fidelity']['validation']}。",
+        "",
+    ]
+    return "\n".join(lines)
+
+
 def command_freeze(args: argparse.Namespace) -> int:
     tuning_path, pilot_path = Path(args.tuning), Path(args.pilot)
     tuning, pilot = read_json(tuning_path), read_json(pilot_path)
@@ -368,7 +477,10 @@ def command_freeze(args: argparse.Namespace) -> int:
         "fidelity": {"batch": "replay", "validation": "image fidelity on the first episodes of each condition"},
     }
     write_json(Path(args.out), protocol)
-    print(f"protocol with {protocol['episodes_per_condition']} episodes per condition -> {args.out}")
+    document = Path(args.document)
+    document.parent.mkdir(parents=True, exist_ok=True)
+    document.write_text(protocol_markdown(protocol, Path(args.out).as_posix()), encoding="utf-8", newline="\n")
+    print(f"protocol with {protocol['episodes_per_condition']} episodes per condition -> {args.out}, {document}")
     return 0
 
 
@@ -742,6 +854,7 @@ def main(argv: list[str] | None = None) -> int:
     freeze.add_argument("--cap", type=int, default=80)
     freeze.add_argument("--memory-limit-mb", type=int, default=4096)
     freeze.add_argument("--out", default=str(STUDY_DIR / "protocol.json"))
+    freeze.add_argument("--document", default=str(Path("docs") / "protocols" / "STUDY-001.md"))
     add_workers(freeze)
     freeze.set_defaults(run=command_freeze)
     heldout = commands.add_parser("heldout", help="run the frozen protocol on held-out episodes")
