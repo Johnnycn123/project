@@ -7,5 +7,6 @@
   "information": [],
   "kernel": [],
   "paid_feedback": ["channel", "enumeration", "information", "kernel"],
-  "reference": []
+  "reference": [],
+  "replay": ["channel", "experiment", "paid_feedback"]
 }
