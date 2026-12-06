@@ -3,17 +3,17 @@
   "research_plan": "分布式自主系统研究计划.md",
   "context": "docs/context.md",
   "architecture": "docs/architecture.md",
-  "decisions": ["docs/decisions/0001-foundation.md"],
-  "current_task": "REF-001",
+  "decisions": ["docs/decisions/0001-foundation.md", "docs/decisions/0002-two-tick-grants.md"],
+  "current_task": null,
   "tasks": [
     {
       "id": "REF-001",
       "spec": "docs/work/REF-001.md",
-      "status": "ready",
-      "prior_states": [],
+      "status": "accepted",
+      "prior_states": ["ready", "in_progress", "in_review"],
       "developer": "Claude",
       "reviewer": "Codex",
-      "review_record": null
+      "review_record": "docs/reviews/REF-001.json"
     }
   ]
 }
