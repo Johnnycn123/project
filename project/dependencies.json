@@ -10,5 +10,6 @@
   "paid_feedback": ["channel", "enumeration", "information", "kernel"],
   "reference": [],
   "replay": ["channel", "experiment", "paid_feedback"],
+  "study": ["calibration"],
   "vision": []
 }
