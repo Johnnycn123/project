@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "experiment": "channel_trace",
+  "physical": {"rate_bits_per_us": 8, "overhead_us": 0},
+  "frames": [
+    {"id": "A", "kind": "data", "source": "node_a", "receivers": ["receiver_a"],
+     "ready_us": 1, "header_bytes": 1, "payload_bytes": 2},
+    {"id": "B", "kind": "data", "source": "node_b", "receivers": ["receiver_b"],
+     "ready_us": 2, "header_bytes": 1, "payload_bytes": 2}
+  ],
+  "variants": [
+    {"name": "no_feedback", "insert": []},
+    {"name": "feedback", "insert": [
+      {"id": "F", "kind": "feedback", "source": "arbiter", "receivers": ["node_a", "node_b"],
+       "ready_us": 0, "header_bytes": 1, "payload_bytes": 1, "content": "queue_bit"}
+    ]},
+    {"name": "uninformative", "insert": [
+      {"id": "F", "kind": "feedback", "source": "arbiter", "receivers": ["node_a", "node_b"],
+       "ready_us": 0, "header_bytes": 1, "payload_bytes": 1, "content": 0}
+    ]}
+  ],
+  "control_ticks_us": [4, 8],
+  "observation_end_us": 8
+}
