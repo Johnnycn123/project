@@ -523,6 +523,7 @@ class _Leader:
     buffer: tuple | None = None
     held: tuple | None = None
     data_started: bool = False
+    sent_frame: int | None = None
     grant_delays: list = field(default_factory=list)
     feedback: tuple | None = None
     frames: dict = field(default_factory=dict)
@@ -623,23 +624,29 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
         message = (frame_id, path, vision.encode(path, frame_id, context["sample_us"],
                                                  vision.Estimate(path, result, 0), quality))
         context["published"].append((loop.now_us, path))
+        # Every result serves the leader's own estimate above. On the air, a frame goes at most once and
+        # never after a newer one: a result of the frame now or last on the air, or of an older frame,
+        # stays local, whether it comes before or after the acknowledgement.
+        if leader.sent_frame is not None and frame_id <= leader.sent_frame:
+            counts["refine_dropped" if frame_id == leader.sent_frame else "superseded"] += 1
+            return
         if leader.outstanding is None:
             send(leader, message)
             return
         if not leader.data_started:
-            same_frame = leader.buffer is not None and leader.buffer[0] == frame_id
-            if same_frame:
-                counts["refine_replaced"] += 1
-            else:
+            buffered = leader.buffer[0]
+            if frame_id < buffered:
                 counts["superseded"] += 1
+                return
+            counts["refine_replaced" if frame_id == buffered else "superseded"] += 1
             leader.buffer = message
             if transactions[leader.outstanding].registered:
                 replace_data(leader.outstanding, message)
             return
-        if leader.buffer is not None and leader.buffer[0] == frame_id:
-            counts["refine_dropped"] += 1
-            return
         if leader.held is not None:
+            if frame_id < leader.held[0]:
+                counts["superseded"] += 1
+                return
             counts["refine_replaced" if leader.held[0] == frame_id else "superseded"] += 1
         leader.held = message
 
@@ -662,6 +669,8 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
                 t.data_start_us = event.at_us
                 if leader is not None:
                     leader.data_started = True
+                    # The source frame of the message actually going on the air, read from its bytes.
+                    leader.sent_frame = vision.decode(channel.record(name).content)[1]
             elif part == "data" and kind == "deliver":
                 t.data_end_us = event.at_us
                 record = channel.record(name)
@@ -862,12 +871,17 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
             for frame_id, context in leader.frames.items():
                 trace_rows.append({"group": leader.group, "frame": frame_id, **_frame_row(context)})
         def frame_entry(record):
-            content = record.content
-            path = vision.decode(content)[0] if isinstance(content, bytes) else None
+            # A data frame's source identity as its receiver decodes it; a frame still on the air when the
+            # episode ends is read from the bytes it started with.
+            received = record.delivered_content if isinstance(record.delivered_content, bytes) else None
+            carried = received if received is not None else record.content
+            path, source_frame, sample_us = (vision.decode(carried)[:3] if isinstance(carried, bytes)
+                                             else (None, None, None))
             return {"id": record.frame.frame_id, "kind": record.frame.kind.value, "source": record.frame.source,
                     "receivers": list(record.frame.receivers), "registered_us": record.registered_us,
                     "start_us": record.start_us, "end_us": record.end_us, "delivered_us": record.delivered_us,
-                    "wire_symbol": record.wire_symbol, "path": path}
+                    "wire_symbol": record.wire_symbol, "payload_bytes": record.frame.payload_bytes, "path": path,
+                    "source_frame": source_frame, "source_sample_us": sample_us, "received": received is not None}
 
         trace_document = {"rows": trace_rows, "transactions": [
             {"id": tid, "station": t.station, "frame": t.frame, "request_ready_us": t.request_ready_us,
