@@ -1205,11 +1205,17 @@ def results_tables(results: dict) -> str:
 
 
 def command_tables(args: argparse.Namespace) -> int:
+    """Write the tables to a file and name it, or with ``--out -`` send their UTF-8 bytes to standard
+    output; either way a console that cannot print the text cannot make the command fail."""
     text = results_tables(read_json(Path(args.results)))
-    if args.out:
-        Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-        Path(args.out).write_text(text, encoding="utf-8", newline="\n")
-    print(text, end="")
+    if args.out == "-":
+        sys.stdout.flush()
+        sys.stdout.buffer.write(text.encode("utf-8"))
+        sys.stdout.buffer.flush()
+        return 0
+    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+    Path(args.out).write_text(text, encoding="utf-8", newline="\n")
+    print(f"tables -> {args.out}")
     return 0
 
 
@@ -1357,7 +1363,7 @@ def main(argv: list[str] | None = None) -> int:
     figures.set_defaults(run=command_figures)
     tables = commands.add_parser("tables", help="render the report's tables as Markdown from results.json")
     tables.add_argument("--results", default=str(STUDY_DIR / "results.json"))
-    tables.add_argument("--out", default=str(STUDY_DIR / "tables.md"))
+    tables.add_argument("--out", default=str(STUDY_DIR / "tables.md"), help="a file, or - for standard output")
     tables.set_defaults(run=command_tables)
     args = parser.parse_args(argv)
     try:
