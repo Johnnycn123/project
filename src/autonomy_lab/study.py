@@ -6,11 +6,16 @@ Stages and where their evidence goes:
 * ``tune`` evaluates every arm's candidate settings, twelve at most, on calibration episodes and keeps
   the best mean cost; ``pilot`` runs the tuned arms on fresh calibration episodes to estimate the
   spread of paired differences, the episodes needed and the local cost per episode.
-* ``freeze`` writes protocol.json from those files; commit it before ``heldout`` runs. ``heldout``
-  refuses to start unless the protocol is committed unchanged and records the freezing commit.
-* ``analyze`` recomputes the tables from the stored episodes; ``validate-image`` replays a sample
-  with estimators on rendered frames; ``trace`` keeps one episode's events; ``offline`` is a small
-  replay for a quick check.
+* ``freeze`` writes protocol.json from those files, with the configuration, the planned runs and a
+  digest of the package source; commit it before ``heldout`` runs. ``heldout`` refuses to start
+  unless the protocol, profile and code are committed and the code is the code the protocol froze;
+  it runs the protocol's configuration, not this module's constants, and keeps failed runs.
+* ``analyze`` recomputes the tables from the stored episodes after checking them against the
+  protocol: a fingerprint that differs, or a planned run that is missing, repeated, added or run with
+  another namespace, run, method or configuration, stops it without output. Failed runs are allowed
+  but marked: their episodes leave every paired contrast of the condition, which is then reported as
+  incomplete. ``validate-image`` replays a sample with estimators on rendered frames; ``trace``
+  keeps one episode's events; ``offline`` is a small replay for a quick check.
 
 Calibration and held-out scenarios come from the namespaces ``calibration`` and ``heldout``; every
 random stream is derived from its namespace path with SHA-256, so the two never share draws.
@@ -21,12 +26,14 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import multiprocessing
 import os
 import platform
 import subprocess
 import sys
 import time
+import uuid
 from dataclasses import asdict, replace
 from pathlib import Path
 
@@ -75,12 +82,58 @@ def sha256_file(path: Path) -> str:
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
+def digest(document: object) -> str:
+    """SHA-256 of a JSON value in canonical form: sorted keys, no spaces, tuples as lists."""
+    return hashlib.sha256(json.dumps(document, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+
+
+def source_digest(directory: Path | None = None) -> str:
+    """SHA-256 over the package's Python files, by name and content with LF line ends.
+
+    The protocol stores it at freezing; held-out runs refuse to start, and analysis refuses their
+    episodes, when the code that runs them is not the code that was frozen.
+    """
+    directory = Path(__file__).resolve().parent if directory is None else Path(directory)
+    hasher = hashlib.sha256()
+    for path in sorted(directory.glob("*.py")):
+        hasher.update(path.name.encode("utf-8") + b"\0")
+        hasher.update(path.read_bytes().replace(b"\r\n", b"\n") + b"\0")
+    return hasher.hexdigest()
+
+
 # --- conditions, arms and their candidate settings ---------------------------------------------
 
 
+def condition_config(base: FleetConfig, spec: dict) -> FleetConfig:
+    """A condition changes only its declared factors of the base configuration."""
+    return replace(base, traffic=replace(base.traffic, **spec["traffic"]), cpu_scale=spec.get("cpu_scale", 1.0))
+
+
 def config_for(condition: str, base: FleetConfig = BASE) -> FleetConfig:
-    spec = CONDITIONS[condition]
-    return replace(base, traffic=Traffic(**spec["traffic"]), cpu_scale=spec.get("cpu_scale", 1.0))
+    """This module's configuration of a condition; tuning and the pilot use it, and freezing stores it."""
+    return condition_config(base, CONDITIONS[condition])
+
+
+def config_to_dict(config: FleetConfig) -> dict:
+    """The configuration as plain JSON values, the form protocols, tasks and digests use."""
+    return json.loads(json.dumps(asdict(config)))
+
+
+def config_from_dict(data: dict) -> FleetConfig:
+    try:
+        fields = dict(data)
+        fields["traffic"] = Traffic(**fields["traffic"])
+        fields["takt_gains"] = tuple(fields["takt_gains"])
+        fields["zone_mm"] = tuple(fields["zone_mm"])
+        fields["light_mix"] = tuple((name, share) for name, share in fields["light_mix"])
+        return FleetConfig(**fields)
+    except (KeyError, TypeError) as error:
+        raise ValueError(f"the configuration does not fit this code's FleetConfig: {error}") from error
+
+
+def config_from(protocol: dict, condition: str) -> FleetConfig:
+    """The frozen configuration of one condition, built from the protocol rather than from this module."""
+    return condition_config(config_from_dict(protocol["base_config"]), protocol["conditions"][condition])
 
 
 def candidates(arm: str) -> list[Method]:
@@ -145,33 +198,64 @@ def _peak_memory_mb() -> float | None:
         return None
 
 
-def compact(result, method: dict, namespace: str, extra: dict | None = None) -> dict:
-    record = {"condition": result.condition, "namespace": namespace, "episode": result.episode,
-              "arm": method["name"], "cost": result.cost, "group_costs": list(result.group_costs),
-              "metrics": result.metrics, "counts": result.counts, "ledger": result.ledger}
-    record.update(extra or {})
-    return record
+def task(config: FleetConfig, condition: str, namespace: str, episode: int, method: dict,
+         fidelity: str = "replay", extra: dict | None = None) -> dict:
+    """One run: the configuration travels with the task, so workers never read this module's constants."""
+    return {"config": config_to_dict(config), "condition": condition, "namespace": namespace, "episode": episode,
+            "method": method, "fidelity": fidelity, "extra": dict(extra or {})}
 
 
-def _run(task: tuple) -> dict:
-    condition, namespace, episode, method, fidelity, extra = task
+def _run(task: dict) -> dict:
+    """Run one episode. An exception or a non-finite cost is kept as a failed run, never dropped."""
     started = time.perf_counter()
-    config = config_for(condition)
-    scenario = make_scenario(config, namespace, condition, episode)
-    result = run_episode(config, scenario, method_from_dict(method), _PROFILE, fidelity=fidelity)
-    record = compact(result, method, namespace, extra)
+    method = task["method"]
+    record = {"condition": task["condition"], "namespace": task["namespace"], "episode": task["episode"],
+              "arm": method.get("name"), "method_sha256": digest(method), "config_sha256": digest(task["config"]),
+              **task["extra"]}
+    try:
+        config = config_from_dict(task["config"])
+        scenario = make_scenario(config, task["namespace"], task["condition"], task["episode"])
+        result = run_episode(config, scenario, method_from_dict(method), _PROFILE, fidelity=task["fidelity"])
+        if not math.isfinite(result.cost):
+            raise ArithmeticError(f"non-finite cost {result.cost}")
+        record.update(status="ok", cost=result.cost, group_costs=list(result.group_costs), metrics=result.metrics,
+                      counts=result.counts, ledger=result.ledger)
+    except Exception as error:  # noqa: BLE001 - the run is recorded as failed and reported
+        record.update(status="failed", error=f"{type(error).__name__}: {error}")
     record["wall_s"] = time.perf_counter() - started
     record["peak_memory_mb"] = _peak_memory_mb()
     return record
 
 
-def run_tasks(tasks: list[tuple], workers: int, profile_path: Path = PROFILE_PATH) -> list[dict]:
+def run_tasks(tasks: list[dict], workers: int, profile_path: Path = PROFILE_PATH) -> list[dict]:
     if workers <= 1:
         _init(str(profile_path))
         return [_run(task) for task in tasks]
     context = multiprocessing.get_context("spawn")
     with context.Pool(workers, initializer=_init, initargs=(str(profile_path),)) as pool:
         return pool.map(_run, tasks, chunksize=max(1, len(tasks) // (workers * 8)))
+
+
+OUTCOME_FIELDS = ("condition", "namespace", "arm", "episode", "status", "method_sha256", "config_sha256", "cost",
+                  "group_costs", "metrics", "counts", "ledger", "error")
+
+
+def outcomes_digest(records: list[dict]) -> str:
+    """Digest of what the runs produced, without wall time, memory, run id or record order, so a rerun of
+    the same protocol and code can be compared with the stored episodes exactly."""
+    rows = sorted(({key: record.get(key) for key in OUTCOME_FIELDS} for record in records),
+                  key=lambda row: (str(row["condition"]), str(row["arm"]), str(row["episode"])))
+    return digest(rows)
+
+
+def require_ok(records: list[dict], stage: str) -> list[dict]:
+    """Stages before the frozen protocol have no failure rule: any failed run stops them."""
+    failed = [r for r in records if r["status"] != "ok"]
+    if failed:
+        first = failed[0]
+        raise ValueError(f"{len(failed)} {stage} runs failed; first {first['condition']}/{first['arm']}/episode "
+                         f"{first['episode']}: {first['error']}")
+    return records
 
 
 # --- stages ----------------------------------------------------------------------------------------
@@ -214,12 +298,12 @@ def tune(conditions: list[str], episodes: int, workers: int) -> dict:
         for arm in ARMS:
             for index, method in enumerate(candidates(arm)):
                 for episode in range(episodes):
-                    tasks.append((condition, "calibration", episode, method.describe(), "replay",
-                                  {"candidate": index}))
+                    tasks.append(task(config_for(condition), condition, "calibration", episode, method.describe(),
+                                      extra={"candidate": index}))
     started = time.perf_counter()
-    results = run_tasks(tasks, workers)
+    results = require_ok(run_tasks(tasks, workers), "tuning")
     document = {"episodes": episodes, "namespace": "calibration", "budget": 12, "wall_s": time.perf_counter() - started,
-                "conditions": {}}
+                "source_sha256": source_digest(), "conditions": {}}
     for condition in conditions:
         arms = {}
         for arm in ARMS:
@@ -245,24 +329,45 @@ def command_tune(args: argparse.Namespace) -> int:
 
 
 def evaluate(arms_by_condition: dict, namespace: str, episodes: list[int], workers: int,
-             fidelity: str = "replay") -> list[dict]:
-    tasks = [(condition, namespace, episode, method, fidelity, None)
+             fidelity: str = "replay", configs: dict | None = None, extra: dict | None = None,
+             profile_path: Path = PROFILE_PATH) -> list[dict]:
+    """Run every arm on every episode; ``configs`` maps a condition to its configuration (default: this
+    module's), so held-out runs can use the frozen protocol's."""
+    configs = configs or {condition: config_for(condition) for condition in arms_by_condition}
+    tasks = [task(configs[condition], condition, namespace, episode, method, fidelity, extra)
              for condition, arms in arms_by_condition.items() for method in arms.values() for episode in episodes]
-    return run_tasks(tasks, workers)
+    return run_tasks(tasks, workers, profile_path)
 
 
 def costs_by(records: list[dict]) -> dict:
+    """condition -> arm -> episode -> J from successful runs; a repeated run is an error, never a replacement."""
     table: dict = {}
     for record in records:
-        table.setdefault(record["condition"], {}).setdefault(record["arm"], {})[record["episode"]] = record["cost"]
+        key = (record["condition"], record["arm"], record["episode"])
+        if record["status"] != "ok":
+            raise ValueError(f"run {key} failed and has no cost: {record.get('error')}")
+        arms = table.setdefault(record["condition"], {}).setdefault(record["arm"], {})
+        if record["episode"] in arms:
+            raise ValueError(f"run {key} appears more than once")
+        arms[record["episode"]] = record["cost"]
     return table
 
 
-def differences(table: dict) -> dict:
-    """Per condition, the paired episode-level contrasts of the study."""
+def differences(table: dict, episodes: list[int]) -> dict:
+    """Per condition, the paired episode-level contrasts of the study over exactly ``episodes``.
+
+    Every arm must have run every one of those episodes and no other: a missing or extra run is an
+    error, so a lost row can never shrink the paired sample of the other arms unnoticed.
+    """
     out = {}
+    episodes = sorted(episodes)
     for condition, arms in table.items():
-        episodes = sorted(set.intersection(*(set(a) for a in arms.values())))
+        if set(arms) != set(ARMS):
+            raise ValueError(f"{condition}: arms {sorted(set(arms) ^ set(ARMS))} differ from the study's")
+        for arm, runs in arms.items():
+            if set(runs) != set(episodes):
+                raise ValueError(f"{condition}/{arm}: episodes {sorted(set(runs) ^ set(episodes))[:5]} are missing "
+                                 f"or not planned")
         cost = {arm: [arms[arm][e] for e in episodes] for arm in arms}
         minus = lambda a, b: [x - y for x, y in zip(cost[a], cost[b])]
         contrasts = {
@@ -288,10 +393,10 @@ def command_pilot(args: argparse.Namespace) -> int:
     arms = {c: {arm: entry["method"] for arm, entry in a.items()} for c, a in tuning["conditions"].items()}
     episodes = list(range(1000, 1000 + args.episodes))
     started = time.perf_counter()
-    records = evaluate(arms, "calibration", episodes, args.workers)
+    records = require_ok(evaluate(arms, "calibration", episodes, args.workers), "pilot")
     wall = time.perf_counter() - started
     table = costs_by(records)
-    contrasts = differences(table)
+    contrasts = differences(table, episodes)
     summary = {}
     for condition, entry in contrasts.items():
         spreads = {name: stats.mean_interval(values).as_dict() for name, values in entry["contrasts"].items()}
@@ -301,7 +406,8 @@ def command_pilot(args: argparse.Namespace) -> int:
             "arm_means": {arm: sum(c.values()) / len(c) for arm, c in table[condition].items()},
             "episodes_for_half_width": stats.episodes_for_half_width(max(worst_sd, 1e-9), DELTA_J / 2, cap=args.cap),
         }
-    document = {"namespace": "calibration", "episodes": episodes, "wall_s": wall,
+    document = {"namespace": "calibration", "episodes": episodes, "wall_s": wall, "source_sha256": source_digest(),
+                "tuning_sha256": sha256_file(Path(args.tuning)),
                 "per_episode_arm_wall_s": sum(r["wall_s"] for r in records) / len(records),
                 "peak_worker_memory_mb": max((r["peak_memory_mb"] or 0) for r in records),
                 "summary": summary, "records": [{k: r[k] for k in ("condition", "episode", "arm", "cost")}
@@ -377,6 +483,8 @@ def protocol_markdown(protocol: dict, path: str) -> str:
         f"失败口径：组失败指{protocol['failures']['group_failure']}；回合失败指{protocol['failures']['episode_failure']}；"
         f"超时：{protocol['failures']['timeout']}。",
         "",
+        f"完整性：{protocol['integrity']}。",
+        "",
         "## 工况",
         "",
         "| 工况 | 背景业务 | 负载 | 计算耗时倍数 |",
@@ -418,7 +526,11 @@ def protocol_markdown(protocol: dict, path: str) -> str:
         f"{protocol['namespaces']['heldout']}。种子派生：{protocol['seed_derivation']}。",
         "",
         f"输入指纹：服务轮廓版本 `{inputs['profile_version']}`，SHA-256 `{inputs['profile_sha256']}`；调参记录 "
-        f"`{inputs['tuning_sha256']}`；验证记录 `{inputs['pilot_sha256']}`。",
+        f"`{inputs['tuning_sha256']}`；验证记录 `{inputs['pilot_sha256']}`；包源码摘要 `{inputs['source_sha256']}`"
+        f"（冻结时的代码提交 `{inputs['source_commit']}`）。留出回合用命名空间 `{protocol['heldout']['namespace']}` 的"
+        f"第 {protocol['heldout']['first_episode']} 至 "
+        f"{protocol['heldout']['first_episode'] + protocol['episodes_per_condition'] - 1} 回合，"
+        f"{protocol['heldout']['fidelity']} 保真度。",
         "",
         f"本机资源：{resources['workers']} 个工作进程，内存上限 {resources['memory_limit_mb']} MB；验证阶段每臂每回合约 "
         f"{resources['pilot_per_episode_arm_wall_s']:.2f} s，单进程峰值约 {resources['pilot_peak_worker_memory_mb']:.0f} MB。"
@@ -432,6 +544,14 @@ def command_freeze(args: argparse.Namespace) -> int:
     tuning_path, pilot_path = Path(args.tuning), Path(args.pilot)
     tuning, pilot = read_json(tuning_path), read_json(pilot_path)
     profile = read_json(PROFILE_PATH)
+    if args.allow_uncommitted:
+        source_commit = None
+    else:
+        if git("status", "--porcelain", "--", "src", "tools", str(PROFILE_PATH), str(tuning_path), str(pilot_path)):
+            raise ValueError("commit the code, the profile, the tuning and the pilot before freezing")
+        source_commit = git("rev-parse", "HEAD")
+    if pilot.get("tuning_sha256") != sha256_file(tuning_path):
+        raise ValueError("the pilot ran other tuned settings than the tuning file holds")
     allowed_off = {}
     for condition, entry in pilot["summary"].items():
         means = entry["arm_means"]
@@ -459,12 +579,19 @@ def command_freeze(args: argparse.Namespace) -> int:
                                     "operating point, against tolerances of 10 mm and 20 mm/s; an engineering "
                                     "reference, not a validated requirement."},
         "failures": {"group_failure": "|e_p| > 3 tol_p at any tick after warm-up, counted and kept in J",
-                     "episode_failure": "an exception in a run; the episode is kept as failed and reported",
+                     "episode_failure": "an exception or a non-finite J in a run: the run is stored as failed with "
+                                        "its error, its episode leaves every paired contrast of that condition, the "
+                                        "planned, complete and failed counts are reported, and every verdict of "
+                                        "that condition reads incomplete",
                      "timeout": "none: every episode runs its fixed horizon"},
+        "integrity": "analysis stops without output when the episodes name another protocol or code digest, when "
+                     "a planned (condition, arm, episode) run is missing, repeated or joined by an unplanned one, or "
+                     "when a run's namespace, run id, method or configuration differs from this plan",
         "episodes_per_condition": min(max(needed, args.minimum), args.cap),
         "episodes_basis": f"t interval half-width at most delta_J/2 for the worst of V_exclusive, V_progressive and "
                           f"the interaction in the pilot, at least {args.minimum}, capped at {args.cap} by the "
                           f"local budget",
+        "heldout": {"namespace": "heldout", "first_episode": 0, "fidelity": "replay"},
         "namespaces": {"tuning": "calibration episodes 0-7", "pilot": "calibration episodes 1000+",
                        "heldout": "heldout episodes 0..n-1"},
         "seed_derivation": "SHA-256 of 'namespace/condition/episode/stream/...'; first 8 bytes as the seed",
@@ -473,7 +600,8 @@ def command_freeze(args: argparse.Namespace) -> int:
                       "pilot_per_episode_arm_wall_s": pilot["per_episode_arm_wall_s"],
                       "pilot_peak_worker_memory_mb": pilot["peak_worker_memory_mb"]},
         "inputs": {"profile_version": profile["version"], "profile_sha256": sha256_file(PROFILE_PATH),
-                   "tuning_sha256": sha256_file(tuning_path), "pilot_sha256": sha256_file(pilot_path)},
+                   "tuning_sha256": sha256_file(tuning_path), "pilot_sha256": sha256_file(pilot_path),
+                   "source_sha256": source_digest(), "source_commit": source_commit},
         "fidelity": {"batch": "replay", "validation": "image fidelity on the first episodes of each condition"},
     }
     write_json(Path(args.out), protocol)
@@ -484,114 +612,258 @@ def command_freeze(args: argparse.Namespace) -> int:
     return 0
 
 
+def planned_episodes(protocol: dict) -> list[int]:
+    first = protocol["heldout"]["first_episode"]
+    return list(range(first, first + protocol["episodes_per_condition"]))
+
+
 def command_heldout(args: argparse.Namespace) -> int:
-    protocol_path = Path(args.protocol)
+    protocol_path, profile_path = Path(args.protocol), Path(args.profile)
     protocol = read_json(protocol_path)
-    if not args.allow_uncommitted:
-        if git("status", "--porcelain", "--", str(protocol_path), str(PROFILE_PATH)):
-            raise ValueError("commit the frozen protocol and profile before running held-out episodes")
-    if sha256_file(PROFILE_PATH) != protocol["inputs"]["profile_sha256"]:
+    protocol_sha256 = sha256_file(protocol_path)
+    if args.allow_uncommitted:
+        freeze_commit = head_commit = None
+    else:
+        if git("status", "--porcelain", "--", str(protocol_path), str(profile_path), "src", "tools"):
+            raise ValueError("commit the frozen protocol, the profile and the code before running held-out episodes")
+        freeze_commit = git("log", "-n", "1", "--format=%H", "--", str(protocol_path))
+        if not freeze_commit:
+            raise ValueError("the protocol has never been committed")
+        head_commit = git("rev-parse", "HEAD")
+    source = source_digest()
+    if source != protocol["inputs"]["source_sha256"]:
+        raise ValueError("the code differs from the code the protocol froze; freeze again before held-out runs")
+    if sha256_file(profile_path) != protocol["inputs"]["profile_sha256"]:
         raise ValueError("the profile differs from the one the protocol froze")
-    freeze_commit = git("log", "-n", "1", "--format=%H", "--", str(protocol_path))
-    episodes = list(range(protocol["episodes_per_condition"]))
+    held = protocol["heldout"]
+    episodes = planned_episodes(protocol)
+    configs = {condition: config_from(protocol, condition) for condition in protocol["conditions"]}
+    run_id = uuid.uuid4().hex
     started = time.perf_counter()
-    records = evaluate(protocol["arms"], "heldout", episodes, args.workers)
+    records = evaluate(protocol["arms"], held["namespace"], episodes, args.workers, held["fidelity"], configs,
+                       {"run_id": run_id}, profile_path)
     wall = time.perf_counter() - started
     out = Path(args.out)
-    write_json(out / "episodes.json", {"protocol_sha256": sha256_file(protocol_path), "records": records},
+    write_json(out / "episodes.json", {"protocol_sha256": protocol_sha256, "source_sha256": source, "run_id": run_id,
+                                       "namespace": held["namespace"], "episodes": episodes, "records": records},
                records_key="records")
-    manifest = {"freeze_commit": freeze_commit, "head_commit": git("rev-parse", "HEAD"),
-                "protocol_sha256": sha256_file(protocol_path), "profile_version": protocol["inputs"]["profile_version"],
-                "episodes_per_condition": len(episodes), "runs": len(records), "workers": args.workers,
-                "wall_s": wall, "peak_worker_memory_mb": max((r["peak_memory_mb"] or 0) for r in records),
+    failed = [r for r in records if r["status"] != "ok"]
+    manifest = {"freeze_commit": freeze_commit, "head_commit": head_commit, "run_id": run_id,
+                "protocol_sha256": protocol_sha256, "source_sha256": source,
+                "profile_version": protocol["inputs"]["profile_version"],
+                "episodes_per_condition": len(episodes), "runs": len(records), "failed_runs": len(failed),
+                "outcomes_sha256": outcomes_digest(records),
+                "workers": args.workers, "wall_s": wall,
+                "peak_worker_memory_mb": max((r["peak_memory_mb"] or 0) for r in records),
                 "python": platform.python_version(), "platform": platform.platform(),
                 "episodes_sha256": sha256_file(out / "episodes.json")}
     write_json(out / "manifest.json", manifest)
-    print(f"{len(records)} held-out runs in {wall:.0f} s -> {out}")
+    print(f"{len(records)} held-out runs, {len(failed)} failed, in {wall:.0f} s -> {out}")
     return 0
 
 
+class IntegrityError(ValueError):
+    """Stored episodes are not exactly the runs the frozen protocol planned; nothing is published from them."""
+
+
+def planned_runs(protocol: dict) -> dict:
+    """(condition, arm, episode) -> (method digest, configuration digest) for every run the protocol plans."""
+    try:
+        plan = {}
+        episodes = planned_episodes(protocol)
+        for condition in protocol["conditions"]:
+            config = digest(config_to_dict(config_from(protocol, condition)))
+            arms = protocol["arms"][condition]
+            if set(arms) != set(ARMS):
+                raise IntegrityError(f"the protocol's arms for {condition} are not the study's")
+            for arm, method in arms.items():
+                for episode in episodes:
+                    plan[(condition, arm, episode)] = (digest(method), config)
+        return plan
+    except (KeyError, TypeError) as error:
+        raise IntegrityError(f"the protocol lacks a field the plan needs: {error!r}") from error
+
+
+def check_episodes(protocol: dict, protocol_sha256: str, document: dict) -> list[dict]:
+    """Check stored episodes against the frozen plan; return the failed runs, which the protocol allows.
+
+    Raises IntegrityError, listing the first problems, when the episodes name another protocol or code
+    digest, or when any planned run is missing, repeated, joined by an unplanned run, or carries another
+    namespace, run id, method or configuration than planned, or a successful run has no finite J.
+    """
+    if not isinstance(document, dict):
+        raise IntegrityError("the episodes file is not a JSON object")
+    if document.get("protocol_sha256") != protocol_sha256:
+        raise IntegrityError(f"the episodes name protocol {document.get('protocol_sha256')}, not {protocol_sha256}")
+    expected_source = protocol.get("inputs", {}).get("source_sha256")
+    if document.get("source_sha256") != expected_source:
+        raise IntegrityError(f"the episodes ran code {document.get('source_sha256')}, not the frozen {expected_source}")
+    plan = planned_runs(protocol)
+    namespace = protocol["heldout"]["namespace"]
+    problems, seen = [], {}
+    records = document.get("records")
+    if not isinstance(records, list):
+        raise IntegrityError("the episodes file has no record list")
+    for index, record in enumerate(records):
+        if not isinstance(record, dict):
+            problems.append(f"record {index} is not a JSON object")
+            continue
+        key = (record.get("condition"), record.get("arm"), record.get("episode"))
+        if key not in plan:
+            problems.append(f"record {index} {key} is not a planned run")
+            continue
+        if key in seen:
+            problems.append(f"run {key} appears twice (records {seen[key]} and {index})")
+            continue
+        seen[key] = index
+        method, config = plan[key]
+        for field, wanted in (("namespace", namespace), ("run_id", document.get("run_id")),
+                              ("method_sha256", method), ("config_sha256", config)):
+            if record.get(field) != wanted:
+                problems.append(f"run {key} has {field} {record.get(field)!r}, planned {wanted!r}")
+        if record.get("status") == "ok":
+            cost = record.get("cost")
+            if isinstance(cost, bool) or not isinstance(cost, (int, float)) or not math.isfinite(cost):
+                problems.append(f"run {key} succeeded without a finite J ({cost!r})")
+        elif record.get("status") != "failed":
+            problems.append(f"run {key} has status {record.get('status')!r}")
+    missing = sorted(set(plan) - set(seen))
+    if missing:
+        problems.append(f"{len(missing)} planned runs are missing, first {missing[:3]}")
+    if problems:
+        more = f"; and {len(problems) - 8} more problems" if len(problems) > 8 else ""
+        raise IntegrityError("; ".join(problems[:8]) + more)
+    return [r for r in records if r["status"] == "failed"]
+
+
+def verdict(interval: dict, delta: float) -> str:
+    if interval["low"] > delta:
+        return "meaningful gain"
+    if interval["high"] < -delta:
+        return "meaningful loss"
+    if -delta < interval["low"] and interval["high"] < delta:
+        return "equivalent within delta_J"
+    if interval["low"] > 0:
+        return "gain below or near delta_J"
+    if interval["high"] < 0:
+        return "loss below or near delta_J"
+    return "undetermined"
+
+
 def analyze(records: list[dict], protocol: dict) -> dict:
-    table = costs_by(records)
-    contrasts = differences(table)
+    """Intervals, contrasts and verdicts per condition, with explicit denominators.
+
+    The records must be the protocol's planned runs (see check_episodes). A failed run removes its
+    episode from every arm of that condition, so the pairing never changes silently; the condition
+    then reports how many planned episodes were complete and every verdict reads ``incomplete``.
+    """
+    planned = planned_episodes(protocol)
+    delta = protocol["metric"]["delta_J"]
     by_condition = {}
-    for condition, entry in contrasts.items():
-        arms = {arm: stats.mean_interval([table[condition][arm][e] for e in entry["episodes"]]).as_dict()
-                for arm in table[condition]}
+    for condition in protocol["conditions"]:
+        rows = [r for r in records if r["condition"] == condition]
+        failed = sorted((r for r in rows if r["status"] != "ok"), key=lambda r: (r["episode"], r["arm"]))
+        excluded = sorted({r["episode"] for r in failed})
+        complete = [e for e in planned if e not in excluded]
+        kept = [r for r in rows if r["episode"] in complete]
+        denominators = {"planned_episodes": len(planned), "complete_episodes": len(complete),
+                        "excluded_episodes": excluded,
+                        "failed_runs": [{"arm": r["arm"], "episode": r["episode"], "error": r.get("error")}
+                                        for r in failed]}
+        if len(complete) < 2:
+            by_condition[condition] = {**denominators, "episodes": len(complete), "arms": None, "contrasts": None,
+                                       "allowed_off": None, "verdicts": None, "secondary_means": None,
+                                       "status": "incomplete"}
+            continue
+        table = costs_by(kept)[condition]
+        entry = differences({condition: table}, complete)[condition]
+        arms = {arm: stats.mean_interval([table[arm][e] for e in complete]).as_dict() for arm in ARMS}
         intervals = {name: stats.mean_interval(values).as_dict() for name, values in entry["contrasts"].items()}
         allowed = protocol["primary"]["allowed_off"][condition]
         off = {}
         for mode, (silent, _) in PRIMARY.items():
             chosen = allowed[mode]
-            off[mode] = stats.paired([table[condition][silent][e] for e in entry["episodes"]],
-                                     [table[condition][chosen][e] for e in entry["episodes"]]).as_dict()
+            off[mode] = stats.paired([table[silent][e] for e in complete],
+                                     [table[chosen][e] for e in complete]).as_dict()
             off[mode]["chosen"] = chosen
-        delta = protocol["metric"]["delta_J"]
-
-        def verdict(interval):
-            if interval["low"] > delta:
-                return "meaningful gain"
-            if interval["high"] < -delta:
-                return "meaningful loss"
-            if -delta < interval["low"] and interval["high"] < delta:
-                return "equivalent within delta_J"
-            if interval["low"] > 0:
-                return "gain below or near delta_J"
-            if interval["high"] < 0:
-                return "loss below or near delta_J"
-            return "undetermined"
+        verdicts = {name: ("incomplete" if excluded else verdict(intervals[name], delta)) for name in intervals}
 
         metrics = {}
-        for record in records:
-            if record["condition"] == condition:
-                bucket = metrics.setdefault(record["arm"], {})
-                for key in ("rms_position_mm", "rms_speed_mm_s", "rms_control_mm_s2", "mean_age_us",
-                            "worst_group_cost"):
-                    bucket.setdefault(key, []).append(record["metrics"][key])
-                for key in ("missed_ticks", "refine_dropped", "superseded", "skipped_cpu", "precise", "progressive",
-                            "fast"):
-                    bucket.setdefault(key, []).append(record["counts"][key])
-                bucket.setdefault("group_failures", []).append(record["metrics"]["group_failures"])
-                bucket.setdefault("feedback_share", []).append(
-                    record["ledger"]["feedback"] / (record["ledger"]["window_us"][1] - record["ledger"]["window_us"][0]))
+        for record in kept:
+            bucket = metrics.setdefault(record["arm"], {})
+            for key in ("rms_position_mm", "rms_speed_mm_s", "rms_control_mm_s2", "mean_age_us", "worst_group_cost"):
+                bucket.setdefault(key, []).append(record["metrics"][key])
+            for key in ("missed_ticks", "refine_dropped", "superseded", "skipped_cpu", "precise", "progressive",
+                        "fast"):
+                bucket.setdefault(key, []).append(record["counts"][key])
+            bucket.setdefault("group_failures", []).append(record["metrics"]["group_failures"])
+            bucket.setdefault("feedback_share", []).append(
+                record["ledger"]["feedback"] / (record["ledger"]["window_us"][1] - record["ledger"]["window_us"][0]))
         means = {arm: {k: sum(v) / len(v) for k, v in values.items()} for arm, values in metrics.items()}
-        by_condition[condition] = {"episodes": len(entry["episodes"]), "arms": arms, "contrasts": intervals,
-                                   "allowed_off": off,
-                                   "verdicts": {name: verdict(intervals[name]) for name in intervals},
-                                   "secondary_means": means}
-    return {"protocol_sha256": None, "delta_J": protocol["metric"]["delta_J"], "conditions": by_condition}
+        by_condition[condition] = {**denominators, "episodes": len(complete), "arms": arms, "contrasts": intervals,
+                                   "allowed_off": off, "verdicts": verdicts, "secondary_means": means,
+                                   "status": "incomplete" if excluded else "complete"}
+    return {"protocol_sha256": None, "delta_J": delta, "conditions": by_condition}
 
 
 def command_analyze(args: argparse.Namespace) -> int:
-    protocol = read_json(Path(args.protocol))
-    episodes = read_json(Path(args.episodes))
-    results = analyze(episodes["records"], protocol)
-    results["protocol_sha256"] = sha256_file(Path(args.protocol))
-    results["episodes_sha256"] = sha256_file(Path(args.episodes))
+    """Check the stored episodes against the frozen protocol, then recompute every table from them.
+
+    Any integrity problem raises before anything is written, so no result file can come from them.
+    """
+    protocol_path, episodes_path = Path(args.protocol), Path(args.episodes)
+    protocol, document = read_json(protocol_path), read_json(episodes_path)
+    protocol_sha256, episodes_sha256 = sha256_file(protocol_path), sha256_file(episodes_path)
+    if not isinstance(document, dict) or not isinstance(protocol, dict):
+        raise IntegrityError("the protocol and the episodes must be JSON objects")
+    manifest_path = None if args.no_manifest else Path(args.manifest or episodes_path.with_name("manifest.json"))
+    if manifest_path is not None:
+        if not manifest_path.exists():
+            raise IntegrityError(f"no manifest at {manifest_path}; pass --no-manifest to analyse without one")
+        manifest = read_json(manifest_path)
+        if manifest.get("episodes_sha256") != episodes_sha256:
+            raise IntegrityError("the episodes file is not the one its manifest records")
+        if manifest.get("protocol_sha256") != protocol_sha256 or manifest.get("run_id") != document.get("run_id"):
+            raise IntegrityError("the manifest names another protocol or run")
+    failed = check_episodes(protocol, protocol_sha256, document)
+    results = analyze(document["records"], protocol)
+    results.update(protocol_sha256=protocol_sha256, episodes_sha256=episodes_sha256,
+                   source_sha256=document["source_sha256"], run_id=document["run_id"],
+                   outcomes_sha256=outcomes_digest(document["records"]),
+                   manifest_checked=manifest_path is not None, failed_runs=len(failed))
     write_json(Path(args.out), results)
     for condition, entry in results["conditions"].items():
         c = entry["contrasts"]
-        print(f"{condition:10s}", " ".join(f"{name}={c[name]['mean']:+.4f}[{c[name]['low']:+.4f},{c[name]['high']:+.4f}]"
-                                          for name in ("V_exclusive", "V_progressive", "interaction")))
+        counts = f"{entry['complete_episodes']}/{entry['planned_episodes']}"
+        if c is None:
+            print(f"{condition:10s} {counts} INCOMPLETE: too few complete episodes for an interval")
+            continue
+        print(f"{condition:10s} {counts}", " ".join(
+            f"{name}={c[name]['mean']:+.4f}[{c[name]['low']:+.4f},{c[name]['high']:+.4f}]"
+            for name in ("V_exclusive", "V_progressive", "interaction")),
+            "INCOMPLETE" if entry["status"] == "incomplete" else "")
     return 0
 
 
 def command_offline(args: argparse.Namespace) -> int:
     protocol = read_json(Path(args.protocol))
     arms = {c: {arm: m for arm, m in protocol["arms"][c].items() if arm in args.arms} for c in args.conditions}
-    records = evaluate(arms, args.namespace, list(range(args.episodes)), args.workers)
+    configs = {c: config_from(protocol, c) for c in args.conditions}
+    records = evaluate(arms, args.namespace, list(range(args.episodes)), args.workers, configs=configs)
     for record in sorted(records, key=lambda r: (r["condition"], r["episode"], r["arm"])):
-        print(f"{record['condition']:10s} {record['episode']:3d} {record['arm']:14s} J={record['cost']:.4f}")
+        outcome = f"J={record['cost']:.4f}" if record["status"] == "ok" else f"failed: {record['error']}"
+        print(f"{record['condition']:10s} {record['episode']:3d} {record['arm']:14s} {outcome}")
     return 0
 
 
 def command_validate_image(args: argparse.Namespace) -> int:
     protocol = read_json(Path(args.protocol))
     arms = {c: {arm: protocol["arms"][c][arm] for arm in args.arms} for c in args.conditions}
+    configs = {c: config_from(protocol, c) for c in args.conditions}
     episodes = list(range(args.episodes))
     started = time.perf_counter()
-    image = evaluate(arms, args.namespace, episodes, args.workers, "image")
-    replay = evaluate(arms, args.namespace, episodes, args.workers, "replay")
+    image = require_ok(evaluate(arms, args.namespace, episodes, args.workers, "image", configs), "image")
+    replay = require_ok(evaluate(arms, args.namespace, episodes, args.workers, "replay", configs), "replay")
     key = lambda r: (r["condition"], r["arm"], r["episode"])
     pairs = sorted(zip(sorted(image, key=key), sorted(replay, key=key)), key=lambda p: key(p[0]))
     rows = [{"condition": a["condition"], "arm": a["arm"], "episode": a["episode"], "image_cost": a["cost"],
@@ -602,12 +874,13 @@ def command_validate_image(args: argparse.Namespace) -> int:
     summary = {f"{c}/{arm}": (stats.mean_interval(d).as_dict() if len(d) > 1 else {"mean": d[0]})
                for (c, arm), d in by.items()}
     write_json(Path(args.out), {"namespace": args.namespace, "episodes": episodes, "wall_s": time.perf_counter() - started,
+                                "protocol_sha256": sha256_file(Path(args.protocol)), "source_sha256": source_digest(),
                                 "image_minus_replay": summary, "rows": rows})
     print(json.dumps(summary, indent=1)[:2000])
     return 0
 
 
-def trace_window(traces: dict, group: int = 0) -> dict:
+def trace_window(traces: dict, group: int = 0, period_us: int = BASE.period_us) -> dict:
     """Pick the window where the two arms' deliveries for one group differ most, and extract it.
 
     The first arm is the reference. The chosen frame is the one whose delivery the second arm makes
@@ -625,7 +898,7 @@ def trace_window(traces: dict, group: int = 0) -> dict:
             if gap is None or difference > gap:
                 best, gap = frame, difference
     row_a, row_b = frames_a[best], frames_b[best]
-    period = BASE.period_us
+    period = period_us
     start = row_a["sample_us"] - period // 2
     end = max(row_a["delivered"][0], row_b["delivered"][0]) + 2 * period
     extract = {"group": group, "frame": best, "delivery_gap_us": gap, "window_us": [start, end], "arms": {}}
@@ -648,7 +921,7 @@ def trace_window(traces: dict, group: int = 0) -> dict:
 def command_trace(args: argparse.Namespace) -> int:
     protocol = read_json(Path(args.protocol))
     profile = calibration.ServiceProfile(read_json(PROFILE_PATH))
-    config = config_for(args.condition)
+    config = config_from(protocol, args.condition)
     scenario = make_scenario(config, args.namespace, args.condition, args.episode)
     traces = {}
     for arm in args.arms:
@@ -657,9 +930,9 @@ def command_trace(args: argparse.Namespace) -> int:
         traces[arm] = {"cost": result.cost, "group_costs": list(result.group_costs), "counts": result.counts,
                        "trace": result.trace}
     header = {"condition": args.condition, "namespace": args.namespace, "episode": args.episode,
-              "protocol_sha256": sha256_file(Path(args.protocol))}
+              "protocol_sha256": sha256_file(Path(args.protocol)), "source_sha256": source_digest()}
     write_json(Path(args.full_out), {**header, "arms": traces})
-    write_json(Path(args.out), {**header, **trace_window(traces, args.group)})
+    write_json(Path(args.out), {**header, **trace_window(traces, args.group, config.period_us)})
     print({arm: round(t["cost"], 4) for arm, t in traces.items()}, "->", args.out)
     return 0
 
@@ -725,13 +998,16 @@ CONTRAST_ROWS = (
 def contrast_figure(results: dict) -> str:
     panels = []
     for condition, entry in results["conditions"].items():
+        if entry["contrasts"] is None:
+            continue
         rows = []
         for key, label, series in CONTRAST_ROWS:
             c = entry["contrasts"][key]
             rows.append({"label": label, "mean": c["mean"], "low": c["low"], "high": c["high"], "series": series,
                          "tip": f"{condition}, {label}: {c['mean']:+.4f} [{c['low']:+.4f}, {c['high']:+.4f}], "
                                 f"n = {c['n']}"})
-        panels.append({"title": f"{condition} ({entry['episodes']} episodes)", "rows": rows})
+        state = ", incomplete" if entry.get("status") == "incomplete" else ""
+        panels.append({"title": f"{condition} ({entry['episodes']} episodes{state})", "rows": rows})
     return svgplot.interval_panels(
         panels, title="Paired differences in closed-loop cost J on held-out episodes",
         subtitle=f"Mean and 95% t interval per condition; positive favours the second arm; band: within "
@@ -745,6 +1021,8 @@ def cost_figure(results: dict) -> str:
     labels = {"r0_silent": "exclusive, silent", "r0_quantized": "exclusive, quantized feedback",
               "r1_silent": "progressive, silent", "r1_quantized": "progressive, quantized feedback"}
     for condition, entry in results["conditions"].items():
+        if entry["arms"] is None:
+            continue
         rows = []
         for arm, label in labels.items():
             a = entry["arms"][arm]
@@ -855,11 +1133,13 @@ def main(argv: list[str] | None = None) -> int:
     freeze.add_argument("--memory-limit-mb", type=int, default=4096)
     freeze.add_argument("--out", default=str(STUDY_DIR / "protocol.json"))
     freeze.add_argument("--document", default=str(Path("docs") / "protocols" / "STUDY-001.md"))
+    freeze.add_argument("--allow-uncommitted", action="store_true", help="for tests only")
     add_workers(freeze)
     freeze.set_defaults(run=command_freeze)
     heldout = commands.add_parser("heldout", help="run the frozen protocol on held-out episodes")
     heldout.add_argument("--protocol", default=str(STUDY_DIR / "protocol.json"))
     heldout.add_argument("--out", default=str(STUDY_DIR / "heldout"))
+    heldout.add_argument("--profile", default=str(PROFILE_PATH))
     heldout.add_argument("--allow-uncommitted", action="store_true", help="for tests only")
     add_workers(heldout)
     heldout.set_defaults(run=command_heldout)
@@ -867,6 +1147,8 @@ def main(argv: list[str] | None = None) -> int:
     analyze_parser.add_argument("--protocol", default=str(STUDY_DIR / "protocol.json"))
     analyze_parser.add_argument("--episodes", default=str(STUDY_DIR / "heldout" / "episodes.json"))
     analyze_parser.add_argument("--out", default=str(STUDY_DIR / "results.json"))
+    analyze_parser.add_argument("--manifest", help="default: manifest.json beside the episodes")
+    analyze_parser.add_argument("--no-manifest", action="store_true", help="analyse episodes that have no manifest")
     analyze_parser.set_defaults(run=command_analyze)
     offline = commands.add_parser("offline", help="a small replay of a few arms and episodes")
     offline.add_argument("--protocol", default=str(STUDY_DIR / "protocol.json"))
