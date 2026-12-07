@@ -28,8 +28,8 @@
     {
       "id": "STUDY-001",
       "spec": "docs/work/STUDY-001.md",
-      "status": "changes_requested",
-      "prior_states": ["ready", "in_progress", "in_review"],
+      "status": "in_progress",
+      "prior_states": ["ready", "in_progress", "in_review", "changes_requested"],
       "developer": "Claude",
       "reviewer": "Codex",
       "review_record": null
