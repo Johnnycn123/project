@@ -23,7 +23,7 @@ def synthetic_protocol(episodes=4, conditions=("poisson",), **base_changes):
         "arms": {c: {arm: study.candidates(arm)[0].describe() for arm in study.ARMS} for c in conditions},
         "primary": {"allowed_off": {c: {"exclusive": "r0_silent", "progressive": "r1_silent"} for c in conditions}},
         "metric": {"delta_J": 0.05},
-        "episodes_per_condition": episodes,
+        "episodes_per_condition": {c: episodes for c in conditions},
         "heldout": {"namespace": "heldout", "first_episode": 0, "fidelity": "replay"},
         "inputs": {"source_sha256": "c0de" * 16},
     }
@@ -41,7 +41,8 @@ def synthetic_episodes(protocol, protocol_sha256, cost=lambda condition, arm, ep
                         "counts": {k: 0 for k in COUNT_KEYS},
                         "ledger": {"feedback": feedback, "window_us": [0, 1000]}})
     return {"protocol_sha256": protocol_sha256, "source_sha256": protocol["inputs"]["source_sha256"],
-            "run_id": "run-1", "namespace": "heldout", "episodes": study.planned_episodes(protocol),
+            "run_id": "run-1", "namespace": "heldout",
+            "episodes": {c: study.planned_episodes(protocol, c) for c in protocol["conditions"]},
             "records": records}
 
 
@@ -261,6 +262,18 @@ class IntegrityTests(unittest.TestCase):
             self.assertIn("poisson", figure)
             self.assertNotIn("bursty", figure)
 
+    def test_each_condition_is_checked_against_its_own_planned_episodes(self):
+        protocol = synthetic_protocol(2, conditions=("poisson", "bursty"))
+        protocol["episodes_per_condition"]["bursty"] = 3
+        document = synthetic_episodes(protocol, self.sha)
+        self.assertEqual(len(document["records"]), (2 + 3) * len(study.ARMS))
+        self.assertEqual(study.check_episodes(protocol, self.sha, document), [])
+        results = study.analyze(document["records"], protocol)["conditions"]
+        self.assertEqual((results["poisson"]["planned_episodes"], results["bursty"]["planned_episodes"]), (2, 3))
+        document["records"] = [r for r in document["records"] if (r["condition"], r["episode"]) != ("bursty", 2)]
+        with self.assertRaisesRegex(study.IntegrityError, "10 planned runs are missing"):
+            study.check_episodes(protocol, self.sha, document)
+
     def test_a_protocol_without_the_plan_fields_is_refused(self):
         del self.protocol["heldout"]
         self.assertRefused("lacks a field the plan needs")
@@ -449,6 +462,49 @@ class ExecutionTests(unittest.TestCase):
             self.assertIn("code differs from the code the protocol froze", stderr.getvalue())
 
 
+class FreezeTests(unittest.TestCase):
+    def test_freezing_plans_each_condition_from_the_pilot_spread_and_records_the_code(self):
+        profile = ROOT / study.PROFILE_PATH
+        tuning = {"conditions": {c: {arm: {"method": study.candidates(arm)[0].describe()} for arm in study.ARMS}
+                                 for c in study.CONDITIONS}}
+        spread = {c: 0.001 for c in study.CONDITIONS} | {"bursty": 0.1}
+
+        def summary(condition):
+            means = {arm: 1.0 for arm in study.ARMS} | {"r0_silent": 0.9}
+            contrasts = {name: {"mean": 0.0, "sd": spread[condition] if name != "interaction" else 0.0}
+                         for name in ("V_exclusive", "V_progressive", "interaction")}
+            return {"arm_means": means, "contrasts": contrasts}
+
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            study.write_json(root / "tuning.json", tuning)
+            study.write_json(root / "pilot.json", {
+                "tuning_sha256": study.sha256_file(root / "tuning.json"), "per_episode_arm_wall_s": 2.0,
+                "peak_worker_memory_mb": 60.0, "summary": {c: summary(c) for c in study.CONDITIONS}})
+            arguments = ["freeze", "--tuning", str(root / "tuning.json"), "--pilot", str(root / "pilot.json"),
+                         "--profile", str(profile), "--out", str(root / "protocol.json"),
+                         "--document", str(root / "protocol.md"), "--workers", "8", "--allow-uncommitted"]
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(study.main(arguments), 0)
+            protocol = study.read_json(root / "protocol.json")
+            n = stats.episodes_for_half_width(0.1, study.DELTA_J / 2)
+            self.assertEqual(protocol["episodes_per_condition"], {c: 30 for c in study.CONDITIONS} | {"bursty": n})
+            self.assertEqual(protocol["resources"]["heldout_runs"], (5 * 30 + n) * len(study.ARMS))
+            self.assertEqual(protocol["primary"]["allowed_off"]["poisson"],
+                             {"exclusive": "r0_silent", "progressive": "r1_silent"})
+            self.assertEqual(protocol["inputs"]["source_sha256"], study.source_digest())
+            self.assertEqual(protocol["inputs"]["profile_sha256"], study.sha256_file(profile))
+            self.assertEqual(study.config_from(protocol, "slow_cpu"), study.config_for("slow_cpu"))
+            self.assertEqual(len(study.planned_runs(protocol)), protocol["resources"]["heldout_runs"])
+            self.assertIn(f"| bursty | bursty | 0.35 | 1 | {n}（第 0 至 {n - 1} 回合） |",
+                          (root / "protocol.md").read_text(encoding="utf-8"))
+            # A pilot that ran other tuned settings cannot be frozen with this tuning.
+            study.write_json(root / "tuning.json", dict(tuning, note="changed"))
+            with contextlib.redirect_stderr(io.StringIO()) as stderr, self.assertRaises(SystemExit):
+                study.main(arguments)
+            self.assertIn("other tuned settings", stderr.getvalue())
+
+
 class ArtefactTests(unittest.TestCase):
     def results(self):
         protocol = synthetic_protocol(4, conditions=("bursty",))
@@ -513,14 +569,15 @@ class ProtocolDocumentTests(unittest.TestCase):
                                         for c in study.CONDITIONS}},
             "metric": {"tol_position_mm": 10.0, "tol_speed_mm_s": 20.0, "control_ref_mm_s2": 500.0,
                        "warmup_ticks": 50, "delta_J": 0.05, "delta_J_basis": "basis."},
-            "interval": "t", "episodes_per_condition": 30, "episodes_basis": "pilot.",
+            "interval": "t", "episodes_per_condition": {c: 30 for c in study.CONDITIONS} | {"bursty": 400},
+            "episodes_basis": "pilot.",
             "failures": {"group_failure": "a", "episode_failure": "b", "timeout": "c"}, "integrity": "checked",
             "heldout": {"namespace": "heldout", "first_episode": 0, "fidelity": "replay"},
             "namespaces": {"tuning": "t", "pilot": "p", "heldout": "h"}, "seed_derivation": "sha",
             "inputs": {"profile_version": "v", "profile_sha256": "x", "tuning_sha256": "y", "pilot_sha256": "z",
                        "source_sha256": "s", "source_commit": "abc"},
             "resources": {"workers": 8, "memory_limit_mb": 4096, "pilot_per_episode_arm_wall_s": 1.0,
-                          "pilot_peak_worker_memory_mb": 90.0},
+                          "pilot_peak_worker_memory_mb": 90.0, "heldout_runs": 5500, "heldout_wall_estimate_s": 690.0},
             "fidelity": {"batch": "replay", "validation": "image"},
         }
         text = study.protocol_markdown(protocol, "studies/study_001/protocol.json")
@@ -528,10 +585,12 @@ class ProtocolDocumentTests(unittest.TestCase):
             # One row per arm, plus the allowed-off choice row.
             self.assertEqual(text.count(f"| {condition} | r"), len(study.ARMS) + 1)
         self.assertIn("always precise; dark images always precise", text)
+        self.assertIn("[250, 1000, 4000] us, broadcast; always precise", text)
         self.assertIn("follow the recommendation; always precise", text)
-        self.assertIn("30 个独立留出回合", text)
+        self.assertIn("| light | poisson | 0.1 | 1 | 30（第 0 至 29 回合） |", text)
+        self.assertIn("| bursty | bursty | 0.35 | 1 | 400（第 0 至 399 回合） |", text)
         self.assertIn("完整性：checked。", text)
-        self.assertIn("第 0 至 29 回合", text)
+        self.assertIn("留出共 5500 次运行，预计墙钟约 12 分钟", text)
 
 
 if __name__ == "__main__":

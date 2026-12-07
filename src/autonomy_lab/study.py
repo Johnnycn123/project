@@ -447,8 +447,9 @@ def _describe_method(method: dict) -> str:
         rule = ("always precise" if policy["threshold"] <= 0 else f"{policy['low']} unless the smoothed grant delay "
                 f"reaches {policy['threshold']} us" if policy["threshold"] < NEVER else f"always {policy['low']}")
     elif policy["kind"] == "quantized":
-        rule = (f"code thresholds {method['thresholds_us']} us; precise when the symbol is at least "
-                f"{policy['threshold']:g}, else {policy['low']}")
+        rule = (f"code thresholds {method['thresholds_us']} us, broadcast; always precise" if policy["threshold"] <= 0
+                else f"code thresholds {method['thresholds_us']} us; precise when the symbol is at least "
+                     f"{policy['threshold']:g}, else {policy['low']}")
     elif policy["kind"] == "coder":
         margin = method["margin_us"]
         rule = ("follow the recommendation; always precise" if margin <= -NEVER else
@@ -492,8 +493,7 @@ def protocol_markdown(protocol: dict, path: str) -> str:
         f"+ (u/{protocol['metric']['control_ref_mm_s2']:g} mm/s²)²，对各组和预热 {protocol['metric']['warmup_ticks']} 拍之后的"
         f"控制拍取平均。最小有意义差异 δ_J = {protocol['metric']['delta_J']}：{protocol['metric']['delta_J_basis']}",
         "",
-        f"区间：{protocol['interval']}。每个工况 {protocol['episodes_per_condition']} 个独立留出回合，依据："
-        f"{protocol['episodes_basis']}。判读：区间下界高于 δ_J 为有意义收益，上界低于 −δ_J 为有意义损失，"
+        f"区间：{protocol['interval']}。各工况的独立留出回合数见工况表，依据：{protocol['episodes_basis']}。判读：区间下界高于 δ_J 为有意义收益，上界低于 −δ_J 为有意义损失，"
         "整段落在 ±δ_J 内为等效，其余按方向记为不足 δ_J 或未定。",
         "",
         f"失败口径：组失败指{protocol['failures']['group_failure']}；回合失败指{protocol['failures']['episode_failure']}；"
@@ -503,11 +503,14 @@ def protocol_markdown(protocol: dict, path: str) -> str:
         "",
         "## 工况",
         "",
-        "| 工况 | 背景业务 | 负载 | 计算耗时倍数 |",
-        "| --- | --- | ---: | ---: |",
+        "| 工况 | 背景业务 | 负载 | 计算耗时倍数 | 留出回合 |",
+        "| --- | --- | ---: | ---: | ---: |",
     ]
+    first = protocol["heldout"]["first_episode"]
     for name, spec in protocol["conditions"].items():
-        lines.append(f"| {name} | {spec['traffic']['kind']} | {spec['traffic']['load']} | {spec.get('cpu_scale', 1.0):g} |")
+        count = protocol["episodes_per_condition"][name]
+        lines.append(f"| {name} | {spec['traffic']['kind']} | {spec['traffic']['load']} | {spec.get('cpu_scale', 1.0):g} "
+                     f"| {count}（第 {first} 至 {first + count - 1} 回合） |")
     base = protocol["base_config"]
     lines += [
         "",
@@ -543,13 +546,12 @@ def protocol_markdown(protocol: dict, path: str) -> str:
         "",
         f"输入指纹：服务轮廓版本 `{inputs['profile_version']}`，SHA-256 `{inputs['profile_sha256']}`；调参记录 "
         f"`{inputs['tuning_sha256']}`；验证记录 `{inputs['pilot_sha256']}`；包源码摘要 `{inputs['source_sha256']}`"
-        f"（冻结时的代码提交 `{inputs['source_commit']}`）。留出回合用命名空间 `{protocol['heldout']['namespace']}` 的"
-        f"第 {protocol['heldout']['first_episode']} 至 "
-        f"{protocol['heldout']['first_episode'] + protocol['episodes_per_condition'] - 1} 回合，"
-        f"{protocol['heldout']['fidelity']} 保真度。",
+        f"（冻结时的代码提交 `{inputs['source_commit']}`）。留出回合用命名空间 `{protocol['heldout']['namespace']}`，"
+        f"回合编号见工况表，{protocol['heldout']['fidelity']} 保真度。",
         "",
         f"本机资源：{resources['workers']} 个工作进程，内存上限 {resources['memory_limit_mb']} MB；验证阶段每臂每回合约 "
         f"{resources['pilot_per_episode_arm_wall_s']:.2f} s，单进程峰值约 {resources['pilot_peak_worker_memory_mb']:.0f} MB。"
+        f"留出共 {resources['heldout_runs']} 次运行，预计墙钟约 {resources['heldout_wall_estimate_s'] / 60:.0f} 分钟。"
         f"批量运行采用 {protocol['fidelity']['batch']} 保真度，验证用 {protocol['fidelity']['validation']}。",
         "",
     ]
@@ -557,13 +559,13 @@ def protocol_markdown(protocol: dict, path: str) -> str:
 
 
 def command_freeze(args: argparse.Namespace) -> int:
-    tuning_path, pilot_path = Path(args.tuning), Path(args.pilot)
+    tuning_path, pilot_path, profile_path = Path(args.tuning), Path(args.pilot), Path(args.profile)
     tuning, pilot = read_json(tuning_path), read_json(pilot_path)
-    profile = read_json(PROFILE_PATH)
+    profile = read_json(profile_path)
     if args.allow_uncommitted:
         source_commit = None
     else:
-        if git("status", "--porcelain", "--", "src", "tools", str(PROFILE_PATH), str(tuning_path), str(pilot_path)):
+        if git("status", "--porcelain", "--", "src", "tools", str(profile_path), str(tuning_path), str(pilot_path)):
             raise ValueError("commit the code, the profile, the tuning and the pilot before freezing")
         source_commit = git("rev-parse", "HEAD")
     if pilot.get("tuning_sha256") != sha256_file(tuning_path):
@@ -573,7 +575,12 @@ def command_freeze(args: argparse.Namespace) -> int:
         means = entry["arm_means"]
         allowed_off[condition] = {mode: (silent if means[silent] <= means[quantized] else quantized)
                                   for mode, (silent, quantized) in PRIMARY.items()}
-    needed = max(entry["episodes_for_half_width"] for entry in pilot["summary"].values())
+    episodes = {}
+    for condition, entry in pilot["summary"].items():
+        worst = max(entry["contrasts"][name]["sd"] for name in ("V_exclusive", "V_progressive", "interaction"))
+        episodes[condition] = max(args.minimum,
+                                  stats.episodes_for_half_width(max(worst, 1e-9), DELTA_J / 2, cap=args.cap))
+    runs = sum(episodes.values()) * len(ARMS)
     protocol = {
         "schema_version": 1,
         "study": "STUDY-001",
@@ -603,10 +610,10 @@ def command_freeze(args: argparse.Namespace) -> int:
         "integrity": "analysis stops without output when the episodes name another protocol or code digest, when "
                      "a planned (condition, arm, episode) run is missing, repeated or joined by an unplanned one, or "
                      "when a run's namespace, run id, method or configuration differs from this plan",
-        "episodes_per_condition": min(max(needed, args.minimum), args.cap),
-        "episodes_basis": f"t interval half-width at most delta_J/2 for the worst of V_exclusive, V_progressive and "
-                          f"the interaction in the pilot, at least {args.minimum}, capped at {args.cap} by the "
-                          f"local budget",
+        "episodes_per_condition": episodes,
+        "episodes_basis": f"per condition, the smallest n whose t interval half-width is at most delta_J/2 at the "
+                          f"pilot's largest standard deviation among V_exclusive, V_progressive and the "
+                          f"interaction; at least {args.minimum}, at most {args.cap} by the local budget",
         "heldout": {"namespace": "heldout", "first_episode": 0, "fidelity": "replay"},
         "namespaces": {"tuning": "calibration episodes 0-7", "pilot": "calibration episodes 1000+",
                        "heldout": "heldout episodes 0..n-1"},
@@ -614,8 +621,10 @@ def command_freeze(args: argparse.Namespace) -> int:
         "interval": "two-sided 95% Student t interval of episode-level paired differences",
         "resources": {"workers": args.workers, "memory_limit_mb": args.memory_limit_mb,
                       "pilot_per_episode_arm_wall_s": pilot["per_episode_arm_wall_s"],
-                      "pilot_peak_worker_memory_mb": pilot["peak_worker_memory_mb"]},
-        "inputs": {"profile_version": profile["version"], "profile_sha256": sha256_file(PROFILE_PATH),
+                      "pilot_peak_worker_memory_mb": pilot["peak_worker_memory_mb"],
+                      "heldout_runs": runs,
+                      "heldout_wall_estimate_s": runs * pilot["per_episode_arm_wall_s"] / args.workers},
+        "inputs": {"profile_version": profile["version"], "profile_sha256": sha256_file(profile_path),
                    "tuning_sha256": sha256_file(tuning_path), "pilot_sha256": sha256_file(pilot_path),
                    "source_sha256": source_digest(), "source_commit": source_commit},
         "fidelity": {"batch": "replay", "validation": "image fidelity on the first episodes of each condition"},
@@ -624,13 +633,13 @@ def command_freeze(args: argparse.Namespace) -> int:
     document = Path(args.document)
     document.parent.mkdir(parents=True, exist_ok=True)
     document.write_text(protocol_markdown(protocol, Path(args.out).as_posix()), encoding="utf-8", newline="\n")
-    print(f"protocol with {protocol['episodes_per_condition']} episodes per condition -> {args.out}, {document}")
+    print(f"protocol with episodes per condition {episodes}, {runs} runs -> {args.out}, {document}")
     return 0
 
 
-def planned_episodes(protocol: dict) -> list[int]:
+def planned_episodes(protocol: dict, condition: str) -> list[int]:
     first = protocol["heldout"]["first_episode"]
-    return list(range(first, first + protocol["episodes_per_condition"]))
+    return list(range(first, first + protocol["episodes_per_condition"][condition]))
 
 
 def command_heldout(args: argparse.Namespace) -> int:
@@ -652,12 +661,14 @@ def command_heldout(args: argparse.Namespace) -> int:
     if sha256_file(profile_path) != protocol["inputs"]["profile_sha256"]:
         raise ValueError("the profile differs from the one the protocol froze")
     held = protocol["heldout"]
-    episodes = planned_episodes(protocol)
-    configs = {condition: config_from(protocol, condition) for condition in protocol["conditions"]}
+    episodes = {condition: planned_episodes(protocol, condition) for condition in protocol["conditions"]}
     run_id = uuid.uuid4().hex
+    tasks = [task(config_from(protocol, condition), condition, held["namespace"], episode, method, held["fidelity"],
+                  {"run_id": run_id})
+             for condition in protocol["conditions"] for method in protocol["arms"][condition].values()
+             for episode in episodes[condition]]
     started = time.perf_counter()
-    records = evaluate(protocol["arms"], held["namespace"], episodes, args.workers, held["fidelity"], configs,
-                       {"run_id": run_id}, profile_path)
+    records = run_tasks(tasks, args.workers, profile_path)
     wall = time.perf_counter() - started
     unchanged(source)
     out = Path(args.out)
@@ -668,7 +679,8 @@ def command_heldout(args: argparse.Namespace) -> int:
     manifest = {"freeze_commit": freeze_commit, "head_commit": head_commit, "run_id": run_id,
                 "protocol_sha256": protocol_sha256, "source_sha256": source,
                 "profile_version": protocol["inputs"]["profile_version"],
-                "episodes_per_condition": len(episodes), "runs": len(records), "failed_runs": len(failed),
+                "episodes_per_condition": {c: len(e) for c, e in episodes.items()}, "runs": len(records),
+                "failed_runs": len(failed),
                 "outcomes_sha256": outcomes_digest(records),
                 "workers": args.workers, "wall_s": wall,
                 "peak_worker_memory_mb": max((r["peak_memory_mb"] or 0) for r in records),
@@ -687,8 +699,8 @@ def planned_runs(protocol: dict) -> dict:
     """(condition, arm, episode) -> (method digest, configuration digest) for every run the protocol plans."""
     try:
         plan = {}
-        episodes = planned_episodes(protocol)
         for condition in protocol["conditions"]:
+            episodes = planned_episodes(protocol, condition)
             config = digest(config_to_dict(config_from(protocol, condition)))
             arms = protocol["arms"][condition]
             if set(arms) != set(ARMS):
@@ -774,10 +786,10 @@ def analyze(records: list[dict], protocol: dict) -> dict:
     episode from every arm of that condition, so the pairing never changes silently; the condition
     then reports how many planned episodes were complete and every verdict reads ``incomplete``.
     """
-    planned = planned_episodes(protocol)
     delta = protocol["metric"]["delta_J"]
     by_condition = {}
     for condition in protocol["conditions"]:
+        planned = planned_episodes(protocol, condition)
         rows = [r for r in records if r["condition"] == condition]
         failed = sorted((r for r in rows if r["status"] != "ok"), key=lambda r: (r["episode"], r["arm"]))
         excluded = sorted({r["episode"] for r in failed})
@@ -1232,8 +1244,8 @@ def main(argv: list[str] | None = None) -> int:
     tune_parser.set_defaults(run=command_tune)
     pilot = commands.add_parser("pilot", help="run tuned arms on fresh calibration episodes")
     pilot.add_argument("--tuning", default=str(STUDY_DIR / "tuning.json"))
-    pilot.add_argument("--episodes", type=int, default=16)
-    pilot.add_argument("--cap", type=int, default=80)
+    pilot.add_argument("--episodes", type=int, default=32)
+    pilot.add_argument("--cap", type=int, default=1000)
     pilot.add_argument("--out", default=str(STUDY_DIR / "pilot.json"))
     add_workers(pilot)
     pilot.set_defaults(run=command_pilot)
@@ -1241,10 +1253,11 @@ def main(argv: list[str] | None = None) -> int:
     freeze.add_argument("--tuning", default=str(STUDY_DIR / "tuning.json"))
     freeze.add_argument("--pilot", default=str(STUDY_DIR / "pilot.json"))
     freeze.add_argument("--minimum", type=int, default=30)
-    freeze.add_argument("--cap", type=int, default=80)
+    freeze.add_argument("--cap", type=int, default=1000)
     freeze.add_argument("--memory-limit-mb", type=int, default=4096)
     freeze.add_argument("--out", default=str(STUDY_DIR / "protocol.json"))
     freeze.add_argument("--document", default=str(Path("docs") / "protocols" / "STUDY-001.md"))
+    freeze.add_argument("--profile", default=str(PROFILE_PATH))
     freeze.add_argument("--allow-uncommitted", action="store_true", help="for tests only")
     add_workers(freeze)
     freeze.set_defaults(run=command_freeze)
