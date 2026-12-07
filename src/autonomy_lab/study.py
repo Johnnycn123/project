@@ -19,6 +19,10 @@ Stages and where their evidence goes:
 
 Calibration and held-out scenarios come from the namespaces ``calibration`` and ``heldout``; every
 random stream is derived from its namespace path with SHA-256, so the two never share draws.
+
+Held-out episodes are whole-batch output and go to runs/study_001/heldout, outside version control;
+a copy of their manifest, whose outcomes digest lets a rebuild be compared exactly, is kept under
+studies/study_001 with the protocol, tuning, pilot, results and the trace extract.
 """
 
 from __future__ import annotations
@@ -687,6 +691,8 @@ def command_heldout(args: argparse.Namespace) -> int:
                 "python": platform.python_version(), "platform": platform.platform(),
                 "episodes_sha256": sha256_file(out / "episodes.json")}
     write_json(out / "manifest.json", manifest)
+    if args.record:
+        write_json(Path(args.record), manifest)
     print(f"{len(records)} held-out runs, {len(failed)} failed, in {wall:.0f} s -> {out}")
     return 0
 
@@ -1263,14 +1269,16 @@ def main(argv: list[str] | None = None) -> int:
     freeze.set_defaults(run=command_freeze)
     heldout = commands.add_parser("heldout", help="run the frozen protocol on held-out episodes")
     heldout.add_argument("--protocol", default=str(STUDY_DIR / "protocol.json"))
-    heldout.add_argument("--out", default=str(STUDY_DIR / "heldout"))
+    heldout.add_argument("--out", default=str(Path("runs") / "study_001" / "heldout"))
+    heldout.add_argument("--record", default=str(STUDY_DIR / "heldout" / "manifest.json"),
+                         help="a copy of the manifest to keep under version control; empty to skip")
     heldout.add_argument("--profile", default=str(PROFILE_PATH))
     heldout.add_argument("--allow-uncommitted", action="store_true", help="for tests only")
     add_workers(heldout)
     heldout.set_defaults(run=command_heldout)
     analyze_parser = commands.add_parser("analyze", help="recompute the result tables from stored episodes")
     analyze_parser.add_argument("--protocol", default=str(STUDY_DIR / "protocol.json"))
-    analyze_parser.add_argument("--episodes", default=str(STUDY_DIR / "heldout" / "episodes.json"))
+    analyze_parser.add_argument("--episodes", default=str(Path("runs") / "study_001" / "heldout" / "episodes.json"))
     analyze_parser.add_argument("--out", default=str(STUDY_DIR / "results.json"))
     analyze_parser.add_argument("--manifest", help="default: manifest.json beside the episodes")
     analyze_parser.add_argument("--no-manifest", action="store_true", help="analyse episodes that have no manifest")
