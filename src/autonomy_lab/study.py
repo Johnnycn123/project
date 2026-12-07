@@ -1172,7 +1172,7 @@ def main(argv: list[str] | None = None) -> int:
     trace.add_argument("--condition", default="bursty")
     trace.add_argument("--episode", type=int, default=0)
     trace.add_argument("--namespace", default="heldout")
-    trace.add_argument("--arms", nargs="+", default=["r1_silent", "r1_quantized"])
+    trace.add_argument("--arms", nargs="+", default=["r0_silent", "r0_quantized"])
     trace.add_argument("--group", type=int, default=0)
     trace.add_argument("--out", default=str(STUDY_DIR / "trace" / "trace.json"))
     trace.add_argument("--full-out", default=str(Path("runs") / "study_001" / "trace_full.json"))
