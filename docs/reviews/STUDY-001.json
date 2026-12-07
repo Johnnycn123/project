@@ -1,0 +1,36 @@
+{
+  "task": "STUDY-001",
+  "reviewer": "Codex",
+  "verdict": "accepted",
+  "revision": "525f8d41b46b9e448200f22e7153b30dc8e81dfa",
+  "pull_request": "https://github.com/Johnnycn123/project/pull/6",
+  "freeze_revision": "15587f7fa9489b27a11fc180e5e189b9c4b9ffed",
+  "scope": "三组车、固定服务轮廓、六工况与冻结策略。纠正版使用相同回合和协议。观察到的动作反例为探索性单轨迹，H1 的条件期望频率仍未估计。",
+  "checks": [
+    {
+      "command": "python -B tools/verify.py",
+      "outcome": "Windows、CPython 3.10.5，185 项通过。被审实现提交的 Ubuntu/Python 3.10 和 Windows/Python 3.14 CI 通过。",
+      "url": "https://github.com/Johnnycn123/project/actions/runs/47913141216"
+    },
+    {
+      "command": "PYTHONPATH=src;tests（Windows 路径列表），python -B -m unittest test_fleet.CpuTests test_fleet.SingleSendTests test_fleet.RequestCodeTests -v",
+      "outcome": "8 项通过。已确认后就绪的精化、被新帧超越、发送边界、相同申请携带信息的一致性、不同长度的编码和运行作业剩余时间均有回归覆盖。原反例的首帧只交付一次。"
+    },
+    {
+      "command": "核对原始与纠正两份 episodes.json 的文件指纹、源码、协议、计划键及结果摘要，逐条比较科学字段。按独立回合用 statistics.mean 和 stdev 及 29、449 自由度的 t 临界值另算区间，并以每个候选原始校准代价复核均值和选择。",
+      "outcome": "双方各 6000 条成功记录，600 个配对场景回合。其他五工况的 5700 条科学记录相同，慢 CPU 的 300 条改变，重复接收总数 8 → 0。60 个调参选择均保持冻结选择。纠正结果摘要 9a7371b831c1bdaa96d86087fdb2fd7bb96d9b403dbbd31622866521aad78ca2。慢 CPU 的净收益为 −0.00453385，95% 区间 [−0.00584132, −0.00322639]。六工况交互差逐回合为零。"
+    },
+    {
+      "command": "从冻结 protocol.json 按 study.task 和 study.run_tasks 重新执行 slow_cpu 全 30 回合的 10 臂，以及其余五工况回合 0 的 10 臂（8 进程）。选取与比较方法见 docs/reviews/STUDY-001-evidence.md 末节。",
+      "outcome": "350 次重新执行，每次科学字段（含代价、逐组代价、指标、事件计数、资源账和方法/配置指纹）与纠正记录全部一致。另核对全体 6000 行的路径计数，首条建议前的低档动作只见于任务编码臂，r0 快路径共 746 次，r1 渐进路径共 746 次。"
+    },
+    {
+      "command": "python -B studies/study_001/exploration/action_flip.py runs/codex_review/flip.json",
+      "outcome": "在纠正实现上重放四次，目标决定的局部视图及档位一致。J_fast − J_precise 在原背景为 +0.00046680，在额外四条隐藏申请下为 −0.00162514。产物与入库文件逐字节一致。"
+    },
+    {
+      "command": "tools/run_study.py 的 analyze、tables、trace、figures、compare-tuning 以及 studies/study_001/corrected/render_tables.py，全部输出到独立位置。",
+      "outcome": "原冻结结果 JSON、两张 Markdown 表（原版与修正对照）、调参比较、轨迹抽取及三幅 SVG 与入库文件逐字节相同。tables 写入文件在 GBK 输出设置下成功。"
+    }
+  ]
+}

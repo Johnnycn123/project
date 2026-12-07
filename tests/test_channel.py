@@ -412,6 +412,99 @@ class PayloadCapacityTests(unittest.TestCase):
         self.assertEqual((record.start_us, record.end_us), (6, 8))
 
 
+class RegisteredQueueEncoder:
+    """A feedback encoder that reads state outside the channel, as an arbiter's registry would be."""
+
+    alphabet = 4
+    largest = 3
+
+    def __init__(self, registry):
+        self.registry = registry
+
+    def compose(self, waiting):
+        return min(len(self.registry), 3)
+
+
+class ExchangeTests(unittest.TestCase):
+    """Request frames, message payloads and arbiter encoders used by the multi-vehicle study."""
+
+    def test_requests_reach_the_arbiter_and_pay_airtime_in_their_own_account(self):
+        request = Frame("R", FrameKind.REQUEST, "node_a", ("arbiter",), 0, 1, 1, Constant(13))
+        loop, channel = run((request, A), 6)
+        self.assertEqual(timing(channel.records()), {"R": (0, 0, 2, 2), "A": (1, 2, 5, 5)})
+        ledger = channel.ledger(0, 6)
+        self.assertEqual((ledger.request_us, ledger.data_us, ledger.idle_us), (2, 3, 1))
+        self.assertEqual(ledger.busy_us(FrameKind.REQUEST), 2)
+        self.assertEqual([(r.received_us, r.notice.kind, r.notice.symbol) for r in channel.view("arbiter").receipts],
+                         [(2, NoticeKind.REQUEST, 13)])
+        self.assertEqual(channel.record("R").wire_symbol, 13)
+        with self.assertRaisesRegex(ValueError, "not submitted"):
+            channel.record("missing")
+        with self.assertRaises(ValueError):
+            Frame("R", FrameKind.REQUEST, "node_a", ("arbiter",), 0, 1, 1, RegisteredQueueEncoder([]))
+
+    def test_data_frames_carry_message_bytes_that_fit_their_payload(self):
+        message = bytes(range(11))
+        padded = data("D", "node_a", "receiver_a", 0, payload=13, content=message)
+        loop, channel = run((padded,), 14)
+        self.assertEqual(timing(channel.records()), {"D": (0, 0, 14, 14)})
+        self.assertEqual([(d.frame_id, d.content) for d in channel.deliveries("receiver_a")], [("D", message)])
+        self.assertEqual(channel.record("D").delivered_content, message)
+        for payload, content in ((10, message), (13, b"")):
+            with self.subTest(payload=payload, content=content), self.assertRaises(ValueError):
+                data("D", "node_a", "receiver_a", 0, payload=payload, content=content)
+
+    def test_feedback_may_compose_from_an_external_registry_within_its_declared_symbols(self):
+        registry = []
+        encoder = RegisteredQueueEncoder(registry)
+        loop = EventLoop()
+        channel = Channel(loop, PHY)
+        channel.submit(Frame("F1", FrameKind.FEEDBACK, "arbiter", ("node",), 0, 1, 1, encoder))
+        channel.submit(Frame("F2", FrameKind.FEEDBACK, "arbiter", ("node",), 3, 1, 1, encoder))
+        loop.schedule(1, Phase.SAMPLE, lambda: registry.extend(["x", "y"]))
+        loop.run(6)
+        self.assertEqual([r.notice.symbol for r in channel.view("node").receipts], [0, 2])
+        with self.assertRaisesRegex(ValueError, "needs a payload byte"):
+            Frame("F", FrameKind.FEEDBACK, "arbiter", ("node",), 0, 1, 0, encoder)
+
+        class Liar(RegisteredQueueEncoder):
+            def compose(self, waiting):
+                return 4
+
+        loop = EventLoop()
+        channel = Channel(loop, PHY)
+        channel.submit(Frame("F", FrameKind.FEEDBACK, "arbiter", ("node",), 0, 1, 1, Liar(registry)))
+        with self.assertRaisesRegex(ValueError, "outside its declared symbols"):
+            loop.run(2)
+
+
+class ObserverTests(unittest.TestCase):
+    def test_observers_see_each_event_as_it_executes_and_may_react_to_deliveries(self):
+        loop = EventLoop()
+        channel = Channel(loop, PHY)
+        seen, queued = [], []
+
+        def react(event):
+            seen.append((event.at_us, event.phase.name, event.event, event.frame_id))
+            if event.event == "deliver" and event.frame_id == "A":
+                queued.append((channel.waiting(), channel.in_service()))
+                channel.submit(data("reply", "receiver_a", "node_a", loop.now_us, payload=1))
+
+        channel.observe(react)
+        channel.submit(A)
+        channel.submit(B)
+        loop.run(12)
+        self.assertEqual(seen[:3], [(1, "SAMPLE", "register", "A"), (1, "DISPATCH", "start", "A"),
+                                    (2, "SAMPLE", "register", "B")])
+        self.assertIn((4, "SAMPLE", "register", "reply"), seen)
+        # When A was delivered, B waited and nothing was on the air.
+        self.assertEqual([[f.frame_id for f in waiting] for waiting, _ in queued], [["B"]])
+        self.assertEqual([busy for _, busy in queued], [None])
+        self.assertEqual(timing(channel.records())["reply"], (4, 7, 9, 9))
+        with self.assertRaises(TypeError):
+            channel.observe("not callable")
+
+
 class ValidationTests(unittest.TestCase):
     def test_rejects_invalid_physical_parameters(self):
         for rate, overhead in ((0, 0), (-8, 0), (True, 0), (8.0, 0), (8, -1), (8, 0.5)):
