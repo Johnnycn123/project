@@ -13,11 +13,13 @@ Stages, in order, and where their evidence goes (``studies/study_003``):
   every cell's equal-budget family on the tuning episodes (``calibration/tuning.json.gz``); ``pilot`` runs the
   selected rules and the references on fresh episodes to fix the held-out sample size
   (``calibration/pilot.json.gz``).
-* ``dry-run`` rehearses the held-out stage and its analysis on spare episodes; ``freeze`` writes
-  ``protocol.json``, which must be committed before ``heldout`` runs the frozen arms (``heldout/``).
+* ``freeze`` writes ``protocol.json``, which must be committed before ``heldout`` runs the frozen arms
+  (``heldout/``). ``study3_analysis`` holds the rehearsal of the held-out stage, the analysis, tables, figures
+  and replays; ``study3_cli`` joins both command sets.
 
 The stages before the frozen protocol, and the held-out runs, are tied by the run digest: the package source
-without the analysis-only modules (``study3_analysis``, ``svgplot``), which cannot change a run.
+without the modules that only read results or parse arguments (``study3_analysis``, ``study3_cli``,
+``svgplot``), which cannot change a run.
 
 Wall-clock measurements are local software evidence; closed-loop results are virtual time. Every random stream
 is derived from its namespace path with SHA-256, as in STUDY-001 and STUDY-002.
@@ -35,7 +37,6 @@ import math
 import multiprocessing
 import random
 import subprocess
-import sys
 import time
 from pathlib import Path
 
@@ -79,7 +80,7 @@ def committed(*paths: Path) -> bool:
     return len(tracked) == len(names) and not git("status", "--porcelain", "--", *names)
 
 
-ANALYSIS_ONLY = ("study3_analysis.py", "svgplot.py")
+ANALYSIS_ONLY = ("study3_analysis.py", "study3_cli.py", "svgplot.py")
 
 
 def run_digest(directory: Path | None = None) -> str:
@@ -902,31 +903,11 @@ def command_heldout(args: argparse.Namespace) -> int:
     return 0
 
 
-def command_dry_run(args: argparse.Namespace) -> int:
-    """The held-out stage and its analysis on spare episodes of another namespace, before freezing."""
-    from . import study3_analysis as analysis
-
-    tuning, pilot = lp.read_gz(TUNING_PATH), lp.read_gz(PILOT_PATH)
-    protocol = build_protocol(tuning, pilot, main_condition(), workers=args.workers, memory_limit_mb=0,
-                              namespace=NAMESPACES["dry_run"], episodes=BUDGET["dry_run_episodes"])
-    out = Path(args.out)
-    write_json(out / "protocol.json", protocol)
-    protocol_sha = sha256_file(out / "protocol.json")
-    manifest = run_heldout(protocol, protocol_sha, {"freeze_commit": None, "head_commit": None}, args.workers, out,
-                           run_id="dry-run")
-    results = analysis.analyze(protocol, protocol_sha, out)
-    write_json(out / "results.json", results)
-    print(f"dry run: {manifest['runs']} runs in {manifest['wall_s']:.0f} s; analysis of "
-          f"{results['episodes']['complete']} complete episodes -> {out}")
-    return 0
-
-
 # --- entry -------------------------------------------------------------------------------------------------
 
 
-def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="run_study3", description=__doc__.split("\n\n")[0])
-    commands = parser.add_subparsers(dest="command", required=True)
+def register(commands) -> None:
+    """Add the stages that produce runs to the STUDY-003 command line (``study3_cli``)."""
     p = commands.add_parser("sensing-measure", help="time the ladder candidates on STUDY-001's frames")
     p.add_argument("--out", default=str(MEASUREMENT_PATH))
     p.add_argument("--allow-uncommitted", action="store_true", help="for tests only: skip the commit check")
@@ -956,10 +937,6 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--tuning", default=str(TUNING_PATH))
     p.add_argument("--out", default=str(PILOT_PATH))
     p.set_defaults(run=command_pilot)
-    p = commands.add_parser("dry-run", help="rehearse the held-out stage and its analysis on spare episodes")
-    p.add_argument("--workers", type=int, default=8)
-    p.add_argument("--out", default=str(RUNS_DIR / "dryrun"))
-    p.set_defaults(run=command_dry_run)
     p = commands.add_parser("freeze", help="write protocol.json; commit it before the held-out runs")
     p.add_argument("--workers", type=int, default=8)
     p.add_argument("--memory-limit-mb", type=int, default=8192)
@@ -970,16 +947,3 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--out", default=str(HELDOUT_DIR))
     p.add_argument("--allow-uncommitted", action="store_true", help="for tests only: skip the commit check")
     p.set_defaults(run=command_heldout)
-    try:
-        # Analysis, tables, figures and replays live in a module that cannot change a run.
-        from . import study3_analysis
-    except ImportError:
-        study3_analysis = None
-    if study3_analysis is not None:
-        study3_analysis.register(commands)
-    args = parser.parse_args(argv)
-    return args.run(args)
-
-
-if __name__ == "__main__":
-    sys.exit(main())
