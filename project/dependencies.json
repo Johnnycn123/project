@@ -21,7 +21,7 @@
   "study2": ["conditional", "conditional_stats", "fleet", "numeric", "stats", "study", "svgplot"],
   "study2_revision": ["conditional", "conditional_stats", "fleet", "numeric", "study", "study2", "svgplot"],
   "study3": ["calibration", "conditional", "enumeration", "fleet", "ladder_profile", "numeric", "stats", "study"],
-  "study3_analysis": ["ladder_profile", "study", "study3"],
+  "study3_analysis": ["enumeration", "fleet", "ladder_profile", "numeric", "stats", "study", "study3", "svgplot"],
   "study3_cli": ["study3", "study3_analysis"],
   "svgplot": [],
   "vision": ["numeric"]
