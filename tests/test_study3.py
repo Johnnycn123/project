@@ -52,3 +52,50 @@ class MainConditionTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FamilyTests(unittest.TestCase):
+    def test_keys_rank_by_their_best_alternative(self):
+        rows = [{"key": "k1", "alternative": "fast", "D": 0.3}, {"key": "k1", "alternative": "progressive", "D": -0.1},
+                {"key": "k2", "alternative": "fast", "D": -0.2}, {"key": "k2", "alternative": "fast", "D": 0.0},
+                {"key": "k3", "alternative": "progressive", "D": 0.5}]
+        ranked = s3.rank_cell("progressive-silent", "precise", rows)
+        self.assertEqual([(r["key"], r["alternative"], r["n"]) for r in ranked],
+                         [("k1", "progressive", 1), ("k2", "fast", 2), ("k3", "progressive", 1)])
+        self.assertAlmostEqual(ranked[1]["mean_D"], -0.1)
+        # A tie between alternatives goes to the action set's order.
+        tie = s3.rank_cell("progressive-silent", "precise", [{"key": "k", "alternative": "progressive", "D": 0.0},
+                                                             {"key": "k", "alternative": "fast", "D": 0.0}])
+        self.assertEqual(tie[0]["alternative"], "fast")
+
+    def test_every_cell_gets_the_same_number_of_candidates_with_its_anchors_first(self):
+        ranking = [{"key": f"g0|smoothed_delay_us:0|last_delay_us:0|outstanding:0|since_ack_us:{i % 2}",
+                    "alternative": "fast", "mean_D": -1.0 + i} for i in range(2)]
+        sizes = set()
+        for cell in s3.CELLS:
+            entries = s3.family(cell, {"base": "precise", "ranking": ranking}, [1308, 2434])
+            sizes.add(len(entries))
+            anchors = [e["action"] for e in entries if e["kind"] == "anchor"]
+            self.assertEqual(anchors, s3.ACTION_SETS[s3.cell_parts(cell)[0]])
+            tables = [e for e in entries if e["kind"] == "table"]
+            self.assertEqual([t["k"] for t in tables], list(range(1, len(tables) + 1)))
+            # Beyond the ranked keys a larger k repeats the full table: same evaluations, lower index wins ties.
+            self.assertEqual(tables[-1]["actions"], tables[1]["actions"])
+            method = tables[0]["method"]
+            self.assertEqual(method["policy"]["kind"], "action_table")
+            self.assertEqual(method["thresholds_us"], [1308, 2434] if cell.endswith(("quantized", "free")) else [])
+        self.assertEqual(sizes, {s3.BUDGET["candidates"]})
+
+    def test_capability_reads_symbol_history_and_readiness_from_the_rule(self):
+        key = "g1|smoothed_delay_us:1|last_delay_us:0|outstanding:0|since_ack_us:1"
+        symbol = {"kind": "table", "base": "precise", "actions": [[f"{key}|symbol:2", "progressive"]]}
+        found = s3.capability("progressive-quantized", symbol, 3)
+        self.assertEqual((found["symbol"], found["history"], found["readiness"]), (True, True, True))
+        self.assertEqual(found["example"], {"history": key, "actions_by_symbol": {0: "precise", 1: "precise",
+                                                                                   2: "progressive"}})
+        history = {"kind": "table", "base": "precise", "actions": [[key, "fast"]]}
+        self.assertEqual(s3.capability("exclusive-silent", history, 3),
+                         {"symbol": False, "history": True, "readiness": False, "example": None})
+        anchor = {"kind": "anchor", "action": "progressive"}
+        self.assertTrue(s3.capability("progressive-null", anchor, 3)["readiness"])
+        self.assertEqual(s3.main_condition()["thresholds_us"], [1308, 2434])
