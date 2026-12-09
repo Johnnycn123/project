@@ -30,15 +30,18 @@ share one NET-001 channel through a central arbiter:
 from __future__ import annotations
 
 import bisect
+import hashlib
 import math
 import random
-from dataclasses import dataclass, field
+from collections.abc import Mapping
+from dataclasses import dataclass, field, replace
 
 from . import vision
 from .calibration import ServiceProfile, derive_seed
 from .channel import Channel, Constant, Frame, FrameKind, Physical
 from .enumeration import Action
 from .kernel import EventLoop, Phase
+from .numeric import ordered_sum
 
 LIGHT_GAIN = {"dark": 10.0, "dim": 25.0, "normal": 130.0, "bright": 220.0}
 NOISE_LEVEL = {"clean": 2.0, "noisy": 8.0}
@@ -161,12 +164,86 @@ class Scenario:
     disturbance: tuple[tuple[float, ...], ...]
     zones: tuple[tuple[tuple[float, str, str], ...], ...]
     background: tuple[tuple[int, int, str], ...]
+    # A redraw replaces every frame draw from the given tick of each group on; empty means none.
+    redrawn_from: tuple[int, ...] = ()
+    redraw_key: str = ""
+
+    def _redrawn(self, group: int, tick: int) -> tuple:
+        return ("redraw", self.redraw_key) if self.redrawn_from and tick >= self.redrawn_from[group] else ()
 
     def frame_u(self, group: int, tick: int) -> float:
-        return random.Random(derive_seed(self.namespace, self.condition, self.episode, "frame", group, tick)).random()
+        return random.Random(derive_seed(self.namespace, self.condition, self.episode, "frame", group, tick,
+                                         *self._redrawn(group, tick))).random()
 
     def image_seed(self, group: int, tick: int) -> int:
-        return derive_seed(self.namespace, self.condition, self.episode, "image", group, tick)
+        return derive_seed(self.namespace, self.condition, self.episode, "image", group, tick,
+                           *self._redrawn(group, tick))
+
+
+def resample_background(config: FleetConfig, scenario: Scenario, after_us: int, key: object,
+                        draw=None) -> Scenario:
+    """The scenario with every background arrival after ``after_us`` drawn afresh from the natural process.
+
+    Only the memoryless Poisson stream allows it: its arrivals after any instant are independent of those up
+    to it, so keeping the earlier arrivals and redrawing the later ones samples the natural law of the part
+    no node has seen yet. The natural stream records an arrival at continuous time t in microsecond int(t),
+    so the arrivals recorded at or before ``after_us`` are exactly those with t < after_us + 1. The redraw
+    keeps them and restarts the stream at after_us + 1, recording new arrivals in int(t) as well; each new
+    microsecond then has its natural probability. Station labels continue the round robin; ``key`` names the
+    redraw, and ``draw`` may replace its uniform stream.
+    """
+    traffic = config.traffic
+    if traffic.kind != "poisson" or traffic.load == 0:
+        raise ValueError("only a Poisson background can be redrawn after an instant")
+    kept = tuple(arrival for arrival in scenario.background if arrival[0] <= after_us)
+    if draw is None:
+        draw = random.Random(derive_seed(scenario.namespace, scenario.condition, scenario.episode, "resample",
+                                         after_us, key)).random
+    payloads = range(traffic.payload_min, traffic.payload_max + 1)
+    rate = traffic.load / (sum(transaction_airtime(config, b) for b in payloads) / len(payloads))
+    horizon, t, count, fresh = config.ticks * config.period_us, float(after_us + 1), len(kept), []
+    while True:
+        t += -math.log(1 - draw()) / rate
+        if t >= horizon:
+            break
+        fresh.append((int(t), traffic.payload_min + int(draw() * len(payloads)), f"bg{count % traffic.stations}"))
+        count += 1
+    return replace(scenario, background=kept + tuple(fresh))
+
+
+def redraw_unseen(config: FleetConfig, scenario: Scenario, group: int, after_us: int, decision_tick: int,
+                  key: object) -> Scenario:
+    """Keep everything fixed by ``after_us`` and draw afresh what the leader of ``group`` has not seen.
+
+    The leader decides at ``decision_tick``. This redraws the background arrivals after ``after_us``, the
+    service and error draw of every frame another group samples after it, the leader's own decided frame and
+    later frames, and every group's disturbance innovations after the decision tick. Each has a natural law
+    independent of the past given the state at that instant. The leader's own frames sampled between the
+    instant and the decision are kept, because its processor backlog already shows their service, and so are
+    the disturbances up to the decision, which move the decided frame itself.
+
+    The construction conditions on more than the leader's history, never on less. With ``after_us`` at the
+    registration of the leader's latest request, the first-in-first-out channel has already queued every
+    grant, data frame and acknowledgement of that transaction, so later arrivals wait behind them: the queue
+    the leader meets at the decision is redrawn while its observations stay as they were, unless a newer
+    request of its own reaches the air. A redraw is accepted only if it leaves the leader's whole view and
+    history unchanged; the accepted redraws are draws of the unseen world under that same history.
+    """
+    redrawn = resample_background(config, scenario, after_us, key)
+    first = [max(0, -(-(after_us + 1 - config.sample_us(g, 0)) // config.period_us)) for g in range(config.groups)]
+    first[group] = max(first[group], decision_tick)
+    first = tuple(first)
+    disturbance = []
+    innovation = config.disturbance_mm_s2 * math.sqrt(1 - config.disturbance_rho ** 2)
+    for group, series in enumerate(scenario.disturbance):
+        draw = random.Random(derive_seed(scenario.namespace, scenario.condition, scenario.episode, "redraw-disturbance",
+                                         group, decision_tick, key)).random
+        values, w = list(series[:decision_tick + 1]), series[decision_tick]
+        for _ in range(decision_tick + 1, len(series)):
+            w = config.disturbance_rho * w + innovation * _normal(draw)
+            values.append(w)
+        disturbance.append(tuple(values))
+    return replace(redrawn, disturbance=tuple(disturbance), redrawn_from=first, redraw_key=str(key))
 
 
 def transaction_airtime(config: FleetConfig, payload: int) -> int:
@@ -242,7 +319,7 @@ def make_scenario(config: FleetConfig, namespace: str, condition: str, episode: 
 
 
 def _pick(options, weights, u: float):
-    total, accumulated = sum(weights), 0.0
+    total, accumulated = ordered_sum(weights), 0.0
     for option, weight in zip(options, weights):
         accumulated += weight / total
         if u < accumulated:
@@ -412,7 +489,14 @@ def registered_backlog(waiting, physical: Physical) -> int:
 
 @dataclass(frozen=True)
 class LocalView:
-    """What a leader knows when it decides. ``queue_us`` is set only for the free-queue reference."""
+    """What a leader knows when it decides.
+
+    The routing contract of STUDY-001 and decision 0005: the leader's identity (``group``, its sampling
+    phase), its clock, its own history (grant delays, the latest feedback symbol, its last grant and
+    acknowledgement, whether a transaction of its own is outstanding, its data frame started or a message
+    held), its processor backlog and whether the current image is dark. ``queue_us`` is set only for the
+    free-queue reference. ``light``, the simulated light level of the image, is augmented information: only
+    STUDY-002's frozen ``table`` rules read it."""
 
     now_us: int
     dark: bool
@@ -420,6 +504,36 @@ class LocalView:
     feedback: tuple[int, int, int] | None
     cpu_backlog_us: int
     queue_us: int | None = None
+    group: int = 0
+    light: str = ""
+    last_grant_us: int | None = None
+    last_ack_us: int | None = None
+    outstanding: bool = False
+    data_started: bool = False
+    held: bool = False
+
+
+LEGAL_FEATURES = ("smoothed_delay_us", "last_delay_us", "cpu_backlog_us", "outstanding", "data_started", "held",
+                  "since_grant_us", "since_ack_us")
+
+
+def legal_features(view: LocalView, alpha: float = 0.5) -> dict:
+    """Functions of the leader's own history under the routing contract: the smoothed and latest grant delay,
+    its processor backlog, its transaction state, and the time since its last grant and acknowledgement."""
+    signal = 0.0
+    for delay in view.grant_delays_us:
+        signal = alpha * delay + (1 - alpha) * signal
+    delays = view.grant_delays_us
+    return {"smoothed_delay_us": signal, "last_delay_us": delays[-1] if delays else None,
+            "cpu_backlog_us": view.cpu_backlog_us, "outstanding": view.outstanding,
+            "data_started": view.data_started, "held": view.held,
+            "since_grant_us": None if view.last_grant_us is None else view.now_us - view.last_grant_us,
+            "since_ack_us": None if view.last_ack_us is None else view.now_us - view.last_ack_us}
+
+
+def feature_class(value, cuts) -> int:
+    """The class of a feature against cut points; a missing value (nothing seen yet) takes the top class."""
+    return sum((value if value is not None else float("inf")) >= cut for cut in cuts)
 
 
 @dataclass(frozen=True)
@@ -428,7 +542,19 @@ class Policy:
 
     ``kind`` selects the congestion signal: ``history`` (smoothed grant delays), ``quantized`` (latest
     feedback symbol), ``coder`` (follow the recommended action), ``oracle`` (true backlog, reference
-    only) or ``fixed``. Dark images always take the precise path, whose gate tolerates low contrast.
+    only), ``table`` or ``fixed``. Dark images always take the precise path, whose gate tolerates low
+    contrast.
+
+    A ``table`` policy takes ``low`` exactly at the keys listed in ``fast_keys`` and ``high`` elsewhere. A key
+    joins the leader's group, its image's light level and the class of its smoothed grant delay against
+    ``cuts_us``, then, by ``split``, the latest feedback symbol or the free true-backlog class against
+    ``threshold`` (reference only). The light level is augmented information (decision 0005): these are
+    STUDY-002's frozen augmented-information rules.
+
+    A ``history_table`` policy reads only the routing contract. Its key joins the leader's group with the
+    class of each legal history feature named in ``history_cuts`` (pairs of a feature of ``legal_features``
+    and its cut points), then the same ``split``. Two histories of one coarse stratum, group and smoothed
+    grant delay class, can thus take different actions.
     """
 
     kind: str
@@ -436,16 +562,59 @@ class Policy:
     low: Action = Action.FAST
     high: Action = Action.PRECISE
     alpha: float = 0.5
+    fast_keys: tuple[str, ...] = ()
+    cuts_us: tuple[float, ...] = ()
+    split: str = ""
+    history_cuts: tuple[tuple[str, tuple[float, ...]], ...] = ()
 
     def __post_init__(self) -> None:
-        if self.kind not in ("history", "quantized", "coder", "oracle", "fixed"):
+        if self.kind not in ("history", "quantized", "coder", "oracle", "table", "history_table", "fixed"):
             raise ValueError(f"unknown policy kind {self.kind!r}")
+        tables = ("table", "history_table")
+        if self.split not in ("", "symbol", "queue") or (self.kind not in tables and (self.split or self.fast_keys
+                                                                                        or self.cuts_us)):
+            raise ValueError("only a table policy has keys, cuts or a split")
+        if (self.kind == "history_table") != bool(self.history_cuts) or (self.kind == "history_table" and self.cuts_us):
+            raise ValueError("a history table, and only it, reads history features by their own cut points")
+        unknown = [name for name, _ in self.history_cuts if name not in LEGAL_FEATURES]
+        if unknown:
+            raise ValueError(f"not a legal history feature: {unknown}")
+
+    @property
+    def reads_queue(self) -> bool:
+        return self.kind == "oracle" or (self.kind in ("table", "history_table") and self.split == "queue")
+
+    @property
+    def reads_light(self) -> bool:
+        """Whether the rule reads the simulated light level, information beyond the routing contract."""
+        return self.kind == "table"
+
+    def _split(self, view: LocalView) -> list[str]:
+        if self.split == "symbol":
+            return [f"symbol:{view.feedback[0] if view.feedback else 0}"]
+        if self.split == "queue":
+            return ["high" if view.queue_us >= self.threshold else "low"]
+        return []
+
+    def table_key(self, view: LocalView) -> str:
+        if self.kind == "history_table":
+            values = legal_features(view, self.alpha)
+            parts = [f"g{view.group}", *(f"{name}:{feature_class(values[name], cuts)}"
+                                         for name, cuts in self.history_cuts)]
+            return "|".join(parts + self._split(view))
+        signal = 0.0
+        for delay in view.grant_delays_us:
+            signal = self.alpha * delay + (1 - self.alpha) * signal
+        parts = [f"g{view.group}", view.light, f"smoothed_delay_us:{sum(signal >= cut for cut in self.cuts_us)}"]
+        return "|".join(parts + self._split(view))
 
     def decide(self, view: LocalView, progressive: bool) -> Action:
         if view.dark:
             return Action.PRECISE
         if self.kind == "fixed":
             action = self.low
+        elif self.kind in ("table", "history_table"):
+            action = self.low if self.table_key(view) in self.fast_keys else self.high
         elif self.kind == "coder":
             action = SYMBOL_ACTION[view.feedback[0]] if view.feedback else self.low
         else:
@@ -463,8 +632,14 @@ class Policy:
         return action
 
     def describe(self) -> dict:
-        return {"kind": self.kind, "threshold": self.threshold, "low": self.low.value, "high": self.high.value,
-                "alpha": self.alpha}
+        out = {"kind": self.kind, "threshold": self.threshold, "low": self.low.value, "high": self.high.value,
+               "alpha": self.alpha}
+        if self.kind == "table":
+            out.update(fast_keys=list(self.fast_keys), cuts_us=list(self.cuts_us), split=self.split)
+        elif self.kind == "history_table":
+            out.update(fast_keys=list(self.fast_keys), split=self.split,
+                       history_cuts=[[name, list(cuts)] for name, cuts in self.history_cuts])
+        return out
 
 
 @dataclass(frozen=True)
@@ -482,7 +657,7 @@ class Method:
     def __post_init__(self) -> None:
         if self.feedback not in FEEDBACKS:
             raise ValueError(f"unknown feedback {self.feedback!r}")
-        if (self.policy.kind == "oracle") != self.oracle:
+        if self.policy.reads_queue != self.oracle:
             raise ValueError("only the reference arm may read the true queue")
 
     def describe(self) -> dict:
@@ -565,6 +740,12 @@ class _Leader:
     sent_frame: int | None = None
     grant_delays: list = field(default_factory=list)
     feedback: tuple | None = None
+    last_grant_us: int | None = None
+    last_ack_us: int | None = None
+    # When the arbiter registered the leader's latest request: its start on the air plus the request's fixed
+    # airtime, so a function of what the leader has seen. Everything it observes later about that
+    # transaction was queued by then.
+    last_registered_us: int | None = None
     frames: dict = field(default_factory=dict)
 
 
@@ -579,12 +760,42 @@ class EpisodeResult:
     counts: dict
     ledger: dict
     trace: dict | None = None
+    decisions: tuple | None = None
+    stage_costs: tuple | None = None
 
 
 def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile: ServiceProfile, *,
-                fidelity: str = "replay", trace: bool = False) -> EpisodeResult:
+                fidelity: str = "replay", trace: bool = False, forced: Mapping | None = None,
+                stop_tick: int | None = None, record: bool = False) -> EpisodeResult:
+    """Run one episode.
+
+    Conditional replay (STUDY-002) adds three optional hooks, all off by default:
+
+    * ``forced`` maps (group, tick) to an action taken at that decision instead of the policy's choice; the
+      leader's view is formed exactly as usual, so only the action differs.
+    * ``stop_tick`` ends the run just before that tick's control, so the cost covers ticks before it.
+    * ``record`` returns every decision opportunity: its eligibility, the view the policy read, the action,
+      a digest of the leader's complete observation log, and, for evaluation only, the true backlog split
+      into the frame on the air, frames the arbiter registered and requests not yet received; plus the
+      per-tick stage costs of every group. Nothing recorded reaches a node.
+    """
     if fidelity not in ("replay", "image"):
         raise ValueError("fidelity is replay or image")
+    if stop_tick is not None and not config.warmup_ticks < stop_tick <= config.ticks:
+        raise ValueError("stop_tick must lie after the warm-up and within the episode")
+    forced = dict(forced or {})
+    decisions: list[dict] = []
+    logs = [hashlib.sha256() for _ in range(config.groups)]
+    log_lengths = [0] * config.groups
+    last_observed = [None] * config.groups
+
+    def observed(group: int, *event: object) -> None:
+        """An event in leader ``group``'s own history: its frames on the air and what was delivered to it."""
+        if record:
+            logs[group].update(repr(event).encode("utf-8"))
+            log_lengths[group] += 1
+            last_observed[group] = event[1]
+
     loop = EventLoop()
     phy = config.physical
     channel = Channel(loop, phy)
@@ -626,6 +837,9 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
         content = t.content() if callable(t.content) else t.content
         t.registered = True
         now = loop.now_us
+        owner = leader_of(t.station)
+        if owner is not None:
+            owner.last_registered_us = now
         channel.submit(Frame(f"t{tid}.grant", FrameKind.GRANT, "arbiter", (t.station,), now, config.header_bytes, 0,
                              Constant(0)))
         channel.submit(Frame(f"t{tid}.data", FrameKind.DATA, t.station, (t.receiver,), now, config.header_bytes,
@@ -666,6 +880,7 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
         message = (frame_id, path, vision.encode(path, frame_id, context["sample_us"],
                                                  vision.Estimate(path, result, 0), quality))
         context["published"].append((loop.now_us, path))
+        observed(leader.group, "result", loop.now_us, frame_id, path)
         # Every result serves the leader's own estimate above. On the air, a frame goes at most once and
         # never after a newer one: a result of the frame now or last on the air, or of an older frame,
         # stays local, whether it comes before or after the acknowledgement.
@@ -700,11 +915,15 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
             leader = leader_of(t.station)
             if part == "req" and kind == "start":
                 t.request_start_us = event.at_us
+                if leader is not None:
+                    observed(leader.group, "request", event.at_us)
             elif part == "req" and kind == "deliver":
                 register(int(tid))
             elif part == "grant" and kind == "deliver":
                 t.grant_us = event.at_us
                 if leader is not None:
+                    observed(leader.group, "grant", event.at_us, t.grant_us - t.request_ready_us)
+                    leader.last_grant_us = event.at_us
                     leader.grant_delays.append(t.grant_us - t.request_ready_us)
                     del leader.grant_delays[:-8]
             elif part == "data" and kind == "start":
@@ -713,6 +932,7 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
                     leader.data_started = True
                     # The source frame of the message actually going on the air, read from its bytes.
                     leader.sent_frame = vision.decode(channel.record(name).content)[1]
+                    observed(leader.group, "data", event.at_us, leader.sent_frame)
             elif part == "data" and kind == "deliver":
                 t.data_end_us = event.at_us
                 record = channel.record(name)
@@ -728,6 +948,8 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
                 t.ack_us = event.at_us
                 counts["transactions"] += 1
                 if leader is not None:
+                    observed(leader.group, "ack", event.at_us)
+                    leader.last_ack_us = event.at_us
                     leader.outstanding, leader.buffer, leader.data_started = None, None, False
                     if leader.held is not None:
                         held, leader.held = leader.held, None
@@ -737,6 +959,7 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
             group = int(name[2:].split(".")[0])
             symbol = channel.record(name).wire_symbol
             leaders[group].feedback = (symbol, channel.record(name).start_us, event.at_us)
+            observed(group, "feedback", event.at_us, symbol)
 
     channel.observe(observe)
 
@@ -803,6 +1026,18 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
             done()
         leader.cpu.submit(duration, finished)
 
+    def backlog_parts() -> dict:
+        """The true backlog now, for evaluation only: the rest of the frame on the air, the registered frames
+        waiting (what the arbiter knows) and the requests waiting to reach the arbiter, in microseconds."""
+        in_service = channel.in_service()
+        waiting = channel.waiting()
+        registered = sum(phy.service_us(f.header_bytes, f.payload_bytes) for f in waiting if f.kind is not FrameKind.REQUEST)
+        requests = sum(phy.service_us(f.header_bytes, f.payload_bytes) for f in waiting if f.kind is FrameKind.REQUEST)
+        on_air = in_service[1] - loop.now_us if in_service else 0
+        return {"total_us": on_air + registered + requests, "on_air_us": on_air, "registered_us": registered,
+                "requests_us": requests, "waiting_requests": sum(f.kind is FrameKind.REQUEST for f in waiting),
+                "waiting_registered": sum(f.kind is not FrameKind.REQUEST for f in waiting)}
+
     def decide(group: int, tick: int) -> None:
         leader = leaders[group]
         context = leader.frames[tick]
@@ -810,6 +1045,9 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
             # A fixed local rule in every arm: an overloaded processor drops the new frame.
             context["action"] = None
             counts["skipped_cpu"] += 1
+            if record:
+                decisions.append({"group": group, "tick": tick, "sample_us": loop.now_us, "dark": context["dark"],
+                                  "skipped": True, "action": None, "forced": (group, tick) in forced})
             return
         queue = None
         if method.oracle:
@@ -818,10 +1056,24 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
             queue = sum(phy.service_us(f.header_bytes, f.payload_bytes) for f in channel.waiting()) + (
                 in_service[1] - loop.now_us if in_service else 0)
         view = LocalView(loop.now_us, context["dark"], tuple(leader.grant_delays), leader.feedback,
-                         leader.cpu.backlog_us(), queue)
-        action = method.policy.decide(view, method.progressive)
+                         leader.cpu.backlog_us(), queue, group, context["bin"].split("-")[0], leader.last_grant_us,
+                         leader.last_ack_us, leader.outstanding is not None, leader.data_started,
+                         leader.held is not None)
+        is_forced = (group, tick) in forced
+        action = forced[(group, tick)] if is_forced else method.policy.decide(view, method.progressive)
         if action is Action.PROGRESSIVE and not method.progressive:
             raise ValueError("progressive refinement is not allowed in this arm")
+        if record:
+            decisions.append({
+                "group": group, "tick": tick, "sample_us": loop.now_us, "dark": context["dark"], "skipped": False,
+                "action": action.value, "forced": is_forced, "bin": context["bin"],
+                "view": {"grant_delays_us": list(view.grant_delays_us), "feedback": view.feedback,
+                         "cpu_backlog_us": view.cpu_backlog_us, "outstanding": leader.outstanding is not None,
+                         "data_started": leader.data_started, "held": leader.held is not None,
+                         "last_grant_us": leader.last_grant_us, "last_ack_us": leader.last_ack_us},
+                "history": {"events": log_lengths[group], "digest": logs[group].copy().hexdigest(),
+                            "last_us": last_observed[group], "registered_us": leader.last_registered_us},
+                "backlog": backlog_parts()})
         context["action"] = action
         context["view"] = {"grant_delays_us": list(view.grant_delays_us), "feedback": view.feedback,
                            "cpu_backlog_us": view.cpu_backlog_us, "queue_us": queue}
@@ -885,9 +1137,12 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
             loop.schedule(at, Phase.SAMPLE, lambda group=group, tick=tick: sample(group, tick))
             loop.schedule(at, Phase.DECIDE, lambda group=group, tick=tick: decide(group, tick))
     end = config.ticks * config.period_us
+    if stop_tick is not None:
+        # A stopped run ends just before its last tick's control, so that tick is not charged.
+        end = stop_tick * config.period_us - 1
     loop.run(end)
 
-    group_costs = tuple(sum(c) / len(c) for c in costs)
+    group_costs = tuple(ordered_sum(c) / len(c) if c else 0.0 for c in costs)
     window = (config.warmup_ticks * config.period_us, end)
     ledger = channel.ledger(*window)
     sensing_data = sum(max(0, min(r.end_us or end, window[1]) - max(r.start_us, window[0]))
@@ -900,7 +1155,7 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
     for tracker in follower_trackers:
         for key, value in tracker.counts.items():
             counts[f"measurements_{key}"] = counts.get(f"measurements_{key}", 0) + value
-    rms = lambda values: math.sqrt(sum(x * x for x in values) / len(values)) if values else 0.0
+    rms = lambda values: math.sqrt(ordered_sum(x * x for x in values) / len(values)) if values else 0.0
     metrics = {"rms_position_mm": rms(errors["position"]), "rms_speed_mm_s": rms(errors["speed"]),
                "rms_control_mm_s2": rms(errors["control"]),
                "max_abs_position_mm": max((abs(e) for e in errors["position"]), default=0.0),
@@ -932,8 +1187,9 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
             for tid, t in transactions.items()], "frames": [frame_entry(r) for r in channel.records()]}
     else:
         trace_document = None
-    return EpisodeResult(method.name, scenario.condition, scenario.episode, sum(group_costs) / len(group_costs),
-                         group_costs, metrics, counts, ledger_dict, trace_document)
+    return EpisodeResult(method.name, scenario.condition, scenario.episode, ordered_sum(group_costs) / len(group_costs),
+                         group_costs, metrics, counts, ledger_dict, trace_document,
+                         tuple(decisions) if record else None, tuple(tuple(c) for c in costs) if record else None)
 
 
 def _group_errors(values: list[float], groups: int) -> list[list[float]]:

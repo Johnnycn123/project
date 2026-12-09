@@ -1,0 +1,41 @@
+{
+  "task": "STUDY-002",
+  "reviewer": "Codex",
+  "verdict": "accepted",
+  "revision": "cfc439b6012042af4d6cebac7011d853cb231fc1",
+  "developer_handoff": "a9f45c95fe6bf200a373f314c7c36820f5c81863",
+  "pull_request": "https://github.com/Johnnycn123/project/pull/7",
+  "original_freeze_revision": "ffcde623e49915e9e79c2db6a693acd4c8a9c474",
+  "revision_freeze_revision": "47b3b55381ebd74b6e943651262d0830f6e3496a",
+  "scope": "两个工况、当前本机服务轮廓、已冻结的有限合法历史策略族。固定额外世界前缀的检出频率仅描述该程序，合法历史 H 上的自然期望翻转率未识别。",
+  "checks": [
+    {
+      "command": "python -B tools/verify.py；PYTHONPATH=src;tests 时，python -B -m unittest test_study2.CommittedRecordTests -v",
+      "outcome": "Windows CPython 3.10.5。Claude 交付版 232 项通过，验收修正后 233 项通过。单独执行三项真实记录的回归通过。"
+    },
+    {
+      "command": "python -B tools/run_study2.py analyze --heldout <仅替换一个受损文件的六文件副本> --out <新路径>；另见 tests/test_study2.py 中 CommittedRecordTests",
+      "outcome": "分别重放两份上次审查的坏输入。决策 119 重复抽号及付费量化冒充设计 A 各返回 2，均未产生结果。另在决策 0 抽号 13 上把类样本标志 false 改成字符串曾可通过校验；验收提交按冻结成员资格逐条核对 JSON 布尔值，六种非法输入均被拒绝。"
+    },
+    {
+      "command": "python -B tools/run_study2.py replay --condition poisson --episode 217 --backlog-class low",
+      "outcome": "九项通过。g0 第 381 拍的 D 为 +12.234689，基线 J=1.073749677561335。与入库值差均为零。"
+    },
+    {
+      "command": "分别执行 tools/run_study2.py analyze 与 tools/run_study2_revision.py analyze、tables、figures，使用各自 --out 与生成的 --results 对照入库字节。",
+      "outcome": "冻结结果重算 8534 个字段，0 项改变或缺失。主表、四张图和两份结果均与入库一致。布尔检查后再次执行两次 analyze，SHA-256 分别为 07a8bc0bb191d2f037417b7a49d950fef9ae7d772f148094b5ad42b48ee55884、1787f235a69024bdca54d288369f041a60aad4b715777cae805323b6cc64c9b8。"
+    },
+    {
+      "command": "从两份 design_a 原始记录在回合内合并细光照层的 ΣnD 与 Σn。另从 revision/heldout 的 2×400 个配对回合解析实际执行来源，使用 statistics.mean、stdev 和 t(399) 临界值重算。做法见 docs/reviews/STUDY-002-evidence.md。",
+      "outcome": "每工况 12 个合法格同时校正后的最小下限 1.95421、0.64871，均超过 τ=0.06。静默减量化的平均净收益 slow_cpu −0.00341388，95% 区间 [−0.00376771,−0.00306005]；poisson −0.00286062，[−0.00315824,−0.00256301]。同等空口的内容差逐回合为零。"
+    },
+    {
+      "command": "使用 revision/protocol.json 的配置、策略及命名空间，以 conditional._run 逐一执行回合 137、317、399 × 两工况 × 全五策略，直接与逐回合记录比较。",
+      "outcome": "30/30 的状态、闭环代价、资源账和事件计数全部相同，包含原研究按等价关系复用的策略。复跑发生在 Claude 的已审交付版。"
+    },
+    {
+      "command": "git show -s --format=%T 分别核对两个冻结提交及 Claude 交付提交在归属整理前后的文件树。",
+      "outcome": "三个对应文件树逐一相同。当前可检出的提交与原记录的对应关系见独立审查。"
+    }
+  ]
+}
