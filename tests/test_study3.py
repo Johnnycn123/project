@@ -50,9 +50,6 @@ class MainConditionTests(unittest.TestCase):
         self.assertNotIn("cost", json.dumps(stats))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class FamilyTests(unittest.TestCase):
     def test_keys_rank_by_their_best_alternative(self):
@@ -99,3 +96,7 @@ class FamilyTests(unittest.TestCase):
         anchor = {"kind": "anchor", "action": "progressive"}
         self.assertTrue(s3.capability("progressive-null", anchor, 3)["readiness"])
         self.assertEqual(s3.main_condition()["thresholds_us"], [1308, 2434])
+
+
+if __name__ == "__main__":
+    unittest.main()
