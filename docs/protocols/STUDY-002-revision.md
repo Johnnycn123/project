@@ -86,7 +86,7 @@ python -B tools/run_study2_revision.py figures
 | 冻结时间 | 2026-12-08T21:18:52Z |
 | 修订协议 `studies/study_002/revision/protocol.json` 的 SHA-256 | `13be31a750ea2c83db1a71757682a4141ece45923d4c465b2f24b9721e044718` |
 | 修正后的包源码摘要 | `c66b7537b26a0e11a81a98d1d2ebf02c43d15f921c7f443e57de4fd197a3a892` |
-| 冻结时的源码提交 | `6968b28` |
+| 冻结时的源码提交 | `f9342cf`（冻结记录中的历史编号 `6968b28`） |
 | 原冻结协议的 SHA-256 | `c61104ad3eb117ff10e7174c4ee26fce1a8af2e7435cbdbf765492ff10349c01` |
 | 原冻结源码摘要 | `296200ae34d75611d01284691e72b6559b5f126e77ceeaa3f3872d9fe8214b6c` |
 | 调参记录 `studies/study_002/revision/tuning.json` 的 SHA-256 | `962021454c6dc32598a1cea749d4a0440f9d2b761b84bd1151e7eb0821b31b50` |
@@ -97,4 +97,4 @@ python -B tools/run_study2_revision.py figures
 
 ## 冻结后的改动
 
-冻结之后，`src` 只在提交 `e5e3797` 改过一次，内容是表图的排版文字：两幅图的副标题和分面标题缩短，slow_cpu 排在前面，判定按冻结顺序列出，状态转移改用中文。估计不受影响：用冻结的修订代码与改动后的代码分别运行 `analyze`，`results.json` 逐字节相同。改动后的包源码摘要为 `967c5e7d80eddbb3ab914c44849afe5ccd9de190d9b62eb2c4b712e96540b6a4`。重跑修订留出需要检出冻结提交 `770d7aa`；分析、主表与图在头提交上直接复跑。
+修订留出请在已提交协议的 `47b3b55` 上运行 `heldout`。从冻结至 Claude 交付，仅 `aa4aa61` 改过表图排版，交付时包源码摘要为 `967c5e7d80eddbb3ab914c44849afe5ccd9de190d9b62eb2c4b712e96540b6a4`。验收提交 `cfc439b` 又严格核对重抽样本标志的布尔类型。用验收版分析入库记录，两份结果均与修订交付逐字节相同。当前主线可直接重算结果、表和图。

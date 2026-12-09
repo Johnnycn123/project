@@ -232,7 +232,7 @@ python -B tools/run_study2.py replay                 # 重跑一个自然抽到�
 | 冻结时间 | 2026-12-08T14:22:04Z |
 | 协议 `studies/study_002/protocol.json` 的 SHA-256 | `c61104ad3eb117ff10e7174c4ee26fce1a8af2e7435cbdbf765492ff10349c01` |
 | 包源码摘要 | `296200ae34d75611d01284691e72b6559b5f126e77ceeaa3f3872d9fe8214b6c` |
-| 冻结时的源码提交 | `9c65f44` |
+| 冻结时的源码提交 | `7cb831a`（冻结记录中的历史编号 `9c65f44`） |
 | 服务轮廓 SHA-256（版本 `1a3390eace8b548a`） | `c7c7112756413b8f8b8274fa24317cc4dabd1b7adfd03431084aba673abd70b7` |
 | 调参记录 `studies/study_002/tuning.json` 的 SHA-256 | `b0f9af688782dec79b488e2f24508d15a4892a03daa2d6397351032bd81908ec` |
 | STUDY-001 协议 SHA-256 | `db5cb126f9392afb2325cffee90bbabdec5d84522c7ceebd2473dbb0e5165b6c` |
