@@ -1200,10 +1200,9 @@ def check_redraws(record: dict, plan: dict, threshold_us: int, what: str) -> Non
     for d in ordered:
         by_class.setdefault(d["class"], []).append(d["draw"])
     quota = {n for members in by_class.values() for n in members[:plan["quota"]]}
-    if {d["draw"] for d in draws if d["in_share_sample"] is True} != share \
-            or {d["draw"] for d in draws if d["in_class_sample"] is True} != quota:
-        raise cs.IntegrityError(f"{what}: the share or class sample is not the first accepted draws by number")
     for d in draws:
+        if d.get("in_share_sample") is not (d["draw"] in share) or d.get("in_class_sample") is not (d["draw"] in quota):
+            raise cs.IntegrityError(f"{what}: the share or class sample is not the first accepted draws by number")
         sampled = d["draw"] in share or d["draw"] in quota
         if sampled and d["draw"] not in fast_failed and not _is_finite(d.get("D")):
             raise cs.IntegrityError(f"{what}: sampled draw {d['draw']} has no finite paired difference")
