@@ -257,5 +257,32 @@ class DiagnosticsTests(unittest.TestCase):
                          sum(v for k, v in counts.items() if k.startswith("sent|progressive|") and not k.endswith("none")))
 
 
+class SendOnceTests(unittest.TestCase):
+    def test_every_source_frame_goes_on_the_air_once_and_fuses_once_with_refinement(self):
+        config = f.FleetConfig(groups=3, ticks=120, warmup_ticks=10, traffic=f.Traffic("poisson", 0.35), cpu_scale=2.0)
+        scenario = f.make_scenario(config, "test/once", "poisson", 4)
+        for arm in (PROGRESSIVE, method("quantized", "quantized", True, (1308, 2434), low=Action.PROGRESSIVE)):
+            result = f.run_episode(config, scenario, arm, LADDER, trace=True)
+            with self.subTest(arm=arm.name):
+                data = [r for r in result.trace["frames"] if r["kind"] == "data" and r["source"].startswith("leader")
+                        and r["start_us"] is not None]
+                sources = [(r["source"], r["source_frame"]) for r in data]
+                self.assertEqual(len(sources), len(set(sources)))
+                self.assertEqual(result.counts["measurements_duplicate"], 0)
+                delivered = [r for r in data if r["received"]]
+                self.assertEqual(result.counts["measurements_fused"] + result.counts["measurements_late"],
+                                 len(delivered))
+                # Each group's frames go on the air in sampling order: never an older frame after a newer one.
+                for group in range(config.groups):
+                    order = [r["source_frame"] for r in sorted(data, key=lambda r: r["start_us"])
+                             if r["source"] == f"leader{group}"]
+                    self.assertEqual(order, sorted(order))
+                ledger = result.ledger
+                window = ledger["window_us"][1] - ledger["window_us"][0]
+                self.assertEqual(sum(ledger[k] for k in ("data", "feedback", "grant", "ack", "request", "idle")),
+                                 window)
+                self.assertTrue(all(0 < busy < window for busy in ledger["cpu_busy"]))
+
+
 if __name__ == "__main__":
     unittest.main()
