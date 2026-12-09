@@ -172,6 +172,35 @@ class AnalysisTests(unittest.TestCase):
             self.assertEqual(a.command_analyze(args), 0)
         self.assertEqual(json.loads(out.read_text(encoding="utf-8"))["episodes"]["complete"], 4)
 
+    def test_figures_and_tables_render_from_the_results(self):
+        write_heldout(self.directory, self.protocol, self.sha)
+        results = self.run_analysis()
+        contrasts = a.contrasts_figure(results)
+        self.assertIn("交互差 I", contrasts)
+        self.assertTrue(contrasts.startswith("<svg") and contrasts.rstrip().endswith("</svg>"))
+        mechanism = a.mechanism_figure(results)
+        self.assertIn("精化结果", mechanism)
+        # The surface, four legend keys, one segment per precise arm and two (refined, coarse) per progressive arm.
+        progressive = sum(arm.startswith("progressive") or arm == "always_progressive" for arm in s3.ARMS)
+        self.assertEqual(mechanism.count("<rect"), 1 + 4 + (len(s3.ARMS) - progressive) + 2 * progressive)
+
+
+class SamePrefixTraceTests(unittest.TestCase):
+    def test_the_hidden_arrival_moves_the_grant_after_the_refinement_without_changing_the_decision(self):
+        main = s3.main_condition()
+        protocol = {"main_condition": {"name": main["name"], "config": s3.config_to_dict(main["config"]),
+                                       "thresholds_us": main["thresholds_us"]}}
+        document = a.same_prefix_trace(protocol, episode=0, group=2)
+        before = document["runs"]["grant_before_refinement"]
+        after = document["runs"]["grant_after_refinement"]
+        self.assertTrue(document["same_view"])
+        self.assertEqual((before["delivered"][1], after["delivered"][1]), ("fast", "refine"))
+        refined_at = dict((path, at) for at, path in before["published"])["refine"]
+        self.assertLess(before["transaction"]["data_start_us"], refined_at)
+        self.assertGreaterEqual(after["transaction"]["data_start_us"],
+                                dict((path, at) for at, path in after["published"])["refine"])
+        self.assertIn("<svg", a.trace_figure(document))
+
 
 if __name__ == "__main__":
     unittest.main()
