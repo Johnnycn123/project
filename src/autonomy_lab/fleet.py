@@ -803,8 +803,9 @@ class _Diagnostics:
     of the smoothed grant delay the leader saw. Nothing here reaches a node.
     """
 
-    def __init__(self, config: FleetConfig) -> None:
+    def __init__(self, config: FleetConfig, raw: bool = False) -> None:
         self.start = config.warmup_ticks * config.period_us
+        self.raw = {"waits_us": {}, "refine_us": []} if raw else None
         self.counts: dict = {}
         self.waits: dict = {}
         self.delays: dict = {}
@@ -850,6 +851,8 @@ class _Diagnostics:
             histogram = self.waits.setdefault(name, [0] * (len(DIAGNOSTIC_WAIT_EDGES_US) + 1))
             histogram[_bucket(wait, DIAGNOSTIC_WAIT_EDGES_US)] += 1
             self._add(self.counts, f"wait_sum_us|{name}", wait)
+            if self.raw is not None:
+                self.raw["waits_us"].setdefault(name, []).append(wait)
         starts = context.get("starts", [])
         if starts:
             delay = starts[0][0] - context["sample_us"]
@@ -872,17 +875,22 @@ class _Diagnostics:
             self._add(self.counts, f"progressive|{outcome}")
             if len(starts) > 1 and not (sent and sent[1] == "refine"):
                 self._add(self.cpu, "refine_off_air_us", starts[1][1])
+            if self.raw is not None and len(starts) > 1:
+                self.raw["refine_us"].append(starts[1][1])
 
     def result(self) -> dict:
-        return {"counts": dict(sorted(self.counts.items())), "waits_us": dict(sorted(self.waits.items())),
-                "first_job_delay_us": dict(sorted(self.delays.items())), "cpu": dict(sorted(self.cpu.items())),
-                "by_symbol": dict(sorted(self.by_symbol.items())), "by_delay": dict(sorted(self.by_delay.items())),
-                "wait_edges_us": list(DIAGNOSTIC_WAIT_EDGES_US), "delay_cuts_us": list(DIAGNOSTIC_DELAY_CUTS_US)}
+        out = {"counts": dict(sorted(self.counts.items())), "waits_us": dict(sorted(self.waits.items())),
+               "first_job_delay_us": dict(sorted(self.delays.items())), "cpu": dict(sorted(self.cpu.items())),
+               "by_symbol": dict(sorted(self.by_symbol.items())), "by_delay": dict(sorted(self.by_delay.items())),
+               "wait_edges_us": list(DIAGNOSTIC_WAIT_EDGES_US), "delay_cuts_us": list(DIAGNOSTIC_DELAY_CUTS_US)}
+        if self.raw is not None:
+            out["raw"] = self.raw
+        return out
 
 
 def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile: ServiceProfile, *,
                 fidelity: str = "replay", trace: bool = False, forced: Mapping | None = None,
-                stop_tick: int | None = None, record: bool = False, diagnose: bool = False) -> EpisodeResult:
+                stop_tick: int | None = None, record: bool = False, diagnose: bool | str = False) -> EpisodeResult:
     """Run one episode.
 
     The profile decides how results are sent: one with a ``codec`` (STUDY-003's ladder profile) encodes and
@@ -891,7 +899,8 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
     feedback (STUDY-003's diagnostic) hands each leader, at every broadcast opportunity and at no airtime,
     the symbol the quantised broadcast would compose from the registered queue at that instant.
     ``diagnose`` adds a summary of every charged frame's actions, results ready and sent, refinements in time
-    or discarded, waits and processor delays; it reaches no node.
+    or discarded, waits and processor delays; it reaches no node. ``diagnose="raw"`` also keeps every wait and
+    every refinement's service time.
 
     Conditional replay (STUDY-002) adds three optional hooks, all off by default:
 
@@ -929,7 +938,9 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
     estimate_frame = getattr(profile, "estimate_frame", None)
     if codec is not None and any(codec.message_bytes(path) > SENSING_SLOT_BYTES for path in vision.PATHS):
         raise ValueError("every sensing message must fit the reservation")
-    diagnostics = _Diagnostics(config) if diagnose else None
+    if diagnose not in (False, True, "raw"):
+        raise ValueError("diagnose is False, True or 'raw'")
+    diagnostics = _Diagnostics(config, raw=diagnose == "raw") if diagnose else None
     times = {path: math.ceil(profile.median_service_us(path) * config.cpu_scale) for path in vision.PATHS}
     q = (config.disturbance_mm_s2 * 2.0) ** 2 * 0.2
     v0, dt = config.speed_mm_s, config.period_us / 1e6

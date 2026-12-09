@@ -92,6 +92,16 @@ class GrantBoundaryTests(unittest.TestCase):
         self.assertEqual(result.diagnostics["cpu"]["refine_off_air_us"], 249 * charged)
         self.assertEqual(result.diagnostics["cpu"]["busy_us|progressive|refine"], 249 * charged)
 
+    def test_raw_diagnostics_keep_every_wait_and_refinement(self):
+        scenario = f.make_scenario(QUIET, "test/boundary", "quiet", 0)
+        result = f.run_episode(QUIET, scenario, PROGRESSIVE, FixedProfile(40, 120, 700), diagnose="raw")
+        charged = result.diagnostics["counts"]["frames|progressive"]
+        self.assertEqual(result.diagnostics["raw"]["waits_us"]["progressive"], [248] * charged)
+        self.assertEqual(result.diagnostics["raw"]["refine_us"], [120] * charged)
+        self.assertNotIn("raw", self.run_with(100).diagnostics)
+        with self.assertRaises(ValueError):
+            f.run_episode(QUIET, scenario, PROGRESSIVE, FixedProfile(40, 120, 700), diagnose="all")
+
     def test_the_wait_from_the_coarse_result_to_the_data_start_is_the_handshake(self):
         result = self.run_with(100)
         # 248 us on an idle channel: the second wait bucket [250, 500) stays empty, the first holds everything.
