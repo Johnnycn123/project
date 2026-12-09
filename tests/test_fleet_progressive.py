@@ -184,6 +184,14 @@ class FeedbackArmTests(unittest.TestCase):
         # Without a symbol the key reads symbol 0: the silent run takes the fast path at every lit frame.
         self.assertEqual(set(actions(silent)), {"fast"})
         self.assertEqual(set(actions(free)), {"fast", "precise"})
+        # The diagnostics count exactly the lit decisions the symbol turned from fast to precise.
+        diagnosed = f.run_episode(self.config, self.scenario, f.Method("free", True, "free", table, (500, 2000)),
+                                  LADDER, diagnose=True)
+        charged = [d for d in free.decisions if not d["skipped"] and not d["dark"]
+                   and d["tick"] >= self.config.warmup_ticks]
+        changed = sum(d["action"] == "precise" for d in charged)
+        self.assertEqual(diagnosed.diagnostics["counts"].get("message_changed|precise", 0), changed)
+        self.assertNotIn("message_changed|fast", diagnosed.diagnostics["counts"])
 
 
 class ActionTableTests(unittest.TestCase):
