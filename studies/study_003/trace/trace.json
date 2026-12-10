@@ -1,0 +1,487 @@
+{
+ "added_background": {
+  "bytes": 300,
+  "ready_us": 608510,
+  "station": "bg0"
+ },
+ "channel": {
+  "grant_after_refinement": [
+   {
+    "delivered_us": 608638,
+    "end_us": 608638,
+    "id": "t261.req",
+    "kind": "request",
+    "path": null,
+    "payload_bytes": 1,
+    "received": false,
+    "receivers": [
+     "arbiter"
+    ],
+    "registered_us": 608510,
+    "source": "bg0",
+    "source_frame": null,
+    "source_sample_us": null,
+    "start_us": 608510,
+    "wire_symbol": 201
+   },
+   {
+    "delivered_us": 608766,
+    "end_us": 608766,
+    "id": "t262.req",
+    "kind": "request",
+    "path": null,
+    "payload_bytes": 1,
+    "received": false,
+    "receivers": [
+     "arbiter"
+    ],
+    "registered_us": 608511,
+    "source": "leader2",
+    "source_frame": null,
+    "source_sample_us": null,
+    "start_us": 608638,
+    "wire_symbol": 0
+   },
+   {
+    "delivered_us": 608886,
+    "end_us": 608886,
+    "id": "t261.grant",
+    "kind": "grant",
+    "path": null,
+    "payload_bytes": 0,
+    "received": false,
+    "receivers": [
+     "bg0"
+    ],
+    "registered_us": 608638,
+    "source": "arbiter",
+    "source_frame": null,
+    "source_sample_us": null,
+    "start_us": 608766,
+    "wire_symbol": 0
+   },
+   {
+    "delivered_us": 611406,
+    "end_us": 611406,
+    "id": "t261.data",
+    "kind": "data",
+    "path": null,
+    "payload_bytes": 300,
+    "received": false,
+    "receivers": [
+     "sink"
+    ],
+    "registered_us": 608638,
+    "source": "bg0",
+    "source_frame": null,
+    "source_sample_us": null,
+    "start_us": 608886,
+    "wire_symbol": null
+   },
+   {
+    "delivered_us": 611526,
+    "end_us": 611526,
+    "id": "t261.ack",
+    "kind": "ack",
+    "path": null,
+    "payload_bytes": 0,
+    "received": false,
+    "receivers": [
+     "bg0"
+    ],
+    "registered_us": 608638,
+    "source": "sink",
+    "source_frame": null,
+    "source_sample_us": null,
+    "start_us": 611406,
+    "wire_symbol": 0
+   },
+   {
+    "delivered_us": 611646,
+    "end_us": 611646,
+    "id": "t262.grant",
+    "kind": "grant",
+    "path": null,
+    "payload_bytes": 0,
+    "received": false,
+    "receivers": [
+     "leader2"
+    ],
+    "registered_us": 608766,
+    "source": "arbiter",
+    "source_frame": null,
+    "source_sample_us": null,
+    "start_us": 611526,
+    "wire_symbol": 0
+   },
+   {
+    "delivered_us": 611870,
+    "end_us": 611870,
+    "id": "t262.data",
+    "kind": "data",
+    "path": "refine",
+    "payload_bytes": 13,
+    "received": true,
+    "receivers": [
+     "follower2"
+    ],
+    "registered_us": 608766,
+    "source": "leader2",
+    "source_frame": 60,
+    "source_sample_us": 608333,
+    "start_us": 611646,
+    "wire_symbol": null
+   },
+   {
+    "delivered_us": 611990,
+    "end_us": 611990,
+    "id": "t262.ack",
+    "kind": "ack",
+    "path": null,
+    "payload_bytes": 0,
+    "received": false,
+    "receivers": [
+     "leader2"
+    ],
+    "registered_us": 608766,
+    "source": "follower2",
+    "source_frame": null,
+    "source_sample_us": null,
+    "start_us": 611870,
+    "wire_symbol": 0
+   },
+   {
+    "delivered_us": 612118,
+    "end_us": 612118,
+    "id": "t263.req",
+    "kind": "request",
+    "path": null,
+    "payload_bytes": 1,
+    "received": false,
+    "receivers": [
+     "arbiter"
+    ],
+    "registered_us": 609770,
+    "source": "bg3",
+    "source_frame": null,
+    "source_sample_us": null,
+    "start_us": 611990,
+    "wire_symbol": 15
+   },
+   {
+    "delivered_us": 612238,
+    "end_us": 612238,
+    "id": "t263.grant",
+    "kind": "grant",
+    "path": null,
+    "payload_bytes": 0,
+    "received": false,
+    "receivers": [
+     "bg3"
+    ],
+    "registered_us": 612118,
+    "source": "arbiter",
+    "source_frame": null,
+    "source_sample_us": null,
+    "start_us": 612118,
+    "wire_symbol": 0
+   },
+   {
+    "delivered_us": 613270,
+    "end_us": 613270,
+    "id": "t263.data",
+    "kind": "data",
+    "path": null,
+    "payload_bytes": 114,
+    "received": false,
+    "receivers": [
+     "sink"
+    ],
+    "registered_us": 612118,
+    "source": "bg3",
+    "source_frame": null,
+    "source_sample_us": null,
+    "start_us": 612238,
+    "wire_symbol": null
+   }
+  ],
+  "grant_before_refinement": [
+   {
+    "delivered_us": 608639,
+    "end_us": 608639,
+    "id": "t261.req",
+    "kind": "request",
+    "path": null,
+    "payload_bytes": 1,
+    "received": false,
+    "receivers": [
+     "arbiter"
+    ],
+    "registered_us": 608511,
+    "source": "leader2",
+    "source_frame": null,
+    "source_sample_us": null,
+    "start_us": 608511,
+    "wire_symbol": 0
+   },
+   {
+    "delivered_us": 608759,
+    "end_us": 608759,
+    "id": "t261.grant",
+    "kind": "grant",
+    "path": null,
+    "payload_bytes": 0,
+    "received": false,
+    "receivers": [
+     "leader2"
+    ],
+    "registered_us": 608639,
+    "source": "arbiter",
+    "source_frame": null,
+    "source_sample_us": null,
+    "start_us": 608639,
+    "wire_symbol": 0
+   },
+   {
+    "delivered_us": 608983,
+    "end_us": 608983,
+    "id": "t261.data",
+    "kind": "data",
+    "path": "fast",
+    "payload_bytes": 13,
+    "received": true,
+    "receivers": [
+     "follower2"
+    ],
+    "registered_us": 608639,
+    "source": "leader2",
+    "source_frame": 60,
+    "source_sample_us": 608333,
+    "start_us": 608759,
+    "wire_symbol": null
+   },
+   {
+    "delivered_us": 609103,
+    "end_us": 609103,
+    "id": "t261.ack",
+    "kind": "ack",
+    "path": null,
+    "payload_bytes": 0,
+    "received": false,
+    "receivers": [
+     "leader2"
+    ],
+    "registered_us": 608639,
+    "source": "follower2",
+    "source_frame": null,
+    "source_sample_us": null,
+    "start_us": 608983,
+    "wire_symbol": 0
+   },
+   {
+    "delivered_us": 609898,
+    "end_us": 609898,
+    "id": "t262.req",
+    "kind": "request",
+    "path": null,
+    "payload_bytes": 1,
+    "received": false,
+    "receivers": [
+     "arbiter"
+    ],
+    "registered_us": 609770,
+    "source": "bg3",
+    "source_frame": null,
+    "source_sample_us": null,
+    "start_us": 609770,
+    "wire_symbol": 15
+   },
+   {
+    "delivered_us": 610018,
+    "end_us": 610018,
+    "id": "t262.grant",
+    "kind": "grant",
+    "path": null,
+    "payload_bytes": 0,
+    "received": false,
+    "receivers": [
+     "bg3"
+    ],
+    "registered_us": 609898,
+    "source": "arbiter",
+    "source_frame": null,
+    "source_sample_us": null,
+    "start_us": 609898,
+    "wire_symbol": 0
+   },
+   {
+    "delivered_us": 611050,
+    "end_us": 611050,
+    "id": "t262.data",
+    "kind": "data",
+    "path": null,
+    "payload_bytes": 114,
+    "received": false,
+    "receivers": [
+     "sink"
+    ],
+    "registered_us": 609898,
+    "source": "bg3",
+    "source_frame": null,
+    "source_sample_us": null,
+    "start_us": 610018,
+    "wire_symbol": null
+   },
+   {
+    "delivered_us": 611170,
+    "end_us": 611170,
+    "id": "t262.ack",
+    "kind": "ack",
+    "path": null,
+    "payload_bytes": 0,
+    "received": false,
+    "receivers": [
+     "bg3"
+    ],
+    "registered_us": 609898,
+    "source": "sink",
+    "source_frame": null,
+    "source_sample_us": null,
+    "start_us": 611050,
+    "wire_symbol": 0
+   }
+  ]
+ },
+ "condition": "poisson0.35-cpu2",
+ "control_ticks_us": [
+  610000
+ ],
+ "episode": 0,
+ "frame": 60,
+ "group": 2,
+ "method": {
+  "feedback": "silent",
+  "margin_us": 0,
+  "name": "progressive-silent",
+  "oracle": false,
+  "policy": {
+   "alpha": 0.5,
+   "high": "precise",
+   "kind": "fixed",
+   "low": "progressive",
+   "threshold": 0.0
+  },
+  "progressive": true,
+  "thresholds_us": []
+ },
+ "namespace": "study003-trace",
+ "runs": {
+  "grant_after_refinement": {
+   "action": "progressive",
+   "delivered": [
+    611870,
+    "refine"
+   ],
+   "published": [
+    [
+     608511,
+     "fast"
+    ],
+    [
+     609135,
+     "refine"
+    ]
+   ],
+   "sample_us": 608333,
+   "service_us": {
+    "fast": 178,
+    "precise": 2758,
+    "refine": 624
+   },
+   "transaction": {
+    "ack_us": 611990,
+    "data_end_us": 611870,
+    "data_start_us": 611646,
+    "frame": 60,
+    "grant_us": 611646,
+    "id": 262,
+    "payload": 13,
+    "request_ready_us": 608511,
+    "request_start_us": 608638,
+    "reserved": 13,
+    "station": "leader2"
+   },
+   "view": {
+    "cpu_backlog_us": 0,
+    "feedback": null,
+    "grant_delays_us": [
+     2354,
+     5932,
+     1972,
+     248,
+     248,
+     248,
+     248,
+     3476
+    ],
+    "queue_us": null
+   }
+  },
+  "grant_before_refinement": {
+   "action": "progressive",
+   "delivered": [
+    608983,
+    "fast"
+   ],
+   "published": [
+    [
+     608511,
+     "fast"
+    ],
+    [
+     609135,
+     "refine"
+    ]
+   ],
+   "sample_us": 608333,
+   "service_us": {
+    "fast": 178,
+    "precise": 2758,
+    "refine": 624
+   },
+   "transaction": {
+    "ack_us": 609103,
+    "data_end_us": 608983,
+    "data_start_us": 608759,
+    "frame": 60,
+    "grant_us": 608759,
+    "id": 261,
+    "payload": 13,
+    "request_ready_us": 608511,
+    "request_start_us": 608511,
+    "reserved": 13,
+    "station": "leader2"
+   },
+   "view": {
+    "cpu_backlog_us": 0,
+    "feedback": null,
+    "grant_delays_us": [
+     2354,
+     5932,
+     1972,
+     248,
+     248,
+     248,
+     248,
+     3476
+    ],
+    "queue_us": null
+   }
+  }
+ },
+ "same_view": true,
+ "window_us": [
+  607833,
+  612833
+ ]
+}
