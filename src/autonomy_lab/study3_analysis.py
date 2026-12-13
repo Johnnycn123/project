@@ -417,7 +417,8 @@ def analyze(protocol: dict, protocol_sha256: str, directory) -> dict:
         "episodes": {"planned": len(planned), "complete": len(complete),
                      "incomplete": [e for e in planned if e not in complete]},
         "delta_J": delta, "level": level, "contrasts": contrasts, "decomposition_residual": residual,
-        "identities": identities, "arms": arms, "antecedent_readings": readings, "hypotheses": hypotheses,
+        "identities": identities, "arm_order": list(protocol["arm_order"]), "arms": arms,
+        "antecedent_readings": readings, "hypotheses": hypotheses,
         "use": use, "interaction": interaction_structure(by_arm, complete, values), "reconstruction": reconstruction,
     }
 
@@ -602,13 +603,19 @@ def capability_lines(tuning: dict) -> list[str]:
     return lines
 
 
+def _arms(results: dict) -> list[tuple[str, dict]]:
+    """Arms in the protocol's order (results files are written with sorted keys)."""
+    order = results.get("arm_order") or list(results["arms"])
+    return [(arm, results["arms"][arm]) for arm in order]
+
+
 def round_lines(results: dict, number: str, title: str) -> list[str]:
     level = results["level"]
     episodes = results["episodes"]
     lines = [f"### {number}　{title}：留出闭环代价 J", "",
              f"计划 {episodes['planned']} 个回合，完整 {episodes['complete']} 个。均值与 95% t 区间半宽，越低越好。", "",
              "| 臂 | J | 失败运行 |", "| --- | ---: | ---: |"]
-    for arm, entry in results["arms"].items():
+    for arm, entry in _arms(results):
         cost = entry["cost"]
         lines.append(f"| {ARM_ZH[arm]} | {cost['mean']:.6f} ± {(cost['high'] - cost['mean']):.6f} | {entry['failed']} |")
     lines += ["", f"### {number}.1　主比较", "",
@@ -657,7 +664,7 @@ def round_lines(results: dict, number: str, title: str) -> list[str]:
               f"### {number}.5　机制与资源账（完整回合）", "",
               "| 臂 | 计分期动作 精 / 快 / 渐进 | 预热期动作 精 / 快 / 渐进 | 上信道 精 / 精化 / 粗 / 未发 | 就绪 粗 / 精化 / 精 | 声明失败 | 符号改变决定 | 下线精化 CPU µs/回合 | 计分窗 CPU 占用 µs/回合 | 计分帧服务 µs/回合 | 反馈空口 µs/回合 | 漏拍/回合 |",
               "| --- | --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"]
-    for arm, entry in results["arms"].items():
+    for arm, entry in _arms(results):
         m = entry["mechanism"]
         sent = {}
         for key, value in m["sent"].items():
@@ -680,7 +687,7 @@ def round_lines(results: dict, number: str, title: str) -> list[str]:
     bounds = ["<" + str(edges[0])] + [f"{a}–{b}" for a, b in zip(edges, edges[1:])] + ["≥" + str(edges[-1])]
     lines += ["", "从帧的首个结果到其数据帧开始的等待（许可分段，帧数）：", "",
               "| 臂 | " + " | ".join(f"{b} µs" for b in bounds) + " |", "| --- |" + " ---: |" * len(bounds)]
-    for arm, entry in results["arms"].items():
+    for arm, entry in _arms(results):
         waits = [0] * len(bounds)
         for histogram in entry["mechanism"]["waits_us"].values():
             waits = [a + b for a, b in zip(waits, histogram)]
@@ -1000,7 +1007,7 @@ def revision_contrasts_figure(results: dict) -> str:
 
 def mechanism_figure(results: dict, title: str = "各臂每帧最终上信道的结果") -> str:
     rows = []
-    for arm, entry in results["arms"].items():
+    for arm, entry in _arms(results):
         m = entry["mechanism"]
         sent = {}
         for key, value in m["sent"].items():
