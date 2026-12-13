@@ -250,7 +250,7 @@
 **复跑**
 - `replay --episodes 2` 从场景生成重跑 2 个留出回合的 11 个臂，代价、指标、计数、空口账与诊断字段与入库记录逐位相同（[记录](../../studies/study_003/replay.json)）。
 - STUDY-001 与 STUDY-002（冻结与修订）的全部图用本分支代码重新生成后与库中逐字节相同。
-- 旧轮廓用其冻结策略的全量复核见第 10 节。
+- **旧轮廓的锚点**：`check-anchor` 用本分支代码、STUDY-001 的旧轮廓和它的冻结策略，重跑 STUDY-001 冻结的全部留出计划。6,000 次运行，0 失败，1281 s，结果摘要 `9a7371b8…` 与 STUDY-001 纠正后入库的重跑摘要相同（[记录](../../studies/study_003/anchor/study001_check.json)）。代价、指标、计数和资源账都没有变，因此不需要字段级归因。
 
 **跨环境**　MSYS2 CPython 3.12.7 下：
 - 273 项测试全部通过；
@@ -299,7 +299,7 @@ python -B tools/run_study3.py pilot             # 试运行，704 次运行，14
 python -B tools/run_study3.py dry-run           # 预演，66 次运行，12 s
 python -B tools/run_study3.py freeze            # 写协议；提交后才能运行留出
 python -B tools/run_study3.py heldout           # 留出，2,200 次运行，522 s，0 失败
-python -B tools/run_study3.py check-anchor      # 用本分支代码重跑 STUDY-001 的冻结留出计划
+python -B tools/run_study3.py check-anchor      # 用本分支代码重跑 STUDY-001 的冻结留出计划，6,000 次运行，1281 s
 ```
 
 排序阶段的大部分时间限流到 2 个逻辑处理器运行，完整写出结果，用时 6841 s。随后的第一次调参在运行中被中断，没有写出任何结果；之后在同一排序结果和不变的运行代码摘要上重新运行，用时 1474 s。
@@ -315,6 +315,7 @@ python -B tools/run_study3.py check-anchor      # 用本分支代码重跑 STUDY
 | 冻结协议 | `studies/study_003/protocol.json`、[可读版本](../protocols/STUDY-003.md)，冻结提交 `a82f911` |
 | 留出记录与清单 | `studies/study_003/heldout/` |
 | 结果、表格、同前缀重放与小规模复跑 | `studies/study_003/results.json`、`tables.md`、`trace/trace.json`、`replay.json` |
+| STUDY-001 锚点复核 | `studies/study_003/anchor/study001_check.json` |
 | 图 | `docs/reports/figures/study003_*.svg` |
 
 运行环境：Windows 11（内核 10.0.26300），CPython 3.10.5，Intel Core i7-11800H，16 个逻辑处理器；只用标准库，无第三方依赖。
