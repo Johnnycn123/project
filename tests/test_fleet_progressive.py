@@ -194,6 +194,58 @@ class FeedbackArmTests(unittest.TestCase):
         self.assertNotIn("message_changed|fast", diagnosed.diagnostics["counts"])
 
 
+class ConstantSymbolTests(unittest.TestCase):
+    """Decision 0006's diagnostic M: the quantized broadcast unchanged on the air, the constant 0 delivered."""
+
+    config = f.FleetConfig(groups=3, ticks=60, warmup_ticks=10, traffic=f.Traffic("poisson", 0.35), cpu_scale=2.0)
+    cuts = (("smoothed_delay_us", (700.0,)),)
+
+    @classmethod
+    def setUpClass(cls):
+        cls.scenario = f.make_scenario(cls.config, "test/constant", "poisson", 3)
+
+    def run_arm(self, feedback, policy, **options):
+        method = f.Method(feedback, True, feedback, policy, (1308, 2434) if feedback != "uninformative" else ())
+        return f.run_episode(self.config, self.scenario, method, LADDER, **options)
+
+    @staticmethod
+    def outcome(result):
+        return (result.cost, result.group_costs, result.metrics, result.counts, result.ledger)
+
+    def test_a_rule_that_ignores_the_symbol_runs_identically_with_real_and_constant_symbols(self):
+        history = f.Policy("action_table", high=Action.PRECISE, history_cuts=self.cuts,
+                           actions=(("g1|smoothed_delay_us:1", "progressive"),))
+        for policy in (f.Policy("fixed", low=Action.PRECISE), history):
+            quantized, constant = self.run_arm("quantized", policy), self.run_arm("constant", policy)
+            null = self.run_arm("uninformative", policy)
+            with self.subTest(policy=policy.kind):
+                self.assertEqual(self.outcome(constant), self.outcome(quantized))
+                self.assertEqual(self.outcome(constant), self.outcome(null))
+                self.assertGreater(constant.ledger["feedback"], 0)
+
+    def test_a_symbol_rule_sees_only_the_constant_while_the_air_carries_the_real_symbol(self):
+        keys = tuple((f"g{g}|smoothed_delay_us:{c}|symbol:{s}", "fast" if s else "precise")
+                     for g in range(3) for c in range(2) for s in range(3))
+        table = f.Policy("action_table", high=Action.PRECISE, split="symbol", history_cuts=self.cuts, actions=keys)
+        quantized = self.run_arm("quantized", table, record=True, trace=True)
+        constant = self.run_arm("constant", table, record=True, trace=True)
+        null = self.run_arm("uninformative", table)
+        # Same airtime and the constant 0 for every delivered broadcast: the constant arm is the null arm.
+        self.assertEqual(self.outcome(constant), self.outcome(null))
+        self.assertEqual(constant.ledger["feedback"], quantized.ledger["feedback"])
+        lit = lambda result: [d for d in result.decisions if not d["skipped"] and not d["dark"]]
+        self.assertTrue(all(d["view"]["feedback"] is None or d["view"]["feedback"][0] == 0 for d in lit(constant)))
+        self.assertTrue(any(d["view"]["feedback"] and d["view"]["feedback"][0] > 0 for d in lit(quantized)))
+        self.assertEqual({d["action"] for d in lit(constant)}, {"precise"})
+        self.assertIn("fast", {d["action"] for d in lit(quantized)})
+        # The arbiter still composed the real symbols on the air in the constant arm.
+        symbols = {r["wire_symbol"] for r in constant.trace["frames"] if r["kind"] == "feedback"}
+        self.assertGreater(len(symbols - {None}), 1)
+        # Receipt keeps its time: a delivered constant differs from no broadcast at all.
+        first = next(d for d in lit(constant) if d["view"]["feedback"] is not None)
+        self.assertLess(first["view"]["feedback"][2], first["sample_us"])
+
+
 class ActionTableTests(unittest.TestCase):
     def test_keys_map_to_any_action_and_tables_are_validated(self):
         cuts = (("last_delay_us", (300.0,)),)
