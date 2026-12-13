@@ -1,0 +1,106 @@
+{
+ "arms": {
+  "always_precise": {
+   "content_sha256": "8d7509b3f18410b8d3690adbf5d53955f023c189fd82f443b8964bd14a449bc8",
+   "failed": 0,
+   "file_sha256": "0164bc4da30b84d9740d7e823d42becd35022d1dbbc9080c6b110b947cbe5d38",
+   "outcomes_sha256": "7d9941b36fe3c675e1b837da5a3dbf9f56c9f3a70896f1dd03dd57b3ea25406c",
+   "runs": 6
+  },
+  "always_progressive": {
+   "content_sha256": "347538cb94528bacf4dcdfd7029073bc1dfa7485c1cab32022e5e45fc3d5870b",
+   "failed": 0,
+   "file_sha256": "aaf008f813a963106a6f8d571fc094dec953f09bb66c3eb0248fca1bc7fd77db",
+   "outcomes_sha256": "c814b19f96431747cb101d51e5d2fdd9ae0b33660bf4dfcf6000ba25e6446021",
+   "runs": 6
+  },
+  "exclusive-constant": {
+   "content_sha256": "f6b117fc4b2f73ccaf9e7e3f0f4bf4c741ef9744682379c2b5a9aac08b39edc5",
+   "failed": 0,
+   "file_sha256": "9b943d501b9999221f7d10b99d0f872bb1cbcc315edb284c23fe860cbe62f5a8",
+   "outcomes_sha256": "63eace10d4def0e13c0b951cecfdde34620bf49f9e8887fb2235bbcd04a64fa5",
+   "runs": 6
+  },
+  "exclusive-free": {
+   "content_sha256": "3c7bc82eeb07a9cec1869b1470cfdcdfbb0cffe44bb9a94144899534513808c6",
+   "failed": 0,
+   "file_sha256": "fae09dbe88d4a1f56a3cc8a924ca5834c843c552b26564920faf7276f126c10c",
+   "outcomes_sha256": "bf99b3e50321b41573b002fd26e4559d469504c4170597c1199ebdf7309ac154",
+   "runs": 6
+  },
+  "exclusive-null": {
+   "content_sha256": "a256fd28166e0361ec2cce26c3b626d139ef2d6c880e46aa6d843a7218acf261",
+   "failed": 0,
+   "file_sha256": "72193924e19e9293494c6a8e595e40587c1f524cb8031d71e2507c5c95e42478",
+   "outcomes_sha256": "755baa7256bf13d7014d5fab44d3be2fb347f13404c21c0a752f512ce7cccf66",
+   "runs": 6
+  },
+  "exclusive-quantized": {
+   "content_sha256": "fa212c0983509e302ad2f191781987383731c11db3667de68f5e89e4d936f3fd",
+   "failed": 0,
+   "file_sha256": "d17300e52bd98e4e80332ed842cbac3d3417efafa64d81fbeacdeae0e5126e02",
+   "outcomes_sha256": "50f90f16fcdba978190be425e13ba477ea3b9c9ecd009d26f9ebec43d341e145",
+   "runs": 6
+  },
+  "exclusive-silent": {
+   "content_sha256": "d3c9e45838fb514c824a9acc7fe04c796b29b72756ce74c1442807afb059d0b7",
+   "failed": 0,
+   "file_sha256": "5ead9998ac94cd55dcb4a6fff31857b9a5903a77004affd4a4be1a45729e135b",
+   "outcomes_sha256": "6801a211672b11301ae0430718f951fad0cfe318e07da99077fbf9b75880e0bb",
+   "runs": 6
+  },
+  "progressive-constant": {
+   "content_sha256": "560416014ccebd43d94499a7ed1b51725ee996f97187afcd32bb724f985204c0",
+   "failed": 0,
+   "file_sha256": "e948ee377de2734ca2c92fbd2c672de74523f391e317b61b26c01f39c339f3fa",
+   "outcomes_sha256": "135043e8c237fcd1fe59b8b807322cccf7a9c14bffeaa10a0c005e3c2c2e9c35",
+   "runs": 6
+  },
+  "progressive-free": {
+   "content_sha256": "fbadb477eae6fa7b1d9e5e8c7cb3be880d17a8c8c539021ee88834227ec5e774",
+   "failed": 0,
+   "file_sha256": "283b1fbb1f4827147d3752f56b127625cc8901237f1311730b2291fe018c0fb2",
+   "outcomes_sha256": "985bbdbc701e081216683341fad3b103eea003941f790510641338afb444f6d8",
+   "runs": 6
+  },
+  "progressive-null": {
+   "content_sha256": "4bee06174116996daad447ce1def3fd7eccdc7ee84ca36b6cd5de15ef8cc3784",
+   "failed": 0,
+   "file_sha256": "b797db5eb146c41b920caaac3c6d347a55d446da12c759bca3f5a9e6458d6b61",
+   "outcomes_sha256": "bc7cd4c22d911a432a8e615c03926c8d84c406e5d869f2c740d046cef993663e",
+   "runs": 6
+  },
+  "progressive-quantized": {
+   "content_sha256": "7b7b32d5bbdc1cb5a8e6734f9392e64de98ed17e9c41915c3002f542b1ba0bc7",
+   "failed": 0,
+   "file_sha256": "f1b1294a2f2d63838471f2dcd789a11cd537508002f7d64dfd5465b6755cb08f",
+   "outcomes_sha256": "2a8bac74debec587cde3c066b585fb26dfdf7c49cb9a41aec36b7a4eb3fa248e",
+   "runs": 6
+  },
+  "progressive-silent": {
+   "content_sha256": "554f6ac763669d0b5e3fd1ec7138c9968f370e3cd4ff57de6d85fb208d4906d2",
+   "failed": 0,
+   "file_sha256": "98f162d3e5b9b16c6f2b1856c1d70c5de2c230ccfa46fb0816ea9d6ed055afdd",
+   "outcomes_sha256": "fb254df9ab2a692d5c6656365fcfa1c7a84beffc37edd48cdbcf03f23ef25c5f",
+   "runs": 6
+  }
+ },
+ "episodes": [
+  0,
+  6
+ ],
+ "failed_runs": 0,
+ "freeze_commit": null,
+ "head_commit": null,
+ "namespace": "study003-rev-dryrun",
+ "peak_worker_memory_mb": 53.39453125,
+ "platform": "Windows-10-10.0.26300-SP0",
+ "protocol_sha256": "66dbec895565db3e8f0f3078bc8282f3545fff25aba149e6dabdc09897060a76",
+ "python": "3.10.5",
+ "run_id": "dry-run",
+ "run_sha256": "4c11c5d4f937875bf353c4a4eed6a5ed84e8b4c9014d4649899d1d756d8ae5e6",
+ "runs": 72,
+ "source_sha256": "ef66a57a002b93a06af232d5cc912793b46ea8564d3b97399c412711fee24d5c",
+ "wall_s": 16.364886499999557,
+ "workers": 8
+}

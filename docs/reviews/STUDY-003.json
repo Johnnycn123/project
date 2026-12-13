@@ -1,0 +1,37 @@
+{
+  "task": "STUDY-003",
+  "reviewer": "Codex",
+  "verdict": "accepted",
+  "revision": "a8bae9529cdaedbfd083346dd6fe533695621c97",
+  "developer_handoff": "ebcaa915966181baf8a493fc56c59421605654d8",
+  "pull_request": "https://github.com/Johnnycn123/project/pull/9",
+  "original_freeze_revision": "a82f911caf90a2adb6819bc67927d75f6dfbdf2e",
+  "revision_freeze_revision": "9f845e5a9a70129799b61a57c70d9d1df8740703",
+  "scope": "Poisson 0.35、处理器时间 ×2、工作点 c8s4-r4w4、实际选出的有限族规则。两轮分别推断。原轮 H3 条件读法不唯一，补充轮按 always_progressive 覆盖。两轮 H2 前件均未覆盖。数值仅针对虚拟车组和本机测量轮廓。",
+  "checks": [
+    {
+      "command": "git diff 132627a...a8bae95 与 git diff 9f845e5...a8bae95 -- src。首次审查见 docs/reviews/STUDY-003-evidence.md。",
+      "outcome": "复核 44 个变更文件。原冻结输入、留出、首次结果未改。补充留出清单的运行和冻结提交均为 9f845e5。冻结后源码增量只在分析模块，运行摘要保持 4c11c5d4f937875bf353c4a4eed6a5ed84e8b4c9014d4649899d1d756d8ae5e6。复核提交 a2f03f0 补齐分析入口校验和输出处理，a8bae95 更正报告口径。"
+    },
+    {
+      "command": "python -B tools/verify.py（Windows CPython 3.10.5）。用临时副本替换机会统计、计划、试运行和排序，调用 analyze --original --out <临时目标>。",
+      "outcome": "Claude 提交 287 项通过。复核新增回归后 288 项通过。四种错包均退出 2，不写结果。合法输入只写指定目标。对照交付时两份重读 JSON，仅 inputs_verified 从 3 项扩至原轮 9 项与补充轮 11 项。"
+    },
+    {
+      "command": "python -B tools/run_study3.py rev-rank-check --workers 5 --out <临时文件>。逐格读取 revision/tuning.json.gz 的 costs、policy 与冻结方法。",
+      "outcome": "20 个锚点、8 个基线和 288 个分支重跑完全一致。复算 8 × 18 × 60 个校准评分的均值和选择，各格 18 个不同规则。每动作集四格共享 6 张非恒定纯历史表，含先前遗漏的优胜规则。共同锚点和共享表在等占用配对的每个校准回合 J 一致。"
+    },
+    {
+      "command": "独立读取 revision/heldout 的 12 个 gzip。比对协议、文件、解压内容、结果摘要、每回合方法和配置。用三个 RMS 分别除以 10、20、500 后平方求和，核对分组 J 和空口守恒。按独立回合计算配对均值、样本标准差与双侧 t 区间。",
+      "outcome": "2400 条记录完整。17 项比较的 95% 区间和 3 项调整区间与入库值绝对误差均小于 1e-11。V 互斥 −0.00168860，V 渐进 −0.00166611。I −0.00002249，调整区间 [−0.00010030,+0.00005533] 跨零且在 ±0.05 内。三项分解残差均为零。固定量化规则的渐进 M − Q 为 +5.6903e−8，正 46、负 54、零 100 回合。"
+    },
+    {
+      "command": "python -B tools/run_study3.py replay --episodes 6 --workers 5 --out <临时文件>。另用补充协议的配置、命名空间与方法，分别以 run_episode(diagnose=True, record=True, trace=True) 执行回合 161、184 的互斥和渐进静默、量化及渐进常量臂。",
+      "outcome": "72 次重放及另 10 次极端与边界样例的代价、指标、计数、账本及诊断一致。最大绝对交互差在回合 161。回合 184 组 2 第 398 帧，量化符号 2 和常量 0 均于 3981792 µs 到达。分别选渐进和直接精，于 3996352 和 3996864 µs 送达，均晚于末次计分控制 3990000 µs。两臂 J 同为 1.0876504491714487。"
+    },
+    {
+      "command": "python -B tools/run_study3.py 的 analyze --original、analyze、trace、tables、figures 使用独立输出路径和再生的输入。",
+      "outcome": "两轮分析、同前缀轨迹、主表和七张 SVG 均与修订版本逐字节相同。原轮 28 个区间与首次结果一致。补充参照的 q = 71177/176838，未发渐进帧 172，另有未发直接精帧 52。未重测感知墙钟，未全量重跑校准、旧锚点和全部留出。"
+    }
+  ]
+}

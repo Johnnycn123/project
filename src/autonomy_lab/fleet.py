@@ -47,7 +47,7 @@ LIGHT_GAIN = {"dark": 10.0, "dim": 25.0, "normal": 130.0, "bright": 220.0}
 NOISE_LEVEL = {"clean": 2.0, "noisy": 8.0}
 CONTRAST = 0.6
 DARK_GAIN = 20.0
-FEEDBACKS = ("silent", "uninformative", "quantized", "task")
+FEEDBACKS = ("silent", "uninformative", "quantized", "task", "free", "constant")
 SYMBOL_ACTION = {0: Action.FAST, 1: Action.PROGRESSIVE, 2: Action.PRECISE}
 
 
@@ -555,6 +555,10 @@ class Policy:
     class of each legal history feature named in ``history_cuts`` (pairs of a feature of ``legal_features``
     and its cut points), then the same ``split``. Two histories of one coarse stratum, group and smoothed
     grant delay class, can thus take different actions.
+
+    An ``action_table`` policy (STUDY-003) reads the same key as a ``history_table`` and maps it through
+    ``actions``, pairs of a key and an action name, so a key may take any of the three actions; every other
+    key takes ``high``.
     """
 
     kind: str
@@ -566,23 +570,33 @@ class Policy:
     cuts_us: tuple[float, ...] = ()
     split: str = ""
     history_cuts: tuple[tuple[str, tuple[float, ...]], ...] = ()
+    actions: tuple[tuple[str, str], ...] = ()
 
     def __post_init__(self) -> None:
-        if self.kind not in ("history", "quantized", "coder", "oracle", "table", "history_table", "fixed"):
+        if self.kind not in ("history", "quantized", "coder", "oracle", "table", "history_table", "action_table",
+                             "fixed"):
             raise ValueError(f"unknown policy kind {self.kind!r}")
-        tables = ("table", "history_table")
+        tables = ("table", "history_table", "action_table")
         if self.split not in ("", "symbol", "queue") or (self.kind not in tables and (self.split or self.fast_keys
                                                                                         or self.cuts_us)):
             raise ValueError("only a table policy has keys, cuts or a split")
-        if (self.kind == "history_table") != bool(self.history_cuts) or (self.kind == "history_table" and self.cuts_us):
-            raise ValueError("a history table, and only it, reads history features by their own cut points")
+        keyed = ("history_table", "action_table")
+        if (self.kind in keyed) != bool(self.history_cuts) or (self.kind in keyed and self.cuts_us):
+            raise ValueError("a history or action table, and only it, reads history features by their own cut points")
+        if (self.kind != "action_table" and self.actions) or (self.kind == "action_table" and self.fast_keys):
+            raise ValueError("only an action table maps keys to actions, and it has no fast keys")
+        for key, action in self.actions:
+            Action(action)
+        if len({key for key, _ in self.actions}) != len(self.actions):
+            raise ValueError("an action table names each key once")
         unknown = [name for name, _ in self.history_cuts if name not in LEGAL_FEATURES]
         if unknown:
             raise ValueError(f"not a legal history feature: {unknown}")
 
     @property
     def reads_queue(self) -> bool:
-        return self.kind == "oracle" or (self.kind in ("table", "history_table") and self.split == "queue")
+        return self.kind == "oracle" or (self.kind in ("table", "history_table", "action_table")
+                                         and self.split == "queue")
 
     @property
     def reads_light(self) -> bool:
@@ -597,7 +611,7 @@ class Policy:
         return []
 
     def table_key(self, view: LocalView) -> str:
-        if self.kind == "history_table":
+        if self.kind in ("history_table", "action_table"):
             values = legal_features(view, self.alpha)
             parts = [f"g{view.group}", *(f"{name}:{feature_class(values[name], cuts)}"
                                          for name, cuts in self.history_cuts)]
@@ -615,6 +629,8 @@ class Policy:
             action = self.low
         elif self.kind in ("table", "history_table"):
             action = self.low if self.table_key(view) in self.fast_keys else self.high
+        elif self.kind == "action_table":
+            action = Action(dict(self.actions).get(self.table_key(view), self.high.value))
         elif self.kind == "coder":
             action = SYMBOL_ACTION[view.feedback[0]] if view.feedback else self.low
         else:
@@ -638,6 +654,9 @@ class Policy:
             out.update(fast_keys=list(self.fast_keys), cuts_us=list(self.cuts_us), split=self.split)
         elif self.kind == "history_table":
             out.update(fast_keys=list(self.fast_keys), split=self.split,
+                       history_cuts=[[name, list(cuts)] for name, cuts in self.history_cuts])
+        elif self.kind == "action_table":
+            out.update(actions=[[key, action] for key, action in self.actions], split=self.split,
                        history_cuts=[[name, list(cuts)] for name, cuts in self.history_cuts])
         return out
 
@@ -762,12 +781,133 @@ class EpisodeResult:
     trace: dict | None = None
     decisions: tuple | None = None
     stage_costs: tuple | None = None
+    diagnostics: dict | None = None
+
+
+DIAGNOSTIC_DELAY_CUTS_US = (300, 700, 1500, 3000)
+DIAGNOSTIC_WAIT_EDGES_US = (250, 500, 1000, 2000, 4000, 8000)
+
+
+def _bucket(value: float, edges) -> int:
+    return sum(value >= edge for edge in edges)
+
+
+class _Diagnostics:
+    """Evaluation-only summary of the charged frames, those sampled at or after the warm-up (STUDY-003).
+
+    Per action it counts frames, results declared and failed, which result went on the air or none, and for
+    progressive frames whether the refinement was on the air or finished after the coarse result had gone.
+    A decision whose rule would have acted otherwise without the delivered feedback symbol counts as changed by
+    the message.
+    The wait from a frame's first result to the start of its data frame and the delay from sampling to the
+    start of its first job are kept as histograms; processor time is split by job and by whether a
+    refinement's result reached the air. Decisions are counted by the latest feedback symbol and by the class
+    of the smoothed grant delay the leader saw. Nothing here reaches a node.
+    """
+
+    def __init__(self, config: FleetConfig, raw: bool = False) -> None:
+        self.start = config.warmup_ticks * config.period_us
+        self.raw = {"waits_us": {}, "refine_us": []} if raw else None
+        self.counts: dict = {}
+        self.waits: dict = {}
+        self.delays: dict = {}
+        self.cpu: dict = {}
+        self.by_symbol: dict = {}
+        self.by_delay: dict = {}
+
+    def _add(self, table: dict, key: str, amount: int = 1) -> None:
+        table[key] = table.get(key, 0) + amount
+
+    @staticmethod
+    def classes(view: LocalView) -> dict:
+        signal = 0.0
+        for delay in view.grant_delays_us:
+            signal = 0.5 * delay + 0.5 * signal
+        return {"symbol": view.feedback[0] if view.feedback else None,
+                "delay": _bucket(signal, DIAGNOSTIC_DELAY_CUTS_US)}
+
+    def frame(self, context: dict) -> None:
+        if context["sample_us"] < self.start or context.get("counted"):
+            return
+        context["counted"] = True
+        action = context.get("action")
+        name = "skipped" if action is None else action.value
+        self._add(self.counts, f"frames|{name}")
+        if action is None:
+            return
+        if context["dark"]:
+            self._add(self.counts, f"dark|{name}")
+        classes = context.get("classes", {})
+        self._add(self.by_symbol, f"{classes.get('symbol')}|{name}")
+        self._add(self.by_delay, f"{classes.get('delay')}|{name}")
+        if context.get("message_changed"):
+            self._add(self.counts, f"message_changed|{name}")
+            self._add(self.by_delay, f"{classes.get('delay')}|{name}|message_changed")
+        published = {path: at for at, path in context["published"]}
+        for path in published:
+            self._add(self.counts, f"ready|{name}|{path}")
+        for path in context["failed"]:
+            self._add(self.counts, f"failed|{name}|{path}")
+        sent = context.get("sent")
+        self._add(self.counts, f"sent|{name}|{sent[1] if sent else 'none'}")
+        if sent and context["published"]:
+            first = min(at for at, _ in context["published"])
+            wait = sent[0] - first
+            histogram = self.waits.setdefault(name, [0] * (len(DIAGNOSTIC_WAIT_EDGES_US) + 1))
+            histogram[_bucket(wait, DIAGNOSTIC_WAIT_EDGES_US)] += 1
+            self._add(self.counts, f"wait_sum_us|{name}", wait)
+            if self.raw is not None:
+                self.raw["waits_us"].setdefault(name, []).append(wait)
+        starts = context.get("starts", [])
+        if starts:
+            delay = starts[0][0] - context["sample_us"]
+            histogram = self.delays.setdefault(name, [0] * (len(DIAGNOSTIC_WAIT_EDGES_US) + 1))
+            histogram[_bucket(delay, DIAGNOSTIC_WAIT_EDGES_US)] += 1
+            self._add(self.cpu, f"queue_delay_sum_us|{name}", delay)
+        for index, (_, duration) in enumerate(starts):
+            job = "precise" if action is Action.PRECISE else ("fast" if index == 0 else "refine")
+            self._add(self.cpu, f"busy_us|{name}|{job}", duration)
+        if action is Action.PROGRESSIVE and not context["dark"]:
+            if "fast" in context["failed"]:
+                outcome = "coarse_failed"
+            elif sent is None:
+                outcome = "not_sent"
+            elif sent[1] == "refine":
+                outcome = "refined_sent"
+            else:
+                refined_at = published.get("refine")
+                outcome = "coarse_sent_refine_later" if refined_at is not None else "coarse_sent_no_refine"
+            self._add(self.counts, f"progressive|{outcome}")
+            if len(starts) > 1 and not (sent and sent[1] == "refine"):
+                self._add(self.cpu, "refine_off_air_us", starts[1][1])
+            if self.raw is not None and len(starts) > 1:
+                self.raw["refine_us"].append(starts[1][1])
+
+    def result(self) -> dict:
+        out = {"counts": dict(sorted(self.counts.items())), "waits_us": dict(sorted(self.waits.items())),
+               "first_job_delay_us": dict(sorted(self.delays.items())), "cpu": dict(sorted(self.cpu.items())),
+               "by_symbol": dict(sorted(self.by_symbol.items())), "by_delay": dict(sorted(self.by_delay.items())),
+               "wait_edges_us": list(DIAGNOSTIC_WAIT_EDGES_US), "delay_cuts_us": list(DIAGNOSTIC_DELAY_CUTS_US)}
+        if self.raw is not None:
+            out["raw"] = self.raw
+        return out
 
 
 def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile: ServiceProfile, *,
                 fidelity: str = "replay", trace: bool = False, forced: Mapping | None = None,
-                stop_tick: int | None = None, record: bool = False) -> EpisodeResult:
+                stop_tick: int | None = None, record: bool = False, diagnose: bool | str = False) -> EpisodeResult:
     """Run one episode.
+
+    The profile decides how results are sent: one with a ``codec`` (STUDY-003's ladder profile) encodes and
+    decodes messages with it, and one with ``estimate_frame`` runs its own estimators in image fidelity;
+    STUDY-001's service profile has neither and keeps ``vision``'s messages and estimators. The ``free``
+    feedback (STUDY-003's diagnostic) hands each leader, at every broadcast opportunity and at no airtime,
+    the symbol the quantised broadcast would compose from the registered queue at that instant.
+    The ``constant`` feedback (decision 0006's diagnostic M) sends the quantized broadcast at the same
+    opportunities, length and charge, and delivers the constant 0 to the leader in place of the symbol.
+    ``diagnose`` adds a summary of every charged frame's actions, results ready and sent, refinements in time
+    or discarded, waits and processor delays; it reaches no node. ``diagnose="raw"`` also keeps every wait and
+    every refinement's service time.
 
     Conditional replay (STUDY-002) adds three optional hooks, all off by default:
 
@@ -799,6 +939,15 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
     loop = EventLoop()
     phy = config.physical
     channel = Channel(loop, phy)
+    codec = getattr(profile, "codec", None)
+    encode = codec.encode if codec is not None else vision.encode
+    decode = codec.decode if codec is not None else vision.decode
+    estimate_frame = getattr(profile, "estimate_frame", None)
+    if codec is not None and any(codec.message_bytes(path) > SENSING_SLOT_BYTES for path in vision.PATHS):
+        raise ValueError("every sensing message must fit the reservation")
+    if diagnose not in (False, True, "raw"):
+        raise ValueError("diagnose is False, True or 'raw'")
+    diagnostics = _Diagnostics(config, raw=diagnose == "raw") if diagnose else None
     times = {path: math.ceil(profile.median_service_us(path) * config.cpu_scale) for path in vision.PATHS}
     q = (config.disturbance_mm_s2 * 2.0) ** 2 * 0.2
     v0, dt = config.speed_mm_s, config.period_us / 1e6
@@ -877,8 +1026,8 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
         quality = profile.bin_index(context["bin"])
         leader.tracker.add(context["sample_us"], result, profile.error_variance(path, context["bin"]), frame_id,
                            supersede=True)
-        message = (frame_id, path, vision.encode(path, frame_id, context["sample_us"],
-                                                 vision.Estimate(path, result, 0), quality))
+        message = (frame_id, path, encode(path, frame_id, context["sample_us"], vision.Estimate(path, result, 0),
+                                          quality))
         context["published"].append((loop.now_us, path))
         observed(leader.group, "result", loop.now_us, frame_id, path)
         # Every result serves the leader's own estimate above. On the air, a frame goes at most once and
@@ -931,13 +1080,16 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
                 if leader is not None:
                     leader.data_started = True
                     # The source frame of the message actually going on the air, read from its bytes.
-                    leader.sent_frame = vision.decode(channel.record(name).content)[1]
+                    sent_path, leader.sent_frame = decode(channel.record(name).content)[:2]
                     observed(leader.group, "data", event.at_us, leader.sent_frame)
+                    context = leader.frames.get(leader.sent_frame)
+                    if context is not None:
+                        context["sent"] = (event.at_us, sent_path)
             elif part == "data" and kind == "deliver":
                 t.data_end_us = event.at_us
                 record = channel.record(name)
                 if leader is not None and record.delivered_content is not None:
-                    path, frame_id, sample_us, position, quality = vision.decode(record.delivered_content)
+                    path, frame_id, sample_us, position, quality = decode(record.delivered_content)
                     follower_trackers[leader.group].add(
                         sample_us, position, profile.error_variance(path, profile.bin_name(quality)),
                         (leader.group, frame_id))
@@ -957,7 +1109,9 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
                         send(leader, held)
         elif name.startswith("fb") and kind == "deliver":
             group = int(name[2:].split(".")[0])
-            symbol = channel.record(name).wire_symbol
+            # The constant-symbol diagnostic sends the quantized broadcast unchanged and hands the leader 0 in
+            # place of the symbol it carried; the delivery itself, and its time, stay as they were.
+            symbol = 0 if method.feedback == "constant" else channel.record(name).wire_symbol
             leaders[group].feedback = (symbol, channel.record(name).start_us, event.at_us)
             observed(group, "feedback", event.at_us, symbol)
 
@@ -967,7 +1121,19 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
         loop.schedule(ready, Phase.SAMPLE, lambda payload=payload, station=station:
                       request(station, "sink", payload, None))
 
-    if method.feedback != "silent":
+    def free_symbol(group: int, encoder) -> None:
+        symbol = encoder.compose(channel.waiting())
+        leaders[group].feedback = (symbol, loop.now_us, loop.now_us)
+        observed(group, "feedback", loop.now_us, symbol)
+
+    if method.feedback == "free":
+        for group in range(config.groups):
+            for tick in range(config.ticks):
+                opportunity = config.sample_us(group, tick) - config.feedback_lead_us
+                if opportunity >= 0:
+                    loop.schedule(opportunity, Phase.DISPATCH,
+                                  lambda group=group: free_symbol(group, RemainingQuantizer(method.thresholds_us, phy)))
+    elif method.feedback != "silent":
         for group in range(config.groups):
             for tick in range(config.ticks):
                 opportunity = config.sample_us(group, tick) - config.feedback_lead_us
@@ -975,7 +1141,7 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
                     continue
                 if method.feedback == "uninformative":
                     encoder = Constant(0)
-                elif method.feedback == "quantized":
+                elif method.feedback in ("quantized", "constant"):
                     encoder = RemainingQuantizer(method.thresholds_us, phy)
                 else:
                     encoder = TaskCoder(loop, config.sample_us(group, tick), times, method.margin_us,
@@ -1002,11 +1168,14 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
         else:
             prior, _ = leader.tracker.estimate(now)
             image = vision.render(position, conditions, scenario.image_seed(group, tick))
-            fast_estimate, coarse = vision.fast(image, prior)
-            refined = vision.refine(image, coarse, prior)
-            precise_estimate = vision.precise(image, prior)
-            results = {"fast": fast_estimate.position_mm, "refine": refined.position_mm,
-                       "precise": precise_estimate.position_mm}
+            if estimate_frame is not None:
+                results = estimate_frame(image, prior)
+            else:
+                fast_estimate, coarse = vision.fast(image, prior)
+                refined = vision.refine(image, coarse, prior)
+                precise_estimate = vision.precise(image, prior)
+                results = {"fast": fast_estimate.position_mm, "refine": refined.position_mm,
+                           "precise": precise_estimate.position_mm}
         counts["frames"] += 1
         leader.frames[tick] = {"sample_us": now, "true_mm": position, "bin": bin_name, "record": service.record,
                                "service_us": {p: math.ceil(service.service_us[p] * config.cpu_scale)
@@ -1016,10 +1185,16 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
         for stale in [k for k, c in leader.frames.items() if k < tick - 50 and not c["pending"]]:
             if trace_rows is not None:
                 trace_rows.append({"group": group, "frame": stale, **_frame_row(leader.frames[stale])})
+            if diagnostics is not None:
+                diagnostics.frame(leader.frames[stale])
             del leader.frames[stale]
 
     def run_job(leader: _Leader, context: dict, duration: int, done) -> None:
         context["pending"] += 1
+        if diagnostics is not None:
+            # The job starts when the processor has finished everything submitted before it.
+            context.setdefault("starts", []).append((max(loop.now_us, leader.cpu.busy_until)
+                                                     + sum(d for d, _ in leader.cpu.queue[1:]), duration))
 
         def finished():
             context["pending"] -= 1
@@ -1077,6 +1252,12 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
         context["action"] = action
         context["view"] = {"grant_delays_us": list(view.grant_delays_us), "feedback": view.feedback,
                            "cpu_backlog_us": view.cpu_backlog_us, "queue_us": queue}
+        if diagnostics is not None:
+            context["classes"] = diagnostics.classes(view)
+            if view.feedback is not None and not is_forced:
+                # Would the same rule have acted otherwise without the delivered symbol? Evaluation only.
+                context["message_changed"] = method.policy.decide(replace(view, feedback=None),
+                                                                  method.progressive) is not action
         counts[action.value] += 1
         service = context["service_us"]
         if action is Action.FAST:
@@ -1142,6 +1323,10 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
         end = stop_tick * config.period_us - 1
     loop.run(end)
 
+    if diagnostics is not None:
+        for leader in leaders:
+            for context in leader.frames.values():
+                diagnostics.frame(context)
     group_costs = tuple(ordered_sum(c) / len(c) if c else 0.0 for c in costs)
     window = (config.warmup_ticks * config.period_us, end)
     ledger = channel.ledger(*window)
@@ -1172,7 +1357,7 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
             # episode ends is read from the bytes it started with.
             received = record.delivered_content if isinstance(record.delivered_content, bytes) else None
             carried = received if received is not None else record.content
-            path, source_frame, sample_us = (vision.decode(carried)[:3] if isinstance(carried, bytes)
+            path, source_frame, sample_us = (decode(carried)[:3] if isinstance(carried, bytes)
                                              else (None, None, None))
             return {"id": record.frame.frame_id, "kind": record.frame.kind.value, "source": record.frame.source,
                     "receivers": list(record.frame.receivers), "registered_us": record.registered_us,
@@ -1189,7 +1374,8 @@ def run_episode(config: FleetConfig, scenario: Scenario, method: Method, profile
         trace_document = None
     return EpisodeResult(method.name, scenario.condition, scenario.episode, ordered_sum(group_costs) / len(group_costs),
                          group_costs, metrics, counts, ledger_dict, trace_document,
-                         tuple(decisions) if record else None, tuple(tuple(c) for c in costs) if record else None)
+                         tuple(decisions) if record else None, tuple(tuple(c) for c in costs) if record else None,
+                         diagnostics.result() if diagnostics is not None else None)
 
 
 def _group_errors(values: list[float], groups: int) -> list[list[float]]:

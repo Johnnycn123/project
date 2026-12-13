@@ -1,0 +1,99 @@
+{
+ "arms": {
+  "always_precise": {
+   "content_sha256": "47c3a954525139fa6a853bc8973eb33c736faa1b995262222618af6324d1ce73",
+   "failed": 0,
+   "file_sha256": "bc10b0a990b6141574483f957e12196c3f6316a031a3ca6a6e0f4de5a2d658e5",
+   "outcomes_sha256": "6f2e473300dfc81fd5a3ead061b8577679bf16fc56d04110647a41fe804d5074",
+   "runs": 200
+  },
+  "always_progressive": {
+   "content_sha256": "0762f091dfd013a514ad3574a2f1872075521179c23f2d6c96bbb0f18be1afb7",
+   "failed": 0,
+   "file_sha256": "a6cbfe5c2f4dd41ef6eb2f281f748fda205f20a42f40960743a8707424c460a3",
+   "outcomes_sha256": "0bbb8cc97f9d00a3fc6e11da2da7a2dffb4c82617194be5dcd9da0d3f302b141",
+   "runs": 200
+  },
+  "anchor_precise": {
+   "content_sha256": "21c6b7a67e69a3e713e90bca92e5aa9ba73b753c995b70b03115087e552e8504",
+   "failed": 0,
+   "file_sha256": "821fedb17fcd68443e355009267b009adcdd85e1166c70718a590ed2a8f5d112",
+   "outcomes_sha256": "c856a15e1532e8b891b649698820fe3253b10af90a23bde02e1def9ce4ef91e4",
+   "runs": 200
+  },
+  "exclusive-free": {
+   "content_sha256": "2cc4cfe2a347937c11bb6dceebeafab9f6fdb1a6815537a6f334d27becc38b94",
+   "failed": 0,
+   "file_sha256": "98f1b416830dae290978380c7e1215b3e1d8fea679fb248a544e682bb820a647",
+   "outcomes_sha256": "04d265f3abb9e566892e71b1f591bb28741a8bc166dc8b7856f22868578dc51e",
+   "runs": 200
+  },
+  "exclusive-null": {
+   "content_sha256": "a9857478c84f0fc719a4ec5e3067d3ffbd9497169feedd872c39f87147d646d1",
+   "failed": 0,
+   "file_sha256": "f18b175a4e81db95ffaff6992e19fdd38527fec33bdb27e86c484d869a4bf62b",
+   "outcomes_sha256": "8ca10c51211dfa3ef3017384ef1c15c5e703753b958fb15c01ac66f37bf60509",
+   "runs": 200
+  },
+  "exclusive-quantized": {
+   "content_sha256": "eaf9135b0e0061669a6bb2733c84234863c3ea1fbe1f24eec91adb54cf1a88b0",
+   "failed": 0,
+   "file_sha256": "bdd0d8a2f8fd988414c1133a677203b50f9cce608a1043cdef2c16d088be494f",
+   "outcomes_sha256": "5822c478823b60d8aea629ca136e9e955942273d698c4e1f43189c86079c0e1a",
+   "runs": 200
+  },
+  "exclusive-silent": {
+   "content_sha256": "c9147169e45cf0a610294f7e96cda3a1211dedfa228e5e2894ab0b61fcc7411f",
+   "failed": 0,
+   "file_sha256": "ed80ff062a586b9872de4027f85c6771697616cb2946b8ec4f3ca2330aa2f489",
+   "outcomes_sha256": "35cf065aa237692cab1583fba9e1634de5732c786375df39da6a210c205cf1e9",
+   "runs": 200
+  },
+  "progressive-free": {
+   "content_sha256": "879daaf4520e6892d2a351f6a46b7609aa60e7d57b46186f6df0f032e3ece131",
+   "failed": 0,
+   "file_sha256": "cf7556c8a6f39e22c3756645a63f4a3765465ebf448c0c719ff56993ebe7db62",
+   "outcomes_sha256": "4786d96ed30723abd0e817235ae6777162f77fedd69242b989d54cc9077a446e",
+   "runs": 200
+  },
+  "progressive-null": {
+   "content_sha256": "2868e624fa3d210c44a61773ec5ebfc06c17189ba3fea16cddfdb2c089b3a61c",
+   "failed": 0,
+   "file_sha256": "a57a9648affc6a9a780daeac7acbabf0cd1ed3eabe93ad7dc3e721db643d65fc",
+   "outcomes_sha256": "1c373191e0635e5d1c45960859565d9f242596464ef2d881a144f1e5f82d6536",
+   "runs": 200
+  },
+  "progressive-quantized": {
+   "content_sha256": "6cd91b642dbeaaadfb4a4d6bc075d019e4d9750d5bd9ada9bf55f4c27cc8dfa1",
+   "failed": 0,
+   "file_sha256": "da5e4b24b1b6fcca6db2aad1a690cef77fdb1d09bead9bc2fc6581b6ec281ff1",
+   "outcomes_sha256": "dce221fd030024370a9011596e94b878c8d1a68bfd4411656e70435a6d6f50b5",
+   "runs": 200
+  },
+  "progressive-silent": {
+   "content_sha256": "930fe4db5c532720fcf9afc3252cbce46c8312f9b51e7d1bf69765825540cde1",
+   "failed": 0,
+   "file_sha256": "dd132de1c0db1f2b65e708ee5657bfa5043508b9ee8d10bdf9d9e45bf8da9133",
+   "outcomes_sha256": "f758a5d9dd1776c645b200c841c6ddc9c2fe02de08522abd9fb26a7f0be59693",
+   "runs": 200
+  }
+ },
+ "episodes": [
+  0,
+  200
+ ],
+ "failed_runs": 0,
+ "freeze_commit": "a82f911caf90a2adb6819bc67927d75f6dfbdf2e",
+ "head_commit": "a82f911caf90a2adb6819bc67927d75f6dfbdf2e",
+ "namespace": "study003-heldout",
+ "peak_worker_memory_mb": 57.59375,
+ "platform": "Windows-10-10.0.26300-SP0",
+ "protocol_sha256": "f02f3d8a40a80ab5f1a46c507c3e4b81b4d45b030dc80b25cd95bae30c27746a",
+ "python": "3.10.5",
+ "run_id": "444c4ecb951a42399ba24e3f6e9219b8",
+ "run_sha256": "c804316e9853ab9a0b1b2f1f1b416c9608072d4da7086fc0bb67f896d79be6f2",
+ "runs": 2200,
+ "source_sha256": "76bf83f25ecdb667038aec3e4fcf650c6104f98fe4955150c222ba685cd65f5d",
+ "wall_s": 522.387544000012,
+ "workers": 8
+}

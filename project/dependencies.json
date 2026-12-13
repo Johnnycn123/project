@@ -10,6 +10,8 @@
   "fleet": ["calibration", "channel", "enumeration", "kernel", "numeric", "vision"],
   "information": [],
   "kernel": [],
+  "ladder": ["numeric", "vision"],
+  "ladder_profile": ["calibration", "ladder", "numeric", "vision"],
   "numeric": [],
   "paid_feedback": ["channel", "enumeration", "information", "kernel"],
   "reference": [],
@@ -18,6 +20,10 @@
   "study": ["calibration", "enumeration", "fleet", "stats", "svgplot"],
   "study2": ["conditional", "conditional_stats", "fleet", "numeric", "stats", "study", "svgplot"],
   "study2_revision": ["conditional", "conditional_stats", "fleet", "numeric", "study", "study2", "svgplot"],
+  "study3": ["calibration", "conditional", "enumeration", "fleet", "ladder_profile", "numeric", "stats", "study"],
+  "study3_analysis": ["enumeration", "fleet", "ladder_profile", "numeric", "stats", "study", "study3", "study3_revision", "svgplot"],
+  "study3_cli": ["study3", "study3_analysis", "study3_revision"],
+  "study3_revision": ["enumeration", "fleet", "ladder_profile", "study", "study3"],
   "svgplot": [],
   "vision": ["numeric"]
 }
