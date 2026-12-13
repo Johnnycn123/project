@@ -55,8 +55,8 @@
     {
       "id": "STUDY-004",
       "spec": "docs/work/STUDY-004.md",
-      "status": "ready",
-      "prior_states": [],
+      "status": "in_progress",
+      "prior_states": ["ready"],
       "developer": "Claude",
       "reviewer": "Codex",
       "review_record": null
