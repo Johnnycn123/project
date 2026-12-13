@@ -6,8 +6,10 @@
   "cli": ["experiment"],
   "conditional": ["calibration", "enumeration", "fleet", "numeric", "study"],
   "conditional_stats": ["numeric", "stats"],
+  "contrast_model": ["enumeration", "fleet", "numeric"],
   "enumeration": [],
   "experiment": ["reference"],
+  "family_bounds": ["numeric", "stats"],
   "fleet": ["calibration", "channel", "enumeration", "kernel", "numeric", "vision"],
   "information": [],
   "kernel": [],
@@ -26,7 +28,9 @@
   "study3_cli": ["study3", "study3_analysis", "study3_revision"],
   "study3_revision": ["enumeration", "fleet", "ladder_profile", "study", "study3"],
   "study4": ["antecedent", "calibration", "conditional", "enumeration", "fleet", "ladder_profile", "numeric", "stats", "study", "study3"],
-  "study4_cli": ["study4"],
+  "study4_analysis": ["calibration", "family_bounds", "fleet", "ladder_profile", "numeric", "stats", "study", "study3", "study4", "study4_family", "svgplot"],
+  "study4_cli": ["study4", "study4_analysis", "study4_family"],
+  "study4_family": ["conditional", "contrast_model", "enumeration", "family_bounds", "fleet", "ladder_profile", "numeric", "stats", "study", "study3", "study4"],
   "svgplot": [],
   "vision": ["numeric"]
 }
