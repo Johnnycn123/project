@@ -220,3 +220,52 @@ class RecordTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AnalysisTests(unittest.TestCase):
+    """The analysis arithmetic on synthetic records: the decomposition adds up, the M = Q identity is read only
+    where the quantized winner ignores the symbol, and the readings are the frozen ones."""
+
+    def test_the_decomposition_identity_and_interaction_on_synthetic_records(self):
+        draw = random.Random(8)
+        episodes = list(range(12))
+        protocol = {"inference": {"delta_J": 0.05, "bounds": {"alpha": 0.05, "bootstrap": {"resamples": 400,
+                                                                                            "seed": ["t"]}},
+                                  "simultaneous": {"alpha": 0.05}, "calibrated": {"level": 1 - 0.05 / 3}},
+                    "heldout": {"episodes": [0, 12]}, "inputs": {"run_sha256": "x"},
+                    "conditions": {"main": {"name": "c"}}, "families": {}, "arms": {}}
+        records = {}
+
+        def record(cost):
+            return {"cost": cost, "group_costs": [cost] * 3, "metrics": {}, "ledger": {"feedback": 5},
+                    "counts": {"missed_ticks": 1}, "diagnostics": {"counts": {}}}
+
+        for actions, symbol in (("exclusive", False), ("progressive", True)):
+            names = {k: f"main/{actions}/{k}" for k in ("a0", "a1", "b0", "b1", "N", "M", "F", "oracle")}
+            for key, name in names.items():
+                kind = "anchor" if key in ("a0", "b0") else "own_new"
+                policy = {"kind": "linear", "split": "symbol" if symbol and key == "b0" else ""}
+                protocol["arms"][name] = {"kind": kind, "selection_mean_J": 1.0 + 0.01 * len(key),
+                                          "method": {"policy": policy}}
+                base = [1.0 + draw.random() for _ in episodes]
+                records[name] = {e: record(base[e]) for e in episodes}
+            if not symbol:
+                records[names["M"]] = {e: dict(records[names["b0"]][e]) for e in episodes}
+            protocol["families"][f"main/{actions}"] = {"A": [names["a0"], names["a1"]], "B": [names["b0"], names["b1"]],
+                                                       "a0": names["a0"], "b0": names["b0"], "N": names["N"],
+                                                       "M": names["M"], "F": names["F"], "oracle": names["oracle"]}
+        antecedent = {"conditions": {"main": {"antecedent": "not covered", "parts": {}}}}
+        results = a4.analyze(protocol, "sha", records, antecedent)
+        exclusive, progressive = results["families"]["main/exclusive"], results["families"]["main/progressive"]
+        self.assertLess(exclusive["decomposition_residual"], 1e-12)
+        self.assertEqual(exclusive["identity"], {"applies": True, "identical": 12, "episodes": 12, "holds": True})
+        self.assertFalse(progressive["identity"]["applies"])
+        self.assertIsNone(progressive["identity"]["holds"])
+        v = lambda f: [records[f["a0"]][e]["cost"] - records[f["b0"]][e]["cost"] for e in episodes]
+        i = [x - y for x, y in zip(v(exclusive), v(progressive))]
+        self.assertAlmostEqual(results["conditions"]["main"]["I"]["nominal"]["mean"], sum(i) / len(i), places=12)
+        self.assertTrue(results["conditions"]["main"]["h2"].startswith("not judged"))
+        for f in (exclusive, progressive):
+            joint = f["bounds"]["joint"]
+            self.assertLessEqual(joint["E_L"]["mean"], joint["E_U"]["mean"])
+            self.assertIn(joint["reading"], a4.READING_ZH)
