@@ -338,7 +338,9 @@ def interaction_structure(by_arm: dict, complete: list, values: dict) -> dict:
 
 def analyze(protocol: dict, protocol_sha256: str, directory) -> dict:
     by_arm = load_records(protocol, protocol_sha256, Path(directory))
-    paths = verified(protocol, "plan", "selection", "opportunity")
+    # Review the complete frozen package, including calibration inputs not read by the estimators.
+    frozen = input_files(protocol)
+    paths = verified(protocol, *sorted(frozen.keys() | {"plan", "selection", "opportunity"}))
     plan, selection, opportunity = (read_json(paths[role]) for role in ("plan", "selection", "opportunity"))
     condition = protocol["main_condition"]["name"]
     if condition not in opportunity["conditions"]:
@@ -411,7 +413,7 @@ def analyze(protocol: dict, protocol_sha256: str, directory) -> dict:
     return {
         "study": "STUDY-003", "part": protocol.get("part", "original"), "protocol_sha256": protocol_sha256,
         "run_sha256": protocol["inputs"]["run_sha256"],
-        "inputs_verified": {role: sha256_file(path) for role, path in paths.items()},
+        "inputs_verified": {role: checksum for role, (_, checksum) in frozen.items()},
         "main_condition": {k: protocol["main_condition"][k] for k in ("name", "spec", "thresholds_us", "status")},
         "working_point": protocol["working_point"],
         "episodes": {"planned": len(planned), "complete": len(complete),
@@ -445,7 +447,8 @@ def frozen_era_comparison(results: dict, frozen: dict) -> dict:
 def command_analyze(args: argparse.Namespace) -> int:
     if args.original:
         args.protocol, args.heldout = str(s3.PROTOCOL_PATH), str(s3.HELDOUT_DIR)
-        args.out, args.compare_frozen = str(ORIGINAL_REANALYSIS_PATH), str(FROZEN_RESULTS_PATH)
+        args.compare_frozen = str(FROZEN_RESULTS_PATH)
+    output = Path(args.out) if args.out is not None else (ORIGINAL_REANALYSIS_PATH if args.original else RESULTS_PATH)
     protocol_path = Path(args.protocol)
     try:
         protocol = read_json(protocol_path)
@@ -457,11 +460,11 @@ def command_analyze(args: argparse.Namespace) -> int:
     except (IntegrityError, KeyError, TypeError, FileNotFoundError) as error:
         print(f"analysis stopped: {type(error).__name__}: {error}")
         return 2
-    write_json(Path(args.out), results)
+    write_json(output, results)
     h = results["hypotheses"]
     print(f"{results['episodes']['complete']} complete episodes; I {results['contrasts']['I']['adjusted']['mean']:+.6f} "
           f"({h['H3']['sign']}, {h['H3']['size']}, antecedent {h['H3']['antecedent']}); H2 {h['H2']['V_exclusive']} "
-          f"-> {args.out}")
+          f"-> {output}")
     return 0
 
 
@@ -633,7 +636,7 @@ def round_lines(results: dict, number: str, title: str) -> list[str]:
     lines += ["", f"分解核对，每回合各项之和与 V 之差的最大绝对值：{residual}。"]
     for identity in results.get("identities", []):
         pair = f"{ARM_ZH[identity['arms'][0]]} 与 {ARM_ZH[identity['arms'][1]]}"
-        same = f"{identity['identical']}/{identity['episodes']} 个回合全部结果字段相同"
+        same = f"{identity['identical']}/{identity['episodes']} 个回合的闭环结果一致（不含按符号分组的计数）"
         if identity["applies"]:
             lines.append(f"恒等核对 {pair}：选中的量化规则忽略符号，恒等式适用，{same}，{'成立' if identity['holds'] else '不成立'}。")
         else:
@@ -652,7 +655,7 @@ def round_lines(results: dict, number: str, title: str) -> list[str]:
                      f"{_num(r['heldout_in_time_share'], 4)} | {_yes(r['overlap_heldout'])} | {_yes(r['covered'])} |")
     lines += ["", f"### {number}.4　冻结规则对渐进动作的实际使用", "",
               "q 的分母为已发送的合格渐进帧，分母为零时未定义；只解释机制，不筛选主比较。", "",
-              "| 臂 | 计分期选渐进 | 仅预热期选渐进 | 选渐进的回合 | 仅预热期选的回合 | 发精化 | 发粗 | q |",
+              "| 臂 | 计分期选渐进帧数 | 预热期选渐进帧数 | 计分期选渐进的回合 | 仅预热期选的回合 | 发精化 | 发粗 | q |",
               "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"]
     for arm, u in results["use"].items():
         lines.append(f"| {ARM_ZH[arm]} | {u['choices']} | {u['warmup_choices']} | {u['episodes_choosing']} | {u['episodes_warmup_only']} | "
@@ -1133,7 +1136,7 @@ def register(commands) -> None:
     p = commands.add_parser("analyze", help="check held-out records and inputs against a protocol and compute results")
     p.add_argument("--protocol", default=str(rev.PROTOCOL_PATH))
     p.add_argument("--heldout", default=str(rev.HELDOUT_DIR))
-    p.add_argument("--out", default=str(RESULTS_PATH))
+    p.add_argument("--out", help="override the default output for the selected round")
     p.add_argument("--compare-frozen", default="", help="frozen-era results of the same protocol to compare with")
     p.add_argument("--original", action="store_true",
                    help="reanalyse the original freeze into revision/original.json and compare with its results.json")

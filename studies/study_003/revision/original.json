@@ -2373,9 +2373,15 @@
  },
  "identities": [],
  "inputs_verified": {
+  "anchor_profile": "c7c7112756413b8f8b8274fa24317cc4dabd1b7adfd03431084aba673abd70b7",
+  "measurement": "20e1624caf66a7db804e468f2b16e08e530c1559f6ea7c6c940b7338501754c7",
   "opportunity": "dc26669c23b2eaee763d36d7a1d063e2712304f0c46887ba5d070c55a5a49b79",
+  "pilot": "38d2da25c611a58e8e53251e23bf630a406c1bded78fd60e8a95cf655b8ee0e6",
   "plan": "44bd620b13dddec0d0de1f8c72d4ee3621cc1e1f58f638b5d84be47c00bb425b",
-  "selection": "db08670d2756ecb5fbdc4e864cbb6bf83c0dde0b75a3489c36a06295f022b8a9"
+  "profile": "07f67551e799275533c5dba473b37637bc0be44b4bbcb42814e6a65c409303ab",
+  "rank": "3f7cbb1aa89151b06a395eb0b8e825fb0e5311a2feec0f1168abf6135dec3d3c",
+  "selection": "db08670d2756ecb5fbdc4e864cbb6bf83c0dde0b75a3489c36a06295f022b8a9",
+  "tuning": "10d2da726b2d8d223902686617ae90144fdcb5724be63c60c444b5d7bf662b6b"
  },
  "interaction": {
   "I_equals_silent_difference": true,
