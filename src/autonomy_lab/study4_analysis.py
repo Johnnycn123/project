@@ -27,7 +27,7 @@ from . import study4_family as f4
 from .calibration import derive_seed
 from .fleet import make_scenario, run_episode
 from .numeric import ordered_sum
-from .study import config_from_dict, digest, method_from_dict, read_json, sha256_file, write_json
+from .study import config_from_dict, config_to_dict, digest, method_from_dict, read_json, sha256_file, write_json
 
 RESULTS_PATH = s4.STUDY_DIR / "results.json"
 TABLES_PATH = s4.STUDY_DIR / "tables.md"
@@ -460,6 +460,38 @@ def command_replay(args: argparse.Namespace) -> int:
     return 0 if same == compared else 1
 
 
+def command_replay_antecedent(args: argparse.Namespace) -> int:
+    """Rerun the first probe episodes of both conditions with this code and compare with the committed probes."""
+    plan = read_json(s4.ANTECEDENT_PLAN_PATH)
+    s4.check_antecedent_plan(plan)
+    progressive, predict = lp.read_gz(s4.PROBES_PATH), lp.read_gz(s4.PREDICT_PATH)
+    s4._init({"ladder": str(s4.PROFILE_PATH)})
+    compared, same = 0, 0
+    for role in s4.CONDITIONS:
+        c = s4.condition(role)
+        config = config_to_dict(c["config"])
+        probe = plan["probes"]["progressive"]
+        for e in range(probe["episodes"][0], probe["episodes"][0] + args.episodes):
+            out = s4._run(s4.task(["progressive", role, e], config, probe["namespace"], c["name"], e,
+                                  s4.fixed_method("always_progressive", True, "silent", "progressive"),
+                                  diagnose="raw", cpu_log=True, extract="probe_progressive"))
+            compared += 1
+            same += out["probe"] == progressive["conditions"][role][str(e)]
+        part = plan["probes"]["predict"]["test"]
+        method = s4.fixed_method("always_precise_quantized", False, "quantized", "precise", c["thresholds_us"])
+        for e in range(part["episodes"][0], part["episodes"][0] + args.episodes):
+            out = s4._run(s4.task(["predict", role, "test", e], config, part["namespace"], c["name"], e, method,
+                                  record=True, trace=True, extract="probe_predict"))
+            compared += 1
+            same += out["rows"] == [r for r in predict["conditions"][role]["test"] if r["episode"] == e]
+    document = {"probes_sha256": sha256_file(s4.PROBES_PATH), "predict_sha256": sha256_file(s4.PREDICT_PATH),
+                "probes_run_sha256": progressive["meta"]["run_sha256"], "run_sha256": s4.run_digest(),
+                "episodes_per_probe": args.episodes, "compared": compared, "identical": same}
+    write_json(Path(args.out), document)
+    print(f"replayed {compared} probe runs: {same} identical -> {args.out}")
+    return 0 if same == compared else 1
+
+
 def command_bounds_example(args: argparse.Namespace) -> int:
     examples = fb.worked_examples()
     document = {name: {"note": e["note"], "A": e["A"], "B": e["B"], "a0": e["a0"], "b0": e["b0"],
@@ -516,6 +548,10 @@ def register(commands) -> None:
     parser.add_argument("--episodes", type=int, default=2)
     parser.add_argument("--out", default=str(REPLAY_PATH))
     parser.set_defaults(run=command_replay)
+    parser = commands.add_parser("replay-antecedent", help="rerun the first probe episodes and compare")
+    parser.add_argument("--episodes", type=int, default=2)
+    parser.add_argument("--out", default=str(s4.ANTECEDENT_DIR / "replay.json"))
+    parser.set_defaults(run=command_replay_antecedent)
     parser = commands.add_parser("bounds-example", help="the worked examples of the family bounds, exactly")
     parser.add_argument("--out", default=str(s4.STUDY_DIR / "bounds_examples.json"))
     parser.set_defaults(run=command_bounds_example)
