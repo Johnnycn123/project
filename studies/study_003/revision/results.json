@@ -1,0 +1,2649 @@
+{
+ "antecedent_readings": {
+  "always_progressive": {
+   "arm": "always_progressive",
+   "covered": true,
+   "heldout_in_time_share": 0.4024983318065122,
+   "heldout_precise_mean_us": 1662.1030476190476,
+   "heldout_refine_mean_us": 335.90246878707416,
+   "in_time_band": [
+    0.25,
+    0.75
+   ],
+   "low_increment_heldout": true,
+   "low_increment_perception": true,
+   "opportunity_in_time_share": 0.4043410158872231,
+   "overlap_heldout": true,
+   "perception_feasible": true,
+   "preselected": true
+  }
+ },
+ "arm_order": [
+  "exclusive-silent",
+  "exclusive-null",
+  "exclusive-quantized",
+  "exclusive-free",
+  "exclusive-constant",
+  "progressive-silent",
+  "progressive-null",
+  "progressive-quantized",
+  "progressive-free",
+  "progressive-constant",
+  "always_precise",
+  "always_progressive"
+ ],
+ "arms": {
+  "always_precise": {
+   "cost": {
+    "high": 1.3474239123805,
+    "level": 0.95,
+    "low": 1.270287916861761,
+    "mean": 1.3088559146211305,
+    "n": 200,
+    "sd": 0.2765952711476812
+   },
+   "failed": 0,
+   "mechanism": {
+    "action_share": {
+     "precise": 1.0
+    },
+    "by_delay": {
+     "0|precise": 25813,
+     "1|precise": 76632,
+     "2|precise": 67645,
+     "3|precise": 33495,
+     "4|precise": 6415
+    },
+    "by_symbol": {
+     "None|precise": 210000
+    },
+    "coarse_sent": 0,
+    "counts_per_episode": {
+     "held_sends": 0.26,
+     "measurements_duplicate": 0.0,
+     "measurements_fused": 1198.01,
+     "measurements_gated": 0.0,
+     "measurements_late": 0.0,
+     "missed_ticks": 26.025,
+     "refine_dropped": 0.0,
+     "refine_replaced": 0.0,
+     "skipped_cpu": 0.0,
+     "superseded": 0.885,
+     "transactions": 1869.46
+    },
+    "cpu_frame_service_us_per_episode": 1745208.2,
+    "cpu_us_per_episode": {
+     "busy_us|precise|precise": 1745208.2,
+     "queue_delay_sum_us|precise": 0.0
+    },
+    "cpu_window_busy_us_per_episode": 1745187.78,
+    "decided": 210000,
+    "delay_cuts_us": [
+     300,
+     700,
+     1500,
+     3000
+    ],
+    "episode_actions": {
+     "fast": 0,
+     "precise": 240000,
+     "progressive": 0
+    },
+    "episodes": 200,
+    "episodes_choosing": {
+     "fast": 0,
+     "precise": 200,
+     "progressive": 0
+    },
+    "episodes_warmup_only": {
+     "fast": 0,
+     "precise": 0,
+     "progressive": 0
+    },
+    "failed": {},
+    "first_job_delay_us": {
+     "precise": [
+      210000,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "frames": {
+     "precise": 210000
+    },
+    "in_time_share": null,
+    "ledger_us_per_episode": {
+     "ack": 196360.43,
+     "data": 1244299.735,
+     "feedback": 0.0,
+     "grant": 196367.925,
+     "idle": 1653506.27,
+     "request": 209465.64,
+     "sensing_data": 235019.065
+    },
+    "message_changed": 0,
+    "message_changed_share": 0.0,
+    "metrics": {
+     "group_failures": 0.0,
+     "mean_age_us": 8626.333333333336,
+     "rms_control_mm_s2": 346.4812348408228,
+     "rms_position_mm": 3.8040424587845423,
+     "rms_speed_mm_s": 16.34674896662701,
+     "worst_group_cost": 1.713172587046055
+    },
+    "precise_mean_service_us": 1662.1030476190476,
+    "progressive_outcomes": {},
+    "ready": {
+     "precise|precise": 209960
+    },
+    "refine_mean_service_us": null,
+    "refined_sent": 0,
+    "sent": {
+     "precise|none": 363,
+     "precise|precise": 209637
+    },
+    "wait_edges_us": [
+     250,
+     500,
+     1000,
+     2000,
+     4000,
+     8000
+    ],
+    "waits_us": {
+     "precise": [
+      124412,
+      9235,
+      12863,
+      27601,
+      26698,
+      8375,
+      453
+     ]
+    },
+    "warmup_actions": {
+     "fast": 0,
+     "precise": 30000,
+     "progressive": 0
+    }
+   },
+   "method": {
+    "feedback": "silent",
+    "margin_us": 0,
+    "name": "always_precise",
+    "oracle": false,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "fixed",
+     "low": "precise",
+     "threshold": 0.0
+    },
+    "progressive": false,
+    "thresholds_us": []
+   },
+   "profile": "ladder"
+  },
+  "always_progressive": {
+   "cost": {
+    "high": 1.6654064961298498,
+    "level": 0.95,
+    "low": 1.5816612046752032,
+    "mean": 1.6235338504025265,
+    "n": 200,
+    "sd": 0.30029497177633985
+   },
+   "failed": 0,
+   "mechanism": {
+    "action_share": {
+     "precise": 0.1570952380952381,
+     "progressive": 0.8429047619047619
+    },
+    "by_delay": {
+     "0|precise": 4148,
+     "0|progressive": 20542,
+     "1|precise": 12212,
+     "1|progressive": 64080,
+     "2|precise": 10449,
+     "2|progressive": 57715,
+     "3|precise": 5247,
+     "3|progressive": 28912,
+     "4|precise": 934,
+     "4|progressive": 5761
+    },
+    "by_symbol": {
+     "None|precise": 32990,
+     "None|progressive": 177010
+    },
+    "coarse_sent": 105661,
+    "counts_per_episode": {
+     "held_sends": 0.24,
+     "measurements_duplicate": 0.0,
+     "measurements_fused": 1198.745,
+     "measurements_gated": 0.0,
+     "measurements_late": 0.0,
+     "missed_ticks": 67.695,
+     "refine_dropped": 605.6,
+     "refine_replaced": 408.6,
+     "skipped_cpu": 0.0,
+     "superseded": 0.84,
+     "transactions": 1870.195
+    },
+    "cpu_frame_service_us_per_episode": 693264.43,
+    "cpu_us_per_episode": {
+     "busy_us|precise|precise": 306549.61,
+     "busy_us|progressive|fast": 89424.34,
+     "busy_us|progressive|refine": 297290.48,
+     "queue_delay_sum_us|precise": 0.0,
+     "queue_delay_sum_us|progressive": 0.0,
+     "refine_off_air_us": 178901.92
+    },
+    "cpu_window_busy_us_per_episode": 693266.565,
+    "decided": 210000,
+    "delay_cuts_us": [
+     300,
+     700,
+     1500,
+     3000
+    ],
+    "episode_actions": {
+     "fast": 0,
+     "precise": 37160,
+     "progressive": 202840
+    },
+    "episodes": 200,
+    "episodes_choosing": {
+     "fast": 0,
+     "precise": 156,
+     "progressive": 200
+    },
+    "episodes_warmup_only": {
+     "fast": 0,
+     "precise": 5,
+     "progressive": 0
+    },
+    "failed": {},
+    "first_job_delay_us": {
+     "precise": [
+      32990,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "progressive": [
+      177010,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "frames": {
+     "precise": 32990,
+     "progressive": 177010
+    },
+    "in_time_share": 0.4024983318065122,
+    "ledger_us_per_episode": {
+     "ack": 196362.785,
+     "data": 1244315.74,
+     "feedback": 0.0,
+     "grant": 196373.475,
+     "idle": 1653476.025,
+     "request": 209471.975,
+     "sensing_data": 235021.765
+    },
+    "message_changed": 0,
+    "message_changed_share": 0.0,
+    "metrics": {
+     "group_failures": 0.0,
+     "mean_age_us": 6356.904761904767,
+     "rms_control_mm_s2": 443.93493678271227,
+     "rms_position_mm": 3.778121806815524,
+     "rms_speed_mm_s": 16.44502774207672,
+     "worst_group_cost": 2.061463823683695
+    },
+    "precise_mean_service_us": 1858.4395877538648,
+    "progressive_outcomes": {
+     "coarse_sent_refine_later": 105661,
+     "not_sent": 172,
+     "refined_sent": 71177
+    },
+    "ready": {
+     "precise|precise": 32975,
+     "progressive|fast": 177010,
+     "progressive|refine": 177010
+    },
+    "refine_mean_service_us": 335.90246878707416,
+    "refined_sent": 71177,
+    "sent": {
+     "precise|none": 52,
+     "precise|precise": 32938,
+     "progressive|fast": 105661,
+     "progressive|none": 172,
+     "progressive|refine": 71177
+    },
+    "wait_edges_us": [
+     250,
+     500,
+     1000,
+     2000,
+     4000,
+     8000
+    ],
+    "waits_us": {
+     "precise": [
+      19659,
+      1432,
+      2132,
+      4148,
+      4237,
+      1266,
+      64
+     ],
+     "progressive": [
+      103385,
+      8278,
+      10997,
+      23631,
+      22904,
+      7239,
+      404
+     ]
+    },
+    "warmup_actions": {
+     "fast": 0,
+     "precise": 4170,
+     "progressive": 25830
+    }
+   },
+   "method": {
+    "feedback": "silent",
+    "margin_us": 0,
+    "name": "always_progressive",
+    "oracle": false,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "fixed",
+     "low": "progressive",
+     "threshold": 0.0
+    },
+    "progressive": true,
+    "thresholds_us": []
+   },
+   "profile": "ladder"
+  },
+  "exclusive-constant": {
+   "cost": {
+    "high": 1.349163077970016,
+    "level": 0.95,
+    "low": 1.2719259451142408,
+    "mean": 1.3105445115421284,
+    "n": 200,
+    "sd": 0.27695793074612807
+   },
+   "failed": 0,
+   "mechanism": {
+    "action_share": {
+     "precise": 1.0
+    },
+    "by_delay": {
+     "0|precise": 22238,
+     "1|precise": 72152,
+     "2|precise": 68379,
+     "3|precise": 38587,
+     "4|precise": 8644
+    },
+    "by_symbol": {
+     "0|precise": 210000
+    },
+    "coarse_sent": 0,
+    "counts_per_episode": {
+     "held_sends": 0.39,
+     "measurements_duplicate": 0.0,
+     "measurements_fused": 1197.445,
+     "measurements_gated": 0.0,
+     "measurements_late": 0.0,
+     "missed_ticks": 29.84,
+     "refine_dropped": 0.0,
+     "refine_replaced": 0.0,
+     "skipped_cpu": 0.0,
+     "superseded": 1.415,
+     "transactions": 1868.875
+    },
+    "cpu_frame_service_us_per_episode": 1745208.2,
+    "cpu_us_per_episode": {
+     "busy_us|precise|precise": 1745208.2,
+     "queue_delay_sum_us|precise": 0.0
+    },
+    "cpu_window_busy_us_per_episode": 1745187.78,
+    "decided": 210000,
+    "delay_cuts_us": [
+     300,
+     700,
+     1500,
+     3000
+    ],
+    "episode_actions": {
+     "fast": 0,
+     "precise": 240000,
+     "progressive": 0
+    },
+    "episodes": 200,
+    "episodes_choosing": {
+     "fast": 0,
+     "precise": 200,
+     "progressive": 0
+    },
+    "episodes_warmup_only": {
+     "fast": 0,
+     "precise": 0,
+     "progressive": 0
+    },
+    "failed": {},
+    "first_job_delay_us": {
+     "precise": [
+      210000,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "frames": {
+     "precise": 210000
+    },
+    "in_time_share": null,
+    "ledger_us_per_episode": {
+     "ack": 196300.23,
+     "data": 1244186.78,
+     "feedback": 134391.785,
+     "grant": 196309.755,
+     "idle": 1519413.315,
+     "request": 209398.135,
+     "sensing_data": 234908.41
+    },
+    "message_changed": 0,
+    "message_changed_share": 0.0,
+    "metrics": {
+     "group_failures": 0.0,
+     "mean_age_us": 8680.809523809525,
+     "rms_control_mm_s2": 346.5308487594297,
+     "rms_position_mm": 3.8072974691905315,
+     "rms_speed_mm_s": 16.36236915853526,
+     "worst_group_cost": 1.714833572160668
+    },
+    "precise_mean_service_us": 1662.1030476190476,
+    "progressive_outcomes": {},
+    "ready": {
+     "precise|precise": 209960
+    },
+    "refine_mean_service_us": null,
+    "refined_sent": 0,
+    "sent": {
+     "precise|none": 463,
+     "precise|precise": 209537
+    },
+    "wait_edges_us": [
+     250,
+     500,
+     1000,
+     2000,
+     4000,
+     8000
+    ],
+    "waits_us": {
+     "precise": [
+      119722,
+      10723,
+      12033,
+      26357,
+      29994,
+      10072,
+      636
+     ]
+    },
+    "warmup_actions": {
+     "fast": 0,
+     "precise": 30000,
+     "progressive": 0
+    }
+   },
+   "method": {
+    "feedback": "constant",
+    "margin_us": 0,
+    "name": "exclusive-constant",
+    "oracle": false,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "fixed",
+     "low": "precise",
+     "threshold": 0.0
+    },
+    "progressive": false,
+    "thresholds_us": [
+     1308,
+     2434
+    ]
+   },
+   "profile": "ladder"
+  },
+  "exclusive-free": {
+   "cost": {
+    "high": 1.3474239123805,
+    "level": 0.95,
+    "low": 1.270287916861761,
+    "mean": 1.3088559146211305,
+    "n": 200,
+    "sd": 0.2765952711476812
+   },
+   "failed": 0,
+   "mechanism": {
+    "action_share": {
+     "precise": 1.0
+    },
+    "by_delay": {
+     "0|precise": 25813,
+     "1|precise": 76632,
+     "2|precise": 67645,
+     "3|precise": 33495,
+     "4|precise": 6415
+    },
+    "by_symbol": {
+     "0|precise": 193480,
+     "1|precise": 10106,
+     "2|precise": 6414
+    },
+    "coarse_sent": 0,
+    "counts_per_episode": {
+     "held_sends": 0.26,
+     "measurements_duplicate": 0.0,
+     "measurements_fused": 1198.01,
+     "measurements_gated": 0.0,
+     "measurements_late": 0.0,
+     "missed_ticks": 26.025,
+     "refine_dropped": 0.0,
+     "refine_replaced": 0.0,
+     "skipped_cpu": 0.0,
+     "superseded": 0.885,
+     "transactions": 1869.46
+    },
+    "cpu_frame_service_us_per_episode": 1745208.2,
+    "cpu_us_per_episode": {
+     "busy_us|precise|precise": 1745208.2,
+     "queue_delay_sum_us|precise": 0.0
+    },
+    "cpu_window_busy_us_per_episode": 1745187.78,
+    "decided": 210000,
+    "delay_cuts_us": [
+     300,
+     700,
+     1500,
+     3000
+    ],
+    "episode_actions": {
+     "fast": 0,
+     "precise": 240000,
+     "progressive": 0
+    },
+    "episodes": 200,
+    "episodes_choosing": {
+     "fast": 0,
+     "precise": 200,
+     "progressive": 0
+    },
+    "episodes_warmup_only": {
+     "fast": 0,
+     "precise": 0,
+     "progressive": 0
+    },
+    "failed": {},
+    "first_job_delay_us": {
+     "precise": [
+      210000,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "frames": {
+     "precise": 210000
+    },
+    "in_time_share": null,
+    "ledger_us_per_episode": {
+     "ack": 196360.43,
+     "data": 1244299.735,
+     "feedback": 0.0,
+     "grant": 196367.925,
+     "idle": 1653506.27,
+     "request": 209465.64,
+     "sensing_data": 235019.065
+    },
+    "message_changed": 0,
+    "message_changed_share": 0.0,
+    "metrics": {
+     "group_failures": 0.0,
+     "mean_age_us": 8626.333333333336,
+     "rms_control_mm_s2": 346.4812348408228,
+     "rms_position_mm": 3.8040424587845423,
+     "rms_speed_mm_s": 16.34674896662701,
+     "worst_group_cost": 1.713172587046055
+    },
+    "precise_mean_service_us": 1662.1030476190476,
+    "progressive_outcomes": {},
+    "ready": {
+     "precise|precise": 209960
+    },
+    "refine_mean_service_us": null,
+    "refined_sent": 0,
+    "sent": {
+     "precise|none": 363,
+     "precise|precise": 209637
+    },
+    "wait_edges_us": [
+     250,
+     500,
+     1000,
+     2000,
+     4000,
+     8000
+    ],
+    "waits_us": {
+     "precise": [
+      124412,
+      9235,
+      12863,
+      27601,
+      26698,
+      8375,
+      453
+     ]
+    },
+    "warmup_actions": {
+     "fast": 0,
+     "precise": 30000,
+     "progressive": 0
+    }
+   },
+   "method": {
+    "feedback": "free",
+    "margin_us": 0,
+    "name": "exclusive-free",
+    "oracle": false,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "fixed",
+     "low": "precise",
+     "threshold": 0.0
+    },
+    "progressive": false,
+    "thresholds_us": [
+     1308,
+     2434
+    ]
+   },
+   "profile": "ladder"
+  },
+  "exclusive-null": {
+   "cost": {
+    "high": 1.349163077970016,
+    "level": 0.95,
+    "low": 1.2719259451142408,
+    "mean": 1.3105445115421284,
+    "n": 200,
+    "sd": 0.27695793074612807
+   },
+   "failed": 0,
+   "mechanism": {
+    "action_share": {
+     "precise": 1.0
+    },
+    "by_delay": {
+     "0|precise": 22238,
+     "1|precise": 72152,
+     "2|precise": 68379,
+     "3|precise": 38587,
+     "4|precise": 8644
+    },
+    "by_symbol": {
+     "0|precise": 210000
+    },
+    "coarse_sent": 0,
+    "counts_per_episode": {
+     "held_sends": 0.39,
+     "measurements_duplicate": 0.0,
+     "measurements_fused": 1197.445,
+     "measurements_gated": 0.0,
+     "measurements_late": 0.0,
+     "missed_ticks": 29.84,
+     "refine_dropped": 0.0,
+     "refine_replaced": 0.0,
+     "skipped_cpu": 0.0,
+     "superseded": 1.415,
+     "transactions": 1868.875
+    },
+    "cpu_frame_service_us_per_episode": 1745208.2,
+    "cpu_us_per_episode": {
+     "busy_us|precise|precise": 1745208.2,
+     "queue_delay_sum_us|precise": 0.0
+    },
+    "cpu_window_busy_us_per_episode": 1745187.78,
+    "decided": 210000,
+    "delay_cuts_us": [
+     300,
+     700,
+     1500,
+     3000
+    ],
+    "episode_actions": {
+     "fast": 0,
+     "precise": 240000,
+     "progressive": 0
+    },
+    "episodes": 200,
+    "episodes_choosing": {
+     "fast": 0,
+     "precise": 200,
+     "progressive": 0
+    },
+    "episodes_warmup_only": {
+     "fast": 0,
+     "precise": 0,
+     "progressive": 0
+    },
+    "failed": {},
+    "first_job_delay_us": {
+     "precise": [
+      210000,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "frames": {
+     "precise": 210000
+    },
+    "in_time_share": null,
+    "ledger_us_per_episode": {
+     "ack": 196300.23,
+     "data": 1244186.78,
+     "feedback": 134391.785,
+     "grant": 196309.755,
+     "idle": 1519413.315,
+     "request": 209398.135,
+     "sensing_data": 234908.41
+    },
+    "message_changed": 0,
+    "message_changed_share": 0.0,
+    "metrics": {
+     "group_failures": 0.0,
+     "mean_age_us": 8680.809523809525,
+     "rms_control_mm_s2": 346.5308487594297,
+     "rms_position_mm": 3.8072974691905315,
+     "rms_speed_mm_s": 16.36236915853526,
+     "worst_group_cost": 1.714833572160668
+    },
+    "precise_mean_service_us": 1662.1030476190476,
+    "progressive_outcomes": {},
+    "ready": {
+     "precise|precise": 209960
+    },
+    "refine_mean_service_us": null,
+    "refined_sent": 0,
+    "sent": {
+     "precise|none": 463,
+     "precise|precise": 209537
+    },
+    "wait_edges_us": [
+     250,
+     500,
+     1000,
+     2000,
+     4000,
+     8000
+    ],
+    "waits_us": {
+     "precise": [
+      119722,
+      10723,
+      12033,
+      26357,
+      29994,
+      10072,
+      636
+     ]
+    },
+    "warmup_actions": {
+     "fast": 0,
+     "precise": 30000,
+     "progressive": 0
+    }
+   },
+   "method": {
+    "feedback": "uninformative",
+    "margin_us": 0,
+    "name": "exclusive-null",
+    "oracle": false,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "fixed",
+     "low": "precise",
+     "threshold": 0.0
+    },
+    "progressive": false,
+    "thresholds_us": []
+   },
+   "profile": "ladder"
+  },
+  "exclusive-quantized": {
+   "cost": {
+    "high": 1.349163077970016,
+    "level": 0.95,
+    "low": 1.2719259451142408,
+    "mean": 1.3105445115421284,
+    "n": 200,
+    "sd": 0.27695793074612807
+   },
+   "failed": 0,
+   "mechanism": {
+    "action_share": {
+     "precise": 1.0
+    },
+    "by_delay": {
+     "0|precise": 22238,
+     "1|precise": 72152,
+     "2|precise": 68379,
+     "3|precise": 38587,
+     "4|precise": 8644
+    },
+    "by_symbol": {
+     "0|precise": 191831,
+     "1|precise": 9106,
+     "2|precise": 9063
+    },
+    "coarse_sent": 0,
+    "counts_per_episode": {
+     "held_sends": 0.39,
+     "measurements_duplicate": 0.0,
+     "measurements_fused": 1197.445,
+     "measurements_gated": 0.0,
+     "measurements_late": 0.0,
+     "missed_ticks": 29.84,
+     "refine_dropped": 0.0,
+     "refine_replaced": 0.0,
+     "skipped_cpu": 0.0,
+     "superseded": 1.415,
+     "transactions": 1868.875
+    },
+    "cpu_frame_service_us_per_episode": 1745208.2,
+    "cpu_us_per_episode": {
+     "busy_us|precise|precise": 1745208.2,
+     "queue_delay_sum_us|precise": 0.0
+    },
+    "cpu_window_busy_us_per_episode": 1745187.78,
+    "decided": 210000,
+    "delay_cuts_us": [
+     300,
+     700,
+     1500,
+     3000
+    ],
+    "episode_actions": {
+     "fast": 0,
+     "precise": 240000,
+     "progressive": 0
+    },
+    "episodes": 200,
+    "episodes_choosing": {
+     "fast": 0,
+     "precise": 200,
+     "progressive": 0
+    },
+    "episodes_warmup_only": {
+     "fast": 0,
+     "precise": 0,
+     "progressive": 0
+    },
+    "failed": {},
+    "first_job_delay_us": {
+     "precise": [
+      210000,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "frames": {
+     "precise": 210000
+    },
+    "in_time_share": null,
+    "ledger_us_per_episode": {
+     "ack": 196300.23,
+     "data": 1244186.78,
+     "feedback": 134391.785,
+     "grant": 196309.755,
+     "idle": 1519413.315,
+     "request": 209398.135,
+     "sensing_data": 234908.41
+    },
+    "message_changed": 0,
+    "message_changed_share": 0.0,
+    "metrics": {
+     "group_failures": 0.0,
+     "mean_age_us": 8680.809523809525,
+     "rms_control_mm_s2": 346.5308487594297,
+     "rms_position_mm": 3.8072974691905315,
+     "rms_speed_mm_s": 16.36236915853526,
+     "worst_group_cost": 1.714833572160668
+    },
+    "precise_mean_service_us": 1662.1030476190476,
+    "progressive_outcomes": {},
+    "ready": {
+     "precise|precise": 209960
+    },
+    "refine_mean_service_us": null,
+    "refined_sent": 0,
+    "sent": {
+     "precise|none": 463,
+     "precise|precise": 209537
+    },
+    "wait_edges_us": [
+     250,
+     500,
+     1000,
+     2000,
+     4000,
+     8000
+    ],
+    "waits_us": {
+     "precise": [
+      119722,
+      10723,
+      12033,
+      26357,
+      29994,
+      10072,
+      636
+     ]
+    },
+    "warmup_actions": {
+     "fast": 0,
+     "precise": 30000,
+     "progressive": 0
+    }
+   },
+   "method": {
+    "feedback": "quantized",
+    "margin_us": 0,
+    "name": "exclusive-quantized",
+    "oracle": false,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "fixed",
+     "low": "precise",
+     "threshold": 0.0
+    },
+    "progressive": false,
+    "thresholds_us": [
+     1308,
+     2434
+    ]
+   },
+   "profile": "ladder"
+  },
+  "exclusive-silent": {
+   "cost": {
+    "high": 1.3474239123805,
+    "level": 0.95,
+    "low": 1.270287916861761,
+    "mean": 1.3088559146211305,
+    "n": 200,
+    "sd": 0.2765952711476812
+   },
+   "failed": 0,
+   "mechanism": {
+    "action_share": {
+     "precise": 1.0
+    },
+    "by_delay": {
+     "0|precise": 25813,
+     "1|precise": 76632,
+     "2|precise": 67645,
+     "3|precise": 33495,
+     "4|precise": 6415
+    },
+    "by_symbol": {
+     "None|precise": 210000
+    },
+    "coarse_sent": 0,
+    "counts_per_episode": {
+     "held_sends": 0.26,
+     "measurements_duplicate": 0.0,
+     "measurements_fused": 1198.01,
+     "measurements_gated": 0.0,
+     "measurements_late": 0.0,
+     "missed_ticks": 26.025,
+     "refine_dropped": 0.0,
+     "refine_replaced": 0.0,
+     "skipped_cpu": 0.0,
+     "superseded": 0.885,
+     "transactions": 1869.46
+    },
+    "cpu_frame_service_us_per_episode": 1745208.2,
+    "cpu_us_per_episode": {
+     "busy_us|precise|precise": 1745208.2,
+     "queue_delay_sum_us|precise": 0.0
+    },
+    "cpu_window_busy_us_per_episode": 1745187.78,
+    "decided": 210000,
+    "delay_cuts_us": [
+     300,
+     700,
+     1500,
+     3000
+    ],
+    "episode_actions": {
+     "fast": 0,
+     "precise": 240000,
+     "progressive": 0
+    },
+    "episodes": 200,
+    "episodes_choosing": {
+     "fast": 0,
+     "precise": 200,
+     "progressive": 0
+    },
+    "episodes_warmup_only": {
+     "fast": 0,
+     "precise": 0,
+     "progressive": 0
+    },
+    "failed": {},
+    "first_job_delay_us": {
+     "precise": [
+      210000,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "frames": {
+     "precise": 210000
+    },
+    "in_time_share": null,
+    "ledger_us_per_episode": {
+     "ack": 196360.43,
+     "data": 1244299.735,
+     "feedback": 0.0,
+     "grant": 196367.925,
+     "idle": 1653506.27,
+     "request": 209465.64,
+     "sensing_data": 235019.065
+    },
+    "message_changed": 0,
+    "message_changed_share": 0.0,
+    "metrics": {
+     "group_failures": 0.0,
+     "mean_age_us": 8626.333333333336,
+     "rms_control_mm_s2": 346.4812348408228,
+     "rms_position_mm": 3.8040424587845423,
+     "rms_speed_mm_s": 16.34674896662701,
+     "worst_group_cost": 1.713172587046055
+    },
+    "precise_mean_service_us": 1662.1030476190476,
+    "progressive_outcomes": {},
+    "ready": {
+     "precise|precise": 209960
+    },
+    "refine_mean_service_us": null,
+    "refined_sent": 0,
+    "sent": {
+     "precise|none": 363,
+     "precise|precise": 209637
+    },
+    "wait_edges_us": [
+     250,
+     500,
+     1000,
+     2000,
+     4000,
+     8000
+    ],
+    "waits_us": {
+     "precise": [
+      124412,
+      9235,
+      12863,
+      27601,
+      26698,
+      8375,
+      453
+     ]
+    },
+    "warmup_actions": {
+     "fast": 0,
+     "precise": 30000,
+     "progressive": 0
+    }
+   },
+   "method": {
+    "feedback": "silent",
+    "margin_us": 0,
+    "name": "exclusive-silent",
+    "oracle": false,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "fixed",
+     "low": "precise",
+     "threshold": 0.0
+    },
+    "progressive": false,
+    "thresholds_us": []
+   },
+   "profile": "ladder"
+  },
+  "progressive-constant": {
+   "cost": {
+    "high": 1.349163077970016,
+    "level": 0.95,
+    "low": 1.2719259451142408,
+    "mean": 1.3105445115421284,
+    "n": 200,
+    "sd": 0.27695793074612807
+   },
+   "failed": 0,
+   "mechanism": {
+    "action_share": {
+     "precise": 1.0
+    },
+    "by_delay": {
+     "0|precise": 22238,
+     "1|precise": 72152,
+     "2|precise": 68379,
+     "3|precise": 38587,
+     "4|precise": 8644
+    },
+    "by_symbol": {
+     "0|precise": 210000
+    },
+    "coarse_sent": 0,
+    "counts_per_episode": {
+     "held_sends": 0.39,
+     "measurements_duplicate": 0.0,
+     "measurements_fused": 1197.445,
+     "measurements_gated": 0.0,
+     "measurements_late": 0.0,
+     "missed_ticks": 29.84,
+     "refine_dropped": 0.0,
+     "refine_replaced": 0.0,
+     "skipped_cpu": 0.0,
+     "superseded": 1.415,
+     "transactions": 1868.875
+    },
+    "cpu_frame_service_us_per_episode": 1745208.2,
+    "cpu_us_per_episode": {
+     "busy_us|precise|precise": 1745208.2,
+     "queue_delay_sum_us|precise": 0.0
+    },
+    "cpu_window_busy_us_per_episode": 1745187.78,
+    "decided": 210000,
+    "delay_cuts_us": [
+     300,
+     700,
+     1500,
+     3000
+    ],
+    "episode_actions": {
+     "fast": 0,
+     "precise": 240000,
+     "progressive": 0
+    },
+    "episodes": 200,
+    "episodes_choosing": {
+     "fast": 0,
+     "precise": 200,
+     "progressive": 0
+    },
+    "episodes_warmup_only": {
+     "fast": 0,
+     "precise": 0,
+     "progressive": 0
+    },
+    "failed": {},
+    "first_job_delay_us": {
+     "precise": [
+      210000,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "frames": {
+     "precise": 210000
+    },
+    "in_time_share": null,
+    "ledger_us_per_episode": {
+     "ack": 196300.23,
+     "data": 1244186.78,
+     "feedback": 134391.785,
+     "grant": 196309.755,
+     "idle": 1519413.315,
+     "request": 209398.135,
+     "sensing_data": 234908.41
+    },
+    "message_changed": 0,
+    "message_changed_share": 0.0,
+    "metrics": {
+     "group_failures": 0.0,
+     "mean_age_us": 8680.809523809525,
+     "rms_control_mm_s2": 346.5308487594297,
+     "rms_position_mm": 3.8072974691905315,
+     "rms_speed_mm_s": 16.36236915853526,
+     "worst_group_cost": 1.714833572160668
+    },
+    "precise_mean_service_us": 1662.1030476190476,
+    "progressive_outcomes": {},
+    "ready": {
+     "precise|precise": 209960
+    },
+    "refine_mean_service_us": null,
+    "refined_sent": 0,
+    "sent": {
+     "precise|none": 463,
+     "precise|precise": 209537
+    },
+    "wait_edges_us": [
+     250,
+     500,
+     1000,
+     2000,
+     4000,
+     8000
+    ],
+    "waits_us": {
+     "precise": [
+      119722,
+      10723,
+      12033,
+      26357,
+      29994,
+      10072,
+      636
+     ]
+    },
+    "warmup_actions": {
+     "fast": 0,
+     "precise": 30000,
+     "progressive": 0
+    }
+   },
+   "method": {
+    "feedback": "constant",
+    "margin_us": 0,
+    "name": "progressive-constant",
+    "oracle": false,
+    "policy": {
+     "actions": [
+      [
+       "g2|smoothed_delay_us:1|last_delay_us:1|outstanding:1|since_ack_us:1|symbol:2",
+       "progressive"
+      ]
+     ],
+     "alpha": 0.5,
+     "high": "precise",
+     "history_cuts": [
+      [
+       "smoothed_delay_us",
+       [
+        700.0
+       ]
+      ],
+      [
+       "last_delay_us",
+       [
+        300.0
+       ]
+      ],
+      [
+       "outstanding",
+       [
+        1.0
+       ]
+      ],
+      [
+       "since_ack_us",
+       [
+        3000.0
+       ]
+      ]
+     ],
+     "kind": "action_table",
+     "low": "fast",
+     "split": "symbol",
+     "threshold": 0.0
+    },
+    "progressive": true,
+    "thresholds_us": [
+     1308,
+     2434
+    ]
+   },
+   "profile": "ladder"
+  },
+  "progressive-free": {
+   "cost": {
+    "high": 1.3472742897450665,
+    "level": 0.95,
+    "low": 1.2701327243762421,
+    "mean": 1.3087035070606543,
+    "n": 200,
+    "sd": 0.27661524358965467
+   },
+   "failed": 0,
+   "mechanism": {
+    "action_share": {
+     "precise": 0.9978571428571429,
+     "progressive": 0.002142857142857143
+    },
+    "by_delay": {
+     "0|precise": 25743,
+     "1|precise": 76442,
+     "2|precise": 67413,
+     "2|progressive": 397,
+     "2|progressive|message_changed": 397,
+     "3|precise": 33524,
+     "3|progressive": 50,
+     "3|progressive|message_changed": 50,
+     "4|precise": 6428,
+     "4|progressive": 3,
+     "4|progressive|message_changed": 3
+    },
+    "by_symbol": {
+     "0|precise": 193475,
+     "1|precise": 9651,
+     "1|progressive": 450,
+     "2|precise": 6424
+    },
+    "coarse_sent": 3,
+    "counts_per_episode": {
+     "held_sends": 0.255,
+     "measurements_duplicate": 0.0,
+     "measurements_fused": 1198.005,
+     "measurements_gated": 0.0,
+     "measurements_late": 0.0,
+     "missed_ticks": 26.89,
+     "refine_dropped": 0.015,
+     "refine_replaced": 2.56,
+     "skipped_cpu": 0.0,
+     "superseded": 0.885,
+     "transactions": 1869.455
+    },
+    "cpu_frame_service_us_per_episode": 1742563.36,
+    "cpu_us_per_episode": {
+     "busy_us|precise|precise": 1741577.54,
+     "busy_us|progressive|fast": 228.27,
+     "busy_us|progressive|refine": 757.55,
+     "queue_delay_sum_us|precise": 0.0,
+     "queue_delay_sum_us|progressive": 0.0,
+     "refine_off_air_us": 17.57
+    },
+    "cpu_window_busy_us_per_episode": 1742542.94,
+    "decided": 210000,
+    "delay_cuts_us": [
+     300,
+     700,
+     1500,
+     3000
+    ],
+    "episode_actions": {
+     "fast": 0,
+     "precise": 239485,
+     "progressive": 515
+    },
+    "episodes": 200,
+    "episodes_choosing": {
+     "fast": 0,
+     "precise": 200,
+     "progressive": 175
+    },
+    "episodes_warmup_only": {
+     "fast": 0,
+     "precise": 0,
+     "progressive": 7
+    },
+    "failed": {},
+    "first_job_delay_us": {
+     "precise": [
+      209550,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "progressive": [
+      450,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "frames": {
+     "precise": 209550,
+     "progressive": 450
+    },
+    "in_time_share": 0.9933184855233853,
+    "ledger_us_per_episode": {
+     "ack": 196359.83,
+     "data": 1244299.715,
+     "feedback": 0.0,
+     "grant": 196367.925,
+     "idle": 1653506.27,
+     "request": 209466.26,
+     "sensing_data": 235019.045
+    },
+    "message_changed": 450,
+    "message_changed_share": 0.002142857142857143,
+    "metrics": {
+     "group_failures": 0.0,
+     "mean_age_us": 8618.619047619055,
+     "rms_control_mm_s2": 346.4972370644695,
+     "rms_position_mm": 3.8035672313588655,
+     "rms_speed_mm_s": 16.34473264967332,
+     "worst_group_cost": 1.7128989147682188
+    },
+    "precise_mean_service_us": 1662.207148651873,
+    "progressive_outcomes": {
+     "coarse_sent_refine_later": 3,
+     "not_sent": 1,
+     "refined_sent": 446
+    },
+    "ready": {
+     "precise|precise": 209510,
+     "progressive|fast": 450,
+     "progressive|refine": 450
+    },
+    "refine_mean_service_us": 336.68888888888887,
+    "refined_sent": 446,
+    "sent": {
+     "precise|none": 362,
+     "precise|precise": 209188,
+     "progressive|fast": 3,
+     "progressive|none": 1,
+     "progressive|refine": 446
+    },
+    "wait_edges_us": [
+     250,
+     500,
+     1000,
+     2000,
+     4000,
+     8000
+    ],
+    "waits_us": {
+     "precise": [
+      124229,
+      9211,
+      12832,
+      27527,
+      26607,
+      8335,
+      447
+     ],
+     "progressive": [
+      1,
+      4,
+      77,
+      188,
+      125,
+      50,
+      4
+     ]
+    },
+    "warmup_actions": {
+     "fast": 0,
+     "precise": 29935,
+     "progressive": 65
+    }
+   },
+   "method": {
+    "feedback": "free",
+    "margin_us": 0,
+    "name": "progressive-free",
+    "oracle": false,
+    "policy": {
+     "actions": [
+      [
+       "g2|smoothed_delay_us:1|last_delay_us:0|outstanding:0|since_ack_us:1|symbol:1",
+       "progressive"
+      ]
+     ],
+     "alpha": 0.5,
+     "high": "precise",
+     "history_cuts": [
+      [
+       "smoothed_delay_us",
+       [
+        700.0
+       ]
+      ],
+      [
+       "last_delay_us",
+       [
+        300.0
+       ]
+      ],
+      [
+       "outstanding",
+       [
+        1.0
+       ]
+      ],
+      [
+       "since_ack_us",
+       [
+        3000.0
+       ]
+      ]
+     ],
+     "kind": "action_table",
+     "low": "fast",
+     "split": "symbol",
+     "threshold": 0.0
+    },
+    "progressive": true,
+    "thresholds_us": [
+     1308,
+     2434
+    ]
+   },
+   "profile": "ladder"
+  },
+  "progressive-null": {
+   "cost": {
+    "high": 1.349163077970016,
+    "level": 0.95,
+    "low": 1.2719259451142408,
+    "mean": 1.3105445115421284,
+    "n": 200,
+    "sd": 0.27695793074612807
+   },
+   "failed": 0,
+   "mechanism": {
+    "action_share": {
+     "precise": 1.0
+    },
+    "by_delay": {
+     "0|precise": 22238,
+     "1|precise": 72152,
+     "2|precise": 68379,
+     "3|precise": 38587,
+     "4|precise": 8644
+    },
+    "by_symbol": {
+     "0|precise": 210000
+    },
+    "coarse_sent": 0,
+    "counts_per_episode": {
+     "held_sends": 0.39,
+     "measurements_duplicate": 0.0,
+     "measurements_fused": 1197.445,
+     "measurements_gated": 0.0,
+     "measurements_late": 0.0,
+     "missed_ticks": 29.84,
+     "refine_dropped": 0.0,
+     "refine_replaced": 0.0,
+     "skipped_cpu": 0.0,
+     "superseded": 1.415,
+     "transactions": 1868.875
+    },
+    "cpu_frame_service_us_per_episode": 1745208.2,
+    "cpu_us_per_episode": {
+     "busy_us|precise|precise": 1745208.2,
+     "queue_delay_sum_us|precise": 0.0
+    },
+    "cpu_window_busy_us_per_episode": 1745187.78,
+    "decided": 210000,
+    "delay_cuts_us": [
+     300,
+     700,
+     1500,
+     3000
+    ],
+    "episode_actions": {
+     "fast": 0,
+     "precise": 240000,
+     "progressive": 0
+    },
+    "episodes": 200,
+    "episodes_choosing": {
+     "fast": 0,
+     "precise": 200,
+     "progressive": 0
+    },
+    "episodes_warmup_only": {
+     "fast": 0,
+     "precise": 0,
+     "progressive": 0
+    },
+    "failed": {},
+    "first_job_delay_us": {
+     "precise": [
+      210000,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "frames": {
+     "precise": 210000
+    },
+    "in_time_share": null,
+    "ledger_us_per_episode": {
+     "ack": 196300.23,
+     "data": 1244186.78,
+     "feedback": 134391.785,
+     "grant": 196309.755,
+     "idle": 1519413.315,
+     "request": 209398.135,
+     "sensing_data": 234908.41
+    },
+    "message_changed": 0,
+    "message_changed_share": 0.0,
+    "metrics": {
+     "group_failures": 0.0,
+     "mean_age_us": 8680.809523809525,
+     "rms_control_mm_s2": 346.5308487594297,
+     "rms_position_mm": 3.8072974691905315,
+     "rms_speed_mm_s": 16.36236915853526,
+     "worst_group_cost": 1.714833572160668
+    },
+    "precise_mean_service_us": 1662.1030476190476,
+    "progressive_outcomes": {},
+    "ready": {
+     "precise|precise": 209960
+    },
+    "refine_mean_service_us": null,
+    "refined_sent": 0,
+    "sent": {
+     "precise|none": 463,
+     "precise|precise": 209537
+    },
+    "wait_edges_us": [
+     250,
+     500,
+     1000,
+     2000,
+     4000,
+     8000
+    ],
+    "waits_us": {
+     "precise": [
+      119722,
+      10723,
+      12033,
+      26357,
+      29994,
+      10072,
+      636
+     ]
+    },
+    "warmup_actions": {
+     "fast": 0,
+     "precise": 30000,
+     "progressive": 0
+    }
+   },
+   "method": {
+    "feedback": "uninformative",
+    "margin_us": 0,
+    "name": "progressive-null",
+    "oracle": false,
+    "policy": {
+     "alpha": 0.5,
+     "high": "precise",
+     "kind": "fixed",
+     "low": "precise",
+     "threshold": 0.0
+    },
+    "progressive": true,
+    "thresholds_us": []
+   },
+   "profile": "ladder"
+  },
+  "progressive-quantized": {
+   "cost": {
+    "high": 1.3491621318402107,
+    "level": 0.95,
+    "low": 1.2719267774388239,
+    "mean": 1.3105444546395173,
+    "n": 200,
+    "sd": 0.2769515535409018
+   },
+   "failed": 0,
+   "mechanism": {
+    "action_share": {
+     "precise": 0.9994095238095239,
+     "progressive": 0.0005904761904761905
+    },
+    "by_delay": {
+     "0|precise": 22236,
+     "1|precise": 72150,
+     "2|precise": 68341,
+     "2|progressive": 15,
+     "2|progressive|message_changed": 15,
+     "3|precise": 38562,
+     "3|progressive": 37,
+     "3|progressive|message_changed": 37,
+     "4|precise": 8587,
+     "4|progressive": 72,
+     "4|progressive|message_changed": 72
+    },
+    "by_symbol": {
+     "0|precise": 191838,
+     "1|precise": 9108,
+     "2|precise": 8930,
+     "2|progressive": 124
+    },
+    "coarse_sent": 13,
+    "counts_per_episode": {
+     "held_sends": 0.495,
+     "measurements_duplicate": 0.0,
+     "measurements_fused": 1197.19,
+     "measurements_gated": 0.0,
+     "measurements_late": 0.0,
+     "missed_ticks": 30.075,
+     "refine_dropped": 0.07,
+     "refine_replaced": 0.64,
+     "skipped_cpu": 0.0,
+     "superseded": 1.665,
+     "transactions": 1868.625
+    },
+    "cpu_frame_service_us_per_episode": 1744495.74,
+    "cpu_us_per_episode": {
+     "busy_us|precise|precise": 1744210.59,
+     "busy_us|progressive|fast": 65.5,
+     "busy_us|progressive|refine": 219.65,
+     "queue_delay_sum_us|precise": 0.0,
+     "queue_delay_sum_us|progressive": 0.0,
+     "refine_off_air_us": 25.58
+    },
+    "cpu_window_busy_us_per_episode": 1744475.32,
+    "decided": 210000,
+    "delay_cuts_us": [
+     300,
+     700,
+     1500,
+     3000
+    ],
+    "episode_actions": {
+     "fast": 0,
+     "precise": 239858,
+     "progressive": 142
+    },
+    "episodes": 200,
+    "episodes_choosing": {
+     "fast": 0,
+     "precise": 200,
+     "progressive": 92
+    },
+    "episodes_warmup_only": {
+     "fast": 0,
+     "precise": 0,
+     "progressive": 9
+    },
+    "failed": {},
+    "first_job_delay_us": {
+     "precise": [
+      209876,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "progressive": [
+      124,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "frames": {
+     "precise": 209876,
+     "progressive": 124
+    },
+    "in_time_share": 0.8943089430894309,
+    "ledger_us_per_episode": {
+     "ack": 196273.19,
+     "data": 1244136.42,
+     "feedback": 134391.785,
+     "grant": 196282.755,
+     "idle": 1519546.515,
+     "request": 209369.335,
+     "sensing_data": 234857.41
+    },
+    "message_changed": 124,
+    "message_changed_share": 0.0005904761904761905,
+    "metrics": {
+     "group_failures": 0.0,
+     "mean_age_us": 8678.380952380952,
+     "rms_control_mm_s2": 346.53984884613396,
+     "rms_position_mm": 3.807245501671015,
+     "rms_speed_mm_s": 16.362130989027172,
+     "worst_group_cost": 1.7148096411381557
+    },
+    "precise_mean_service_us": 1662.13439364196,
+    "progressive_outcomes": {
+     "coarse_sent_refine_later": 13,
+     "not_sent": 1,
+     "refined_sent": 110
+    },
+    "ready": {
+     "precise|precise": 209836,
+     "progressive|fast": 124,
+     "progressive|refine": 124
+    },
+    "refine_mean_service_us": 354.2741935483871,
+    "refined_sent": 110,
+    "sent": {
+     "precise|none": 507,
+     "precise|precise": 209369,
+     "progressive|fast": 13,
+     "progressive|none": 1,
+     "progressive|refine": 110
+    },
+    "wait_edges_us": [
+     250,
+     500,
+     1000,
+     2000,
+     4000,
+     8000
+    ],
+    "waits_us": {
+     "precise": [
+      119716,
+      10712,
+      12022,
+      26332,
+      29967,
+      10038,
+      582
+     ],
+     "progressive": [
+      8,
+      13,
+      15,
+      37,
+      22,
+      24,
+      4
+     ]
+    },
+    "warmup_actions": {
+     "fast": 0,
+     "precise": 29982,
+     "progressive": 18
+    }
+   },
+   "method": {
+    "feedback": "quantized",
+    "margin_us": 0,
+    "name": "progressive-quantized",
+    "oracle": false,
+    "policy": {
+     "actions": [
+      [
+       "g2|smoothed_delay_us:1|last_delay_us:1|outstanding:1|since_ack_us:1|symbol:2",
+       "progressive"
+      ]
+     ],
+     "alpha": 0.5,
+     "high": "precise",
+     "history_cuts": [
+      [
+       "smoothed_delay_us",
+       [
+        700.0
+       ]
+      ],
+      [
+       "last_delay_us",
+       [
+        300.0
+       ]
+      ],
+      [
+       "outstanding",
+       [
+        1.0
+       ]
+      ],
+      [
+       "since_ack_us",
+       [
+        3000.0
+       ]
+      ]
+     ],
+     "kind": "action_table",
+     "low": "fast",
+     "split": "symbol",
+     "threshold": 0.0
+    },
+    "progressive": true,
+    "thresholds_us": [
+     1308,
+     2434
+    ]
+   },
+   "profile": "ladder"
+  },
+  "progressive-silent": {
+   "cost": {
+    "high": 1.3474447884179697,
+    "level": 0.95,
+    "low": 1.2703118989587925,
+    "mean": 1.308878343688381,
+    "n": 200,
+    "sd": 0.276584133398295
+   },
+   "failed": 0,
+   "mechanism": {
+    "action_share": {
+     "precise": 0.9993952380952381,
+     "progressive": 0.0006047619047619047
+    },
+    "by_delay": {
+     "0|precise": 25810,
+     "1|precise": 76627,
+     "2|precise": 67617,
+     "2|progressive": 25,
+     "3|precise": 33458,
+     "3|progressive": 34,
+     "4|precise": 6361,
+     "4|progressive": 68
+    },
+    "by_symbol": {
+     "None|precise": 209873,
+     "None|progressive": 127
+    },
+    "coarse_sent": 12,
+    "counts_per_episode": {
+     "held_sends": 0.43,
+     "measurements_duplicate": 0.0,
+     "measurements_fused": 1197.775,
+     "measurements_gated": 0.0,
+     "measurements_late": 0.0,
+     "missed_ticks": 26.07,
+     "refine_dropped": 0.075,
+     "refine_replaced": 0.64,
+     "skipped_cpu": 0.0,
+     "superseded": 1.12,
+     "transactions": 1869.225
+    },
+    "cpu_frame_service_us_per_episode": 1744474.48,
+    "cpu_us_per_episode": {
+     "busy_us|precise|precise": 1744205.46,
+     "busy_us|progressive|fast": 62.64,
+     "busy_us|progressive|refine": 206.38,
+     "queue_delay_sum_us|precise": 0.0,
+     "queue_delay_sum_us|progressive": 0.0,
+     "refine_off_air_us": 21.97
+    },
+    "cpu_window_busy_us_per_episode": 1744454.06,
+    "decided": 210000,
+    "delay_cuts_us": [
+     300,
+     700,
+     1500,
+     3000
+    ],
+    "episode_actions": {
+     "fast": 0,
+     "precise": 239857,
+     "progressive": 143
+    },
+    "episodes": 200,
+    "episodes_choosing": {
+     "fast": 0,
+     "precise": 200,
+     "progressive": 97
+    },
+    "episodes_warmup_only": {
+     "fast": 0,
+     "precise": 0,
+     "progressive": 5
+    },
+    "failed": {},
+    "first_job_delay_us": {
+     "precise": [
+      209873,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "progressive": [
+      127,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "frames": {
+     "precise": 209873,
+     "progressive": 127
+    },
+    "in_time_share": 0.9047619047619048,
+    "ledger_us_per_episode": {
+     "ack": 196334.63,
+     "data": 1244251.575,
+     "feedback": 0.0,
+     "grant": 196341.805,
+     "idle": 1653633.55,
+     "request": 209438.44,
+     "sensing_data": 234970.905
+    },
+    "message_changed": 0,
+    "message_changed_share": 0.0,
+    "metrics": {
+     "group_failures": 0.0,
+     "mean_age_us": 8624.952380952383,
+     "rms_control_mm_s2": 346.4915835107067,
+     "rms_position_mm": 3.804098442571528,
+     "rms_speed_mm_s": 16.346633698978756,
+     "worst_group_cost": 1.7132214691087144
+    },
+    "precise_mean_service_us": 1662.1532641168708,
+    "progressive_outcomes": {
+     "coarse_sent_refine_later": 12,
+     "not_sent": 1,
+     "refined_sent": 114
+    },
+    "ready": {
+     "precise|precise": 209833,
+     "progressive|fast": 127,
+     "progressive|refine": 127
+    },
+    "refine_mean_service_us": 325.00787401574803,
+    "refined_sent": 114,
+    "sent": {
+     "precise|none": 405,
+     "precise|precise": 209468,
+     "progressive|fast": 12,
+     "progressive|none": 1,
+     "progressive|refine": 114
+    },
+    "wait_edges_us": [
+     250,
+     500,
+     1000,
+     2000,
+     4000,
+     8000
+    ],
+    "waits_us": {
+     "precise": [
+      124408,
+      9232,
+      12841,
+      27583,
+      26663,
+      8337,
+      404
+     ],
+     "progressive": [
+      11,
+      6,
+      18,
+      32,
+      33,
+      23,
+      3
+     ]
+    },
+    "warmup_actions": {
+     "fast": 0,
+     "precise": 29984,
+     "progressive": 16
+    }
+   },
+   "method": {
+    "feedback": "silent",
+    "margin_us": 0,
+    "name": "progressive-silent",
+    "oracle": false,
+    "policy": {
+     "actions": [
+      [
+       "g1|smoothed_delay_us:1|last_delay_us:0|outstanding:1|since_ack_us:1",
+       "progressive"
+      ],
+      [
+       "g1|smoothed_delay_us:1|last_delay_us:1|outstanding:1|since_ack_us:1",
+       "progressive"
+      ]
+     ],
+     "alpha": 0.5,
+     "high": "precise",
+     "history_cuts": [
+      [
+       "smoothed_delay_us",
+       [
+        700.0
+       ]
+      ],
+      [
+       "last_delay_us",
+       [
+        300.0
+       ]
+      ],
+      [
+       "outstanding",
+       [
+        1.0
+       ]
+      ],
+      [
+       "since_ack_us",
+       [
+        3000.0
+       ]
+      ]
+     ],
+     "kind": "action_table",
+     "low": "fast",
+     "split": "",
+     "threshold": 0.0
+    },
+    "progressive": true,
+    "thresholds_us": []
+   },
+   "profile": "ladder"
+  }
+ },
+ "contrasts": {
+  "I": {
+   "adjusted": {
+    "high": 5.532769710730579e-05,
+    "level": 0.9833333333333333,
+    "low": -0.00010029963683109823,
+    "mean": -2.2485969861896217e-05,
+    "n": 200,
+    "sd": 0.00045578900426929267
+   },
+   "definition": [
+    "V_exclusive",
+    "V_progressive"
+   ],
+   "labels": [
+    "equivalent"
+   ],
+   "nominal": {
+    "high": 4.106851255012428e-05,
+    "level": 0.95,
+    "low": -8.60404522739167e-05,
+    "mean": -2.2485969861896217e-05,
+    "n": 200,
+    "sd": 0.00045578900426929267
+   },
+   "role": "primary"
+  },
+  "V_exclusive": {
+   "adjusted": {
+    "high": -0.001363790034313861,
+    "level": 0.9833333333333333,
+    "low": -0.0020134038076813775,
+    "mean": -0.0016885969209976192,
+    "n": 200,
+    "sd": 0.0019025373462992503
+   },
+   "definition": [
+    "exclusive-silent",
+    "exclusive-quantized"
+   ],
+   "labels": [
+    "equivalent"
+   ],
+   "nominal": {
+    "high": -0.0014233101870461612,
+    "level": 0.95,
+    "low": -0.001953883654949077,
+    "mean": -0.0016885969209976192,
+    "n": 200,
+    "sd": 0.0019025373462992503
+   },
+   "role": "primary"
+  },
+  "V_progressive": {
+   "adjusted": {
+    "high": -0.0013292051393603867,
+    "level": 0.9833333333333333,
+    "low": -0.0020030167629110592,
+    "mean": -0.001666110951135723,
+    "n": 200,
+    "sd": 0.001973406092562059
+   },
+   "definition": [
+    "progressive-silent",
+    "progressive-quantized"
+   ],
+   "labels": [
+    "equivalent"
+   ],
+   "nominal": {
+    "high": -0.00139094239369635,
+    "level": 0.95,
+    "low": -0.001941279508575096,
+    "mean": -0.001666110951135723,
+    "n": 200,
+    "sd": 0.001973406092562059
+   },
+   "role": "primary"
+  },
+  "content_fixed_rule_exclusive": {
+   "definition": [
+    "exclusive-constant",
+    "exclusive-quantized"
+   ],
+   "nominal": {
+    "high": 0.0,
+    "level": 0.95,
+    "low": 0.0,
+    "mean": 0.0,
+    "n": 200,
+    "sd": 0.0
+   },
+   "role": "secondary"
+  },
+  "content_fixed_rule_progressive": {
+   "definition": [
+    "progressive-constant",
+    "progressive-quantized"
+   ],
+   "nominal": {
+    "high": 4.564166937353395e-05,
+    "level": 0.95,
+    "low": -4.552786415087826e-05,
+    "mean": 5.690261132784702e-08,
+    "n": 200,
+    "sd": 0.0003269169170114139
+   },
+   "role": "secondary"
+  },
+  "content_independent_exclusive": {
+   "definition": [
+    "exclusive-null",
+    "exclusive-quantized"
+   ],
+   "nominal": {
+    "high": 0.0,
+    "level": 0.95,
+    "low": 0.0,
+    "mean": 0.0,
+    "n": 200,
+    "sd": 0.0
+   },
+   "role": "secondary"
+  },
+  "content_independent_progressive": {
+   "definition": [
+    "progressive-null",
+    "progressive-quantized"
+   ],
+   "nominal": {
+    "high": 4.564166937353395e-05,
+    "level": 0.95,
+    "low": -4.552786415087826e-05,
+    "mean": 5.690261132784702e-08,
+    "n": 200,
+    "sd": 0.0003269169170114139
+   },
+   "role": "secondary"
+  },
+  "free_value_exclusive": {
+   "definition": [
+    "exclusive-silent",
+    "exclusive-free"
+   ],
+   "nominal": {
+    "high": 0.0,
+    "level": 0.95,
+    "low": 0.0,
+    "mean": 0.0,
+    "n": 200,
+    "sd": 0.0
+   },
+   "role": "secondary"
+  },
+  "free_value_progressive": {
+   "definition": [
+    "progressive-silent",
+    "progressive-free"
+   ],
+   "nominal": {
+    "high": 0.0002845115597710921,
+    "level": 0.95,
+    "low": 6.516169568224567e-05,
+    "mean": 0.00017483662772666887,
+    "n": 200,
+    "sd": 0.0007865476386977121
+   },
+   "role": "secondary"
+  },
+  "occupancy_response_exclusive": {
+   "definition": [
+    "exclusive-silent",
+    "exclusive-null"
+   ],
+   "nominal": {
+    "high": -0.0014233101870461612,
+    "level": 0.95,
+    "low": -0.001953883654949077,
+    "mean": -0.0016885969209976192,
+    "n": 200,
+    "sd": 0.0019025373462992503
+   },
+   "role": "secondary"
+  },
+  "occupancy_response_progressive": {
+   "definition": [
+    "progressive-silent",
+    "progressive-null"
+   ],
+   "nominal": {
+    "high": -0.0013954367131016224,
+    "level": 0.95,
+    "low": -0.0019368989943924796,
+    "mean": -0.001666167853747051,
+    "n": 200,
+    "sd": 0.0019415825971093267
+   },
+   "role": "secondary"
+  },
+  "progressive_rule_vs_always_progressive": {
+   "definition": [
+    "always_progressive",
+    "progressive-silent"
+   ],
+   "nominal": {
+    "high": 0.32931478617976173,
+    "level": 0.95,
+    "low": 0.2999962272485287,
+    "mean": 0.3146555067141452,
+    "n": 200,
+    "sd": 0.10513087570476268
+   },
+   "role": "secondary"
+  },
+  "refinement_quantized": {
+   "definition": [
+    "exclusive-quantized",
+    "progressive-quantized"
+   ],
+   "nominal": {
+    "high": 4.564166937353395e-05,
+    "level": 0.95,
+    "low": -4.552786415087826e-05,
+    "mean": 5.690261132784702e-08,
+    "n": 200,
+    "sd": 0.0003269169170114139
+   },
+   "role": "secondary"
+  },
+  "refinement_silent": {
+   "definition": [
+    "exclusive-silent",
+    "progressive-silent"
+   ],
+   "nominal": {
+    "high": 2.0103857217795754e-05,
+    "level": 0.95,
+    "low": -6.49619917189325e-05,
+    "mean": -2.242906725056837e-05,
+    "n": 200,
+    "sd": 0.00030503024423073744
+   },
+   "role": "secondary"
+  },
+  "rule_under_constant_exclusive": {
+   "definition": [
+    "exclusive-null",
+    "exclusive-constant"
+   ],
+   "nominal": {
+    "high": 0.0,
+    "level": 0.95,
+    "low": 0.0,
+    "mean": 0.0,
+    "n": 200,
+    "sd": 0.0
+   },
+   "role": "secondary"
+  },
+  "rule_under_constant_progressive": {
+   "definition": [
+    "progressive-null",
+    "progressive-constant"
+   ],
+   "nominal": {
+    "high": 0.0,
+    "level": 0.95,
+    "low": 0.0,
+    "mean": 0.0,
+    "n": 200,
+    "sd": 0.0
+   },
+   "role": "secondary"
+  },
+  "silent_rule_vs_always_precise": {
+   "definition": [
+    "always_precise",
+    "exclusive-silent"
+   ],
+   "nominal": {
+    "high": 0.0,
+    "level": 0.95,
+    "low": 0.0,
+    "mean": 0.0,
+    "n": 200,
+    "sd": 0.0
+   },
+   "role": "secondary"
+  }
+ },
+ "decomposition_residual": {
+  "exclusive": 0.0,
+  "progressive": 0.0
+ },
+ "delta_J": 0.05,
+ "episodes": {
+  "complete": 200,
+  "incomplete": [],
+  "planned": 200
+ },
+ "hypotheses": {
+  "H2": {
+   "V_exclusive": "net gain of delta_J not supported; net loss",
+   "V_progressive": "net gain of delta_J not supported; net loss",
+   "antecedent": "condition not covered",
+   "primary": "V_exclusive",
+   "ratio": 0.17294281729428174,
+   "second": "V_progressive"
+  },
+  "H3": {
+   "antecedent": "covered",
+   "positive_evidence": false,
+   "reading_arms": [
+    "always_progressive"
+   ],
+   "sign": "undecided",
+   "size": "practically equivalent to zero"
+  }
+ },
+ "identities": [
+  {
+   "applies": true,
+   "arms": [
+    "exclusive-constant",
+    "exclusive-quantized"
+   ],
+   "episodes": 200,
+   "first_differing": [],
+   "holds": true,
+   "identical": 200,
+   "rule": "M and Q coincide in every outcome field when the selected quantized rule ignores the symbol"
+  },
+  {
+   "applies": false,
+   "arms": [
+    "progressive-constant",
+    "progressive-quantized"
+   ],
+   "episodes": 200,
+   "first_differing": [
+    0,
+    4,
+    5,
+    6,
+    7
+   ],
+   "holds": true,
+   "identical": 99,
+   "rule": "M and Q coincide in every outcome field when the selected quantized rule ignores the symbol"
+  }
+ ],
+ "inputs_verified": {
+  "opportunity": "dc26669c23b2eaee763d36d7a1d063e2712304f0c46887ba5d070c55a5a49b79",
+  "plan": "44bd620b13dddec0d0de1f8c72d4ee3621cc1e1f58f638b5d84be47c00bb425b",
+  "selection": "db08670d2756ecb5fbdc4e864cbb6bf83c0dde0b75a3489c36a06295f022b8a9"
+ },
+ "interaction": {
+  "I_equals_silent_difference": false,
+  "episodes": 200,
+  "largest_I": {
+   "I": -0.003327196263945398,
+   "episode": 161
+  },
+  "nonzero_I": 140,
+  "progressive_silent_charged_episodes": 97,
+  "progressive_silent_warmup_only_episodes": [
+   45,
+   56,
+   64,
+   119,
+   195
+  ],
+  "quantized_arms_equal": 100
+ },
+ "level": 0.9833333333333333,
+ "main_condition": {
+  "name": "poisson0.35-cpu2",
+  "spec": {
+   "cpu_scale": 2.0,
+   "traffic": {
+    "kind": "poisson",
+    "load": 0.35
+   }
+  },
+  "status": "covered",
+  "thresholds_us": [
+   1308,
+   2434
+  ]
+ },
+ "part": "revision",
+ "protocol_sha256": "4f17b0f4cb8b4652eb80fb047fe92276ab6341933b97f87da85ec6bb3b0f61e1",
+ "reconstruction": {
+  "I": 4.412562158229161e-05,
+  "V_exclusive": -0.00032542248349720637,
+  "V_progressive": -0.000369548105079498,
+  "costs": {
+   "exclusive-quantized": 0.9868398103440139,
+   "exclusive-silent": 0.9865143878605167,
+   "progressive-quantized": 0.9868398953864581,
+   "progressive-silent": 0.9864703472813786
+  },
+  "episode": 0,
+  "matches": {
+   "I": true,
+   "V_exclusive": true,
+   "V_progressive": true
+  }
+ },
+ "run_sha256": "4c11c5d4f937875bf353c4a4eed6a5ed84e8b4c9014d4649899d1d756d8ae5e6",
+ "study": "STUDY-003",
+ "use": {
+  "progressive-quantized": {
+   "choices": 124,
+   "coarse_sent": 13,
+   "episodes_choosing": 92,
+   "episodes_warmup_only": 9,
+   "in_time_share": 0.8943089430894309,
+   "refined_sent": 110,
+   "sends": 123,
+   "warmup_choices": 18
+  },
+  "progressive-silent": {
+   "choices": 127,
+   "coarse_sent": 12,
+   "episodes_choosing": 97,
+   "episodes_warmup_only": 5,
+   "in_time_share": 0.9047619047619048,
+   "refined_sent": 114,
+   "sends": 126,
+   "warmup_choices": 16
+  }
+ },
+ "working_point": "c8s4-r4w4"
+}
