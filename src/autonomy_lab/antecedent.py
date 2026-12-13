@@ -25,7 +25,7 @@ import math
 import random
 from collections.abc import Sequence
 
-from .numeric import ordered_sum
+from .numeric import ordered_sum, solve
 from .stats import paired
 
 # --- the original time ratio --------------------------------------------------------------------------------
@@ -124,27 +124,6 @@ def tokens(row: dict, cuts: dict, model: str) -> tuple[str, ...]:
     return tuple(out)
 
 
-def _solve(matrix: list[list[float]], vector: list[float]) -> list[float]:
-    """Gaussian elimination with partial pivoting."""
-    n = len(vector)
-    a = [row[:] + [vector[i]] for i, row in enumerate(matrix)]
-    for col in range(n):
-        pivot = max(range(col, n), key=lambda r: abs(a[r][col]))
-        if abs(a[pivot][col]) < 1e-300:
-            raise ArithmeticError("singular system")
-        a[col], a[pivot] = a[pivot], a[col]
-        for r in range(col + 1, n):
-            factor = a[r][col] / a[col][col]
-            if factor:
-                row, top = a[r], a[col]
-                for c in range(col, n + 1):
-                    row[c] -= factor * top[c]
-    x = [0.0] * n
-    for r in range(n - 1, -1, -1):
-        x[r] = (a[r][n] - sum(a[r][c] * x[c] for c in range(r + 1, n))) / a[r][r]
-    return x
-
-
 def _sigmoid(eta: float) -> float:
     if eta >= 0:
         return 1 / (1 + math.exp(-eta))
@@ -170,7 +149,7 @@ def fit_logistic(samples: Sequence[tuple[tuple[str, ...], int]], penalty: float,
         gradient = [0.0] * size
         hessian = [[0.0] * size for _ in range(size)]
         for columns, n, s in rows:
-            p = _sigmoid(sum(beta[c] for c in columns))
+            p = _sigmoid(ordered_sum(beta[c] for c in columns))
             residual, weight = s - n * p, n * p * (1 - p)
             for c in columns:
                 gradient[c] += residual
@@ -181,7 +160,7 @@ def fit_logistic(samples: Sequence[tuple[tuple[str, ...], int]], penalty: float,
             gradient[c] -= penalty * beta[c]
             hessian[c][c] += penalty
         hessian[0][0] += 1e-12
-        delta = _solve(hessian, gradient)
+        delta = solve(hessian, gradient)
         beta = [b + d for b, d in zip(beta, delta)]
         if max(abs(d) for d in delta) < tolerance:
             break
@@ -193,7 +172,7 @@ def fit_logistic(samples: Sequence[tuple[tuple[str, ...], int]], penalty: float,
 
 def predict(fit: dict, keys: Sequence[str]) -> float:
     weights = fit["weights"]
-    return _sigmoid(fit["intercept"] + sum(weights.get(t, 0.0) for t in keys))
+    return _sigmoid(fit["intercept"] + ordered_sum(weights.get(t, 0.0) for t in keys))
 
 
 def reliability(pairs: Sequence[tuple[float, int]], bins: int = 10) -> list[dict]:
