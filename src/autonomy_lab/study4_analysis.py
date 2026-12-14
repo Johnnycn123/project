@@ -301,7 +301,7 @@ def render_tables(protocol: dict, results: dict, antecedent: dict, select: dict)
         for role, c in results["conditions"].items():
             lines.append(f"| I {role} | {_fmt(c['I']['nominal'])} | {_fmt(results['horizon'][f'{role}/I']['I'])} |")
     lines += ["", "## 7　机制（校准臂，计分期合计）", "",
-              "| 工况 / 动作集 / 臂 | 精 / 快 / 渐进 / 跳过 | 上信道 精 / 精化 / 粗 / 未发 | 符号改变决定 | 反馈空口 µs/回合 | 漏拍/回合 |",
+              "| 工况 / 动作集 / 臂 | 精 / 快 / 渐进 / 跳过 | 上信道 精 / 精化 / 粗 / 未发 | 消息改变决定 | 反馈空口 µs/回合 | 漏拍/回合 |",
               "| --- | --- | --- | ---: | ---: | ---: |"]
     for key, f in results["families"].items():
         for name, m in f["mechanism"].items():
