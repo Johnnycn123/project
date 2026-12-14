@@ -16,7 +16,13 @@ def main(argv: list[str] | None = None) -> int:
     study4_family.register(commands)
     study4_analysis.register(commands)
     args = parser.parse_args(argv)
-    return args.run(args)
+    try:
+        return args.run(args)
+    except (OSError, EOFError, ValueError, KeyError) as error:
+        if args.run.__module__ != study4_analysis.__name__:
+            raise
+        print(f"{args.command} stopped: {error}", file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":
