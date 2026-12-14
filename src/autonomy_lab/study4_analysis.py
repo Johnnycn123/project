@@ -304,7 +304,8 @@ def render_tables(protocol: dict, results: dict, antecedent: dict, select: dict)
               "| 工况 / 动作集 / 臂 | 精 / 快 / 渐进 / 跳过 | 上信道 精 / 精化 / 粗 / 未发 | 消息改变决定 | 反馈空口 µs/回合 | 漏拍/回合 |",
               "| --- | --- | --- | ---: | ---: | ---: |"]
     for key, f in results["families"].items():
-        for name, m in f["mechanism"].items():
+        for name in ("S", "N", "Q", "M", "F", "oracle"):
+            m = f["mechanism"][name]
             frames, sent, n = m["frames"], m["sent"], max(m["episodes"], 1)
             lines.append(f"| {ROLE_ZH[f['role']]} {ACTIONS_ZH[f['actions']]} {name} | "
                          f"{frames.get('precise', 0)} / {frames.get('fast', 0)} / {frames.get('progressive', 0)} / "
@@ -459,7 +460,7 @@ def command_figures(args: argparse.Namespace) -> int:
 def command_replay(args: argparse.Namespace) -> int:
     """Rerun held-out episodes of the calibrated arms from scenario generation and compare with the records."""
     protocol, sha = _load(Path(args.protocol))
-    records = load_records(protocol, sha, Path(args.heldout), arms=f4.horizon_arms(protocol))
+    records = load_records(protocol, sha, Path(args.heldout))
     profile = s3.load_profile(s4.PROFILE_PATH)
     compared, same = 0, 0
     episodes = list(range(protocol["heldout"]["episodes"][0], protocol["heldout"]["episodes"][0] + args.episodes))
