@@ -350,23 +350,30 @@ def decomposition_figure(results: dict) -> str:
                 {"label": "S − N 占用与选策", "series": 1, **{k: d["S - N"][k] for k in ("mean", "low", "high")}},
                 {"label": "N − M 常量下两规则", "series": 1, **{k: d["N - M"][k] for k in ("mean", "low", "high")}},
                 {"label": "M − Q 固定规则的内容", "series": 1, **{k: d["M - Q"][k] for k in ("mean", "low", "high")}},
-                {"label": "S − F 免费符号（诊断）", "series": 2, **{k: f["free"][k] for k in ("mean", "low", "high")}},
-                {"label": "S − 神谕（参照）", "series": 3, **{k: f["oracle"][k] for k in ("mean", "low", "high")}}]
+                {"label": "S − F 免费符号（诊断）", "series": 2, **{k: f["free"][k] for k in ("mean", "low", "high")}}]
         panels.append({"title": f"{ROLE_ZH[f['role']]} · {ACTIONS_ZH[f['actions']]}", "rows": rows})
     return svgplot.interval_panels(panels, title="校准对的净价值与三项分解（95%）",
-                                   subtitle="正值有利于减号后的臂；神谕读取真实队列，不可部署",
+                                   subtitle="正值有利于减号后的臂；阴影为 ±δ_J；读取真实队列的阈值参照见表格第 4 节",
                                    x_label="J 的配对差", band=results["delta_J"], columns=2)
+
+
+SELECTION_WINDOW = 0.05
 
 
 def selection_figure(protocol: dict, results: dict) -> str:
     """Each frozen candidate's selection-stage mean against its held-out mean; the winners are labelled."""
-    panels = []
+    panels, outside = [], 0
     for key, f in results["families"].items():
         series = []
+        best = min(protocol["arms"][arm]["selection_mean_J"] for name in ("A", "B")
+                   for arm in f["increments"][name]["heldout_means"])
         for index, (name, family) in enumerate((("A", "静默族 A"), ("B", "付费族 B"))):
             points = []
             for arm, held in f["increments"][name]["heldout_means"].items():
                 spec = protocol["arms"][arm]
+                if spec["selection_mean_J"] > best + SELECTION_WINDOW:
+                    outside += 1
+                    continue
                 winner = arm == (f["a0"] if name == "A" else f["b0"])
                 points.append({"x": spec["selection_mean_J"], "y": held, "emphasis": winner,
                                "label": ("a₀" if name == "A" else "b₀") if winner else "",
@@ -375,26 +382,25 @@ def selection_figure(protocol: dict, results: dict) -> str:
         panels.append({"title": f"{ROLE_ZH[f['role']]} · {ACTIONS_ZH[f['actions']]}", "x_label": "选择期平均 J",
                        "y_label": "留出平均 J", "series": series})
     return svgplot.xy_panels(panels, title="冻结候选在选择期与留出上的平均代价",
-                             subtitle="每点一条冻结规则；放大的点是校准优胜者，越低越好",
+                             subtitle=f"每点一条冻结规则，放大的点是校准优胜者，越低越好；选择期比本格最好者高出 "
+                                      f"{SELECTION_WINDOW} 以上的 {outside} 条规则（含始终快）不在图内",
                              legend=[(0, "静默族 A"), (1, "付费族 B")], columns=2)
 
 
 def antecedent_figure(antecedent: dict) -> str:
-    rows_ratio, rows_brier = [], []
+    """The predictability part of H2's antecedent: Brier gains of the broadcast over the legal history."""
+    rows = []
     for role, e in antecedent["conditions"].items():
-        r = e["ratio"]
-        rows_ratio.append({"label": ROLE_ZH[role], "mean": r["ratio"], "low": r["low"], "high": r["high"], "series": 0,
-                           "tip": f"{ROLE_ZH[role]}：{r['ratio']:.3f} [{r['low']:.3f}, {r['high']:.3f}]，带 [1/3, 3]"})
         for index, name in enumerate(("message", "timing", "symbol")):
             c = e["predictability"]["contrasts"][name]
-            label = {"message": "消息", "timing": "到达时刻", "symbol": "符号"}[name]
-            rows_brier.append({"label": f"{ROLE_ZH[role]} {label}", "mean": c["mean"], "low": c["low"],
-                               "high": c["high"], "series": index})
-    return svgplot.interval_panels([{"title": "时间比值（带为 [1/3, 3] 的下沿附近）", "rows": rows_ratio},
-                                    {"title": "Brier 增量（门槛 0.0025）", "rows": rows_brier}],
-                                   title="H2 前件：时间比值与队列可预测性",
-                                   subtitle="挤占份额两工况均为 0（420,000 个计分帧中无一被精化推迟或跳过）",
-                                   x_label="比值 / Brier 分数之差", columns=2)
+            label = {"message": "消息合计", "timing": "其中到达时刻", "symbol": "其中符号"}[name]
+            rows.append({"label": f"{ROLE_ZH[role]} {label}", "mean": c["mean"], "low": c["low"], "high": c["high"],
+                         "series": index})
+    margin = next(iter(antecedent["conditions"].values()))["predictability"]["margin"]
+    return svgplot.interval_panels([{"title": f"Brier(H) − Brier(H+T+S) 及其两部分（95%），门槛 {margin}", "rows": rows}],
+                                   title="H2 前件：广播使送达预测改善了多少",
+                                   subtitle="正值表示消息改善预测；阴影为 ±门槛",
+                                   x_label="Brier 分数之差", band=margin, columns=1)
 
 
 # --- commands ----------------------------------------------------------------------------------------------------------
