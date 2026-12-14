@@ -1,6 +1,8 @@
 # STUDY-004 H2 前件的判别协议
 
-本协议先于新工况的任何闭环比较提交。机器可读版本为 [`studies/study_004/antecedent/plan.json`](../../studies/study_004/antecedent/plan.json)，由 `python -B tools/run_study4.py antecedent-plan` 写出；`antecedent` 命令只在它已提交且与代码中的计划一致时运行。[任务书](../work/STUDY-004.md)要求的三项前件逐项判为“覆盖”“未覆盖”或“精度不足”，规则如下。
+**复核勘误（2026-12-14）**　`030eba2` 先于正式校准和留出，晚于文末列明的试跑与冒烟检查。原版本对提交顺序的概括有误。阈值和机器可读协议保持原样，见[排除已查看回合的复算](../reviews/STUDY-004-evidence.md)。
+
+机器可读版本为 [`studies/study_004/antecedent/plan.json`](../../studies/study_004/antecedent/plan.json)，由 `python -B tools/run_study4.py antecedent-plan` 写出；`antecedent` 命令只在它已提交且与代码中的计划一致时运行。[任务书](../work/STUDY-004.md)要求的三项前件逐项判为“覆盖”“未覆盖”或“精度不足”，规则如下。
 
 ## 工况与探针
 
