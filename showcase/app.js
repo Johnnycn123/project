@@ -198,7 +198,7 @@ function readLink() {
   if (q.has('play')) state.playing = q.get('play') !== '0'
   if (['light', 'dark'].includes(q.get('theme'))) document.documentElement.dataset.theme = q.get('theme')
 }
-const PUBLISHED = 'https://johnnycn123.github.io/project/showcase/'
+const PUBLISHED = 'https://johnnycn123.github.io/shared-channel-robot-control/showcase/'
 function link() { // copies of this page elsewhere (such as a sandboxed preview) link to the published replay
   const q = new URLSearchParams({ t: fmt(state.t), run: state.arm ? 'quantized' : 'silent', view: state.view, group: String(state.group + 1), play: '0' })
   const here = /(^|\.)github\.io$|^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? `${location.origin}${location.pathname}` : PUBLISHED
