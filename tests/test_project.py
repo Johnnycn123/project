@@ -54,7 +54,7 @@ class ProjectContractTests(unittest.TestCase):
             self.assertNotIn("old", message)
             with self.assertRaisesRegex(ValueError, "illegal task transition"):
                 check_registry(root, {**state, "tasks": [{**task, "prior_states": ["ready"]}]})
-            for field, value in (("status", "done"), ("reviewer", "Claude"), ("developer", "Claude"),
+            for field, value in (("status", "done"), ("reviewer", "Someone"), ("developer", "Someone"),
                                  ("implementation_contexts", ["invalid"]), ("spec", "unknown.md"),
                                  ("status", "accepted"), ("review_record", "invented.json")):
                 bad = copy.deepcopy(state)
@@ -91,7 +91,7 @@ class ProjectContractTests(unittest.TestCase):
                     check_registry(root, {**state, "tasks": [{**task, "implementation_contexts": ids}]})
             for change in ({"review_context": None}, {"counterexample": " "},
                            *({"review_context": uid} for uid in task["implementation_contexts"]),
-                           {"revision": "abc"}, {"reviewer": "Claude"}, {"task": "QA-2"},
+                           {"revision": "abc"}, {"reviewer": "Someone"}, {"task": "QA-2"},
                            {"checks": []}, {"checks": [{"command": "verify", "outcome": " "}]}, {}):
                 review.write_text(json.dumps({**witness, **change}), encoding="utf-8")
                 with self.subTest(change=change):
@@ -100,6 +100,30 @@ class ProjectContractTests(unittest.TestCase):
                             check_registry(root, state)
                     else:
                         check_registry(root, state)
+            # Decision 0009: a Claude delivery reviewed by another Claude conversation passes only with a distinct context.
+            claude = {**task, "developer": "Claude", "reviewer": "Claude"}
+            claude_state = {**state, "tasks": [claude]}
+            review.write_text(json.dumps({**witness, "reviewer": "Claude"}), encoding="utf-8")
+            check_registry(root, claude_state)
+            for change in ({"review_context": task["implementation_contexts"][0]}, {"reviewer": "Codex"},
+                           {"counterexample": ""}):
+                review.write_text(json.dumps({**witness, "reviewer": "Claude", **change}), encoding="utf-8")
+                with self.subTest(claude=change), self.assertRaises(ValueError):
+                    check_registry(root, claude_state)
+
+    def test_rewritten_commit_references_keep_their_trees(self):
+        """Decision 0009: every rewritten STUDY-005 commit keeps its tree; checked where the history is present."""
+        import subprocess
+        mapping = json.loads((ROOT / "studies/study_005/history_rewrite.json").read_text(encoding="utf-8"))
+        self.assertTrue(mapping["commits"])
+        for row in mapping["commits"]:
+            present = subprocess.run(["git", "cat-file", "-e", f"{row['new']}^{{commit}}"], cwd=ROOT,
+                                     capture_output=True).returncode == 0
+            if not present:
+                continue        # a shallow clone, as in continuous integration
+            tree = subprocess.run(["git", "rev-parse", f"{row['new']}^{{tree}}"], cwd=ROOT, capture_output=True,
+                                  text=True, check=True).stdout.strip()
+            self.assertEqual(tree, row["tree"])
 
     def test_project_references_cannot_escape_checkout(self):
         with tempfile.TemporaryDirectory() as folder:

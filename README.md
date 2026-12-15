@@ -38,7 +38,7 @@ python -B tools/run_replay.py examples/paid_feedback.json --summary
 | 找到当前任务、负责人、决策与验收记录 | [项目状态](project/state.json) |
 | 理解实际的模块、信息边界和下一阶段接口 | [系统架构](docs/architecture.md) |
 | 领取工作、提交审查、处理退回、接续交付 | [开发与审查流程](CONTRIBUTING.md) |
-| Codex 连续开发与独立验收 | [项目指引](AGENTS.md)、[接管决定](docs/decisions/0008-independent-review.md) |
+| Claude 连续开发与分对话验收 | [项目指引](CLAUDE.md)、[接管决定](docs/decisions/0009-claude-takeover.md) |
 | 管理分支、工作树、原子提交和 PR | [Git 协作约定](docs/GIT.md) |
 
 研究目标、文献、可证伪假设和实验设计保存在[完整研究计划](分布式自主系统研究计划.md)。后续改变模型语义的决定写入决策记录。构建可安装发行包时，使用[离线发行检查](CONTRIBUTING.md#发行检查)。

@@ -21,6 +21,8 @@ TRANSITIONS = {
 }
 PACKAGE = "autonomy_lab"
 LEGACY_ACCEPTANCES = frozenset({"REF-001", "NET-001", "STUDY-001", "STUDY-002", "STUDY-003", "STUDY-004"})
+# Decision 0009: either agent may develop or review; independence rests on distinct conversation contexts.
+AGENTS = ("Claude", "Codex")
 
 
 def context_id(value):
@@ -46,7 +48,7 @@ def check_review(path: Path, task: dict) -> None:
         review.get("task"), review.get("reviewer"), review.get("verdict")
     ) != (task["id"], task["reviewer"], "accepted"):
         raise ValueError(f"{path.name}: acceptance must identify the task, reviewer and verdict")
-    if task["developer"] == "Codex":
+    if not (task["id"] in LEGACY_ACCEPTANCES and (task["developer"], task["reviewer"]) == ("Claude", "Codex")):
         reviewer = review.get("review_context")
         if not context_id(reviewer) or reviewer in task["implementation_contexts"]:
             raise ValueError(f"{path.name}: independent review context required")
@@ -89,8 +91,8 @@ def check_registry(root: Path, state: dict) -> None:
             raise ValueError(f"{task_id}: expected a matching task specification")
         project_file(root, task["spec"])
         status = task["status"]
-        legacy = task_id in LEGACY_ACCEPTANCES and task["developer"] == "Claude"
-        if task["reviewer"] != "Codex" or not (legacy or task["developer"] == "Codex"):
+        legacy = task_id in LEGACY_ACCEPTANCES and (task["developer"], task["reviewer"]) == ("Claude", "Codex")
+        if task["developer"] not in AGENTS or task["reviewer"] not in AGENTS:
             raise ValueError(f"{task_id}: invalid project roles")
         if not legacy:
             ids = task.get("implementation_contexts")
