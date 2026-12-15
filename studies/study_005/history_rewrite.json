@@ -1,0 +1,68 @@
+{
+ "note": "Repository history was rewritten on 2026-12-14 to unify authorship. Only commit metadata changed: each old commit and its new counterpart have the same tree. Frozen STUDY-005 data keep the old ids; resolve them here and check the tree with `git rev-parse <new>^{tree}`.",
+ "commits": [
+  {
+   "old": "c4b34703ce532f23015d5012922e6c24d3d3a796",
+   "new": "c4ee2dfcf574af06f2db77513c0ca954a6310320",
+   "tree": "8d7e6edd5cdc401030fe1e4aace9177449c4b885",
+   "subject": "Merge pull request #10 from Johnnycn123/claude/study-004",
+   "role": "main baseline: merge of STUDY-004 (PR #10)"
+  },
+  {
+   "old": "012dfe1adec95abfc4e4f4fa656d0e9aba2f9899",
+   "new": "4ed043a38955ee78edfe12e356d7d8a2d60d0849",
+   "tree": "507f4242c00904af748e5e2dd3c1bf9609b8b6ca",
+   "subject": "docs(architecture): STUDY-005 calendars, masked deliveries and modules",
+   "role": "Claude's last STUDY-005 commit before Codex took over"
+  },
+  {
+   "old": "45c98f196a2c602e3382af45fe2b5831648cb9e2",
+   "new": "c499b76c33ab83ef16283982708cc9969996e92a",
+   "tree": "981cb41bba24c4e87f2524733462ffbc94b805e9",
+   "subject": "feat(study): STUDY-005 calibration, frequency choice, held-out and mechanism runs, and analysis",
+   "role": "original calibration and run code"
+  },
+  {
+   "old": "beb0e78c53fa2ef6a85ee0d2ba565cbb587bd01e",
+   "new": "90cf9bd8a8af9ce7dcc5af4689f431d6c3aca91f",
+   "tree": "1f247a644b53bdaf45e07c298b848ce8be508f37",
+   "subject": "docs(study): predeclare budget corrections before new scoring or holdout",
+   "role": "supplementary budget corrections"
+  },
+  {
+   "old": "84d37aea4a7f58bd3067e7dd4b8be84e7e7709fb",
+   "new": "590d9dfa556706265d8af137519a822d997718ce",
+   "tree": "e20b0972a65cfb3302a32595bbd2971722ad2b7a",
+   "subject": "feat(study): verify calibration and bind matched controls before holdout",
+   "role": "verified calibration inputs; protocol.json source_commit"
+  },
+  {
+   "old": "0933a5a08da469c616be0cd2490963e63186ffd4",
+   "new": "37b2bcf3416071223612298d6907c49beead6a9f",
+   "tree": "c827abd58838d163ce13638a7a0dd75c390c4a05",
+   "subject": "data(study): freeze 60 arms, 283 episodes and paired mechanism plan",
+   "role": "frozen protocol"
+  },
+  {
+   "old": "92a7fa3b515f1a48df32457e45eccaab74195649",
+   "new": "f7d755d2650784f28ff836e0a0d98796252bbc45",
+   "tree": "0860a4ff54103107b0b322c201d243c3de76d17f",
+   "subject": "fix(study): validate episode bundles and estimate matched and overlapping comparisons",
+   "role": "head_commit in heldout-manifest.json"
+  },
+  {
+   "old": "99e5f78ab8c78513a700692fccf84d08cf199237",
+   "new": "a9182b7dfffa3defaf42d480e283d8b4dd984590",
+   "tree": "cffd035f864bade97443a0d31e2b375186f51934",
+   "subject": "data(study): retain all 16980 validated held-out runs",
+   "role": "held-out records; head_commit in the mechanism manifests"
+  },
+  {
+   "old": "bac4b1168e96dc1b0a56dfdccea6004609ca1286",
+   "new": "8a4f00e8ada4c055bc0738c6f9e5f4167c9856b3",
+   "tree": "fbda46409dab198cea9728f89f6dc793119efb59",
+   "subject": "data(study): preserve paired mechanism plans and 19668 verified runs",
+   "role": "mechanism records"
+  }
+ ]
+}

@@ -101,7 +101,7 @@
 - [任务](../work/STUDY-005.md) · [信息和干预契约](../decisions/0007-feedback-budget.md) · [机器协议](../../studies/study_005/protocol.json) · [预算补算](../../studies/study_005/calibration/balanced.json) · [选频](../../studies/study_005/calibration/frequency.json)。
 - [留出清单](../../studies/study_005/heldout/heldout-manifest.json) · [×4 曲线](../../studies/study_005/mechanism/curve-x4-manifest.json) · [×4 四世界](../../studies/study_005/mechanism/worlds-x4-manifest.json) · [×8 曲线](../../studies/study_005/mechanism/curve-x8-manifest.json) · [×8 四世界](../../studies/study_005/mechanism/worlds-x8-manifest.json) · [结果](../../studies/study_005/results.json)。
 - Windows、Python 3.10.5、12 个工作进程。留出 16,980 次耗时 3,725 s，机制 19,668 次耗时 5,169 s。正式运行 36,648 次失败 0 次，单工作进程峰值最大约 61.34 MB。训练、原选择、选频、预演的历史墙钟分别约 11,676、7,779、192、974 s。补算 600 次另计。墙钟包含本机并行竞争，与虚拟空口份额分开。
-- 原始校准代码 `45c98f1`，补充决定 `beb0e78`，输入 `84d37ae`，正式冻结 `0933a5a`。留出和机制清单中的 HEAD 是写包时的版本。期间只改流程、测试与分析入口，整包摘要随之变化，执行回合的摘要始终为 `d153cbb92524775b2da730bd5a473ac2dbc455d53b9ea5ecacdcdaa274f37a49`。固定样本保留全部尾部，任一错包、缺项、失败、非有限代价或恒等核对失败即停。校验以受审 Git 记录为可信来源。
+- 原始校准代码 `45c98f1`，补充决定 `beb0e78`，输入 `84d37ae`，正式冻结 `0933a5a`。这些是历史改写前的提交号，现为 `c499b76`、`90cf9bd`、`590d9df`、`37b2bcf`，树对象相同，见[对照表](../../studies/study_005/history_rewrite.json)。留出和机制清单中的 HEAD 是写包时的版本。期间只改流程、测试与分析入口，整包摘要随之变化，执行回合的摘要始终为 `d153cbb92524775b2da730bd5a473ac2dbc455d53b9ea5ecacdcdaa274f37a49`。固定样本保留全部尾部，任一错包、缺项、失败、非有限代价或恒等核对失败即停。校验以受审 Git 记录为可信来源。
 
 在该版本根目录设置 `PYTHONUTF8=1`，从已入库记录重建，无需重新训练。
 
