@@ -1,0 +1,9 @@
+# GitHub Pages builds the site from main with this file, _layouts/default.html and assets/site.css.
+# README.md is the home page; every other Markdown file renders through the same layout.
+title: Cooperative robot control over a shared channel
+title_zh: 共享信道下的多车协同控制
+description: Reproducible Python experiments on queue feedback, progressive perception and cooperative robot control.
+markdown: kramdown
+kramdown:
+  input: GFM
+  hard_wrap: false

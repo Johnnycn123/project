@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+{%- assign en = false -%}
+{%- if page.path contains '.en.' -%}{%- assign en = true -%}{%- endif -%}
+{%- if en -%}{%- assign home = '/README.en.html' | relative_url -%}{%- else -%}{%- assign home = '/' | relative_url -%}{%- endif -%}
+<html lang="{% if en %}en{% else %}zh-CN{% endif %}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% if page.title and page.path != 'README.md' and page.path != 'README.en.md' %}{{ page.title | strip_html | escape }} · {% endif %}{% if en %}{{ site.title | escape }}{% else %}{{ site.title_zh | escape }}{% endif %}</title>
+<meta name="description" content="{{ site.description | escape }}">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<link rel="stylesheet" href="{{ '/assets/site.css' | relative_url }}?v={{ site.github.build_revision | slice: 0, 7 }}">
+</head>
+<body>
+<header class="masthead">
+  <div class="wrap">
+    <a class="brand" href="{{ home }}">{% if en %}{{ site.title | escape }}{% else %}{{ site.title_zh | escape }}{% endif %}</a>
+    <nav aria-label="{% if en %}Site{% else %}站点{% endif %}">
+      {%- if en %}
+      <a href="{{ home }}">Overview</a>
+      <a href="{{ '/showcase/' | relative_url }}">Interactive replay</a>
+      <a href="{{ home }}#findings">Findings</a>
+      <a href="{{ '/docs/architecture.html' | relative_url }}">Architecture</a>
+      {%- else %}
+      <a href="{{ home }}">概览</a>
+      <a href="{{ '/showcase/' | relative_url }}">交互式回放</a>
+      <a href="{{ home }}#研究结果">研究结果</a>
+      <a href="{{ '/docs/architecture.html' | relative_url }}">系统架构</a>
+      {%- endif %}
+      <a href="{{ site.github.repository_url }}">GitHub</a>
+      <span class="lang">{% if en %}<a href="{{ '/' | relative_url }}">中文</a><b>English</b>{% else %}<b>中文</b><a href="{{ '/README.en.html' | relative_url }}">English</a>{% endif %}</span>
+    </nav>
+  </div>
+</header>
+<main class="wrap doc">
+{{ content }}
+</main>
+<footer class="colophon">
+  <div class="wrap">
+    {%- if en %}
+    Built from commit <a href="{{ site.github.repository_url }}/commit/{{ site.github.build_revision }}"><code>{{ site.github.build_revision | slice: 0, 7 }}</code></a> of
+    <a href="{{ site.github.repository_url }}">{{ site.github.repository_nwo }}</a> ·
+    <a href="{{ site.github.repository_url }}/actions/workflows/verify.yml">Verification runs</a>
+    {%- else %}
+    由 <a href="{{ site.github.repository_url }}">{{ site.github.repository_nwo }}</a> 的提交
+    <a href="{{ site.github.repository_url }}/commit/{{ site.github.build_revision }}"><code>{{ site.github.build_revision | slice: 0, 7 }}</code></a> 构建 ·
+    <a href="{{ site.github.repository_url }}/actions/workflows/verify.yml">验证记录</a>
+    {%- endif %}
+  </div>
+</footer>
+<script>
+{
+  // a link on every section heading, shown on hover, so a reader can cite a section
+  for (const h of document.querySelectorAll('.doc h2[id], .doc h3[id]')) {
+    const a = document.createElement('a')
+    a.className = 'anchor'; a.href = '#' + h.id; a.textContent = '#'
+    a.setAttribute('aria-label', h.textContent)
+    h.append(a)
+  }
+}
+</script>
+</body>
+</html>

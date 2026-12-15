@@ -1,0 +1,89 @@
+/* Site style for the GitHub Pages build: a plain research-document look in light and dark. */
+:root {
+  color-scheme: light dark;
+  --bg: #ffffff; --chrome: #f4f5f7; --ink: #1b1f24; --ink2: #5a636d; --line: #d5d9de; --rule: #1b1f24;
+  --accent: #1f5fae; --code: #f4f5f7; --mark: #fff8d6;
+  --sans: "IBM Plex Sans", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #17191c; --chrome: #1f2226; --ink: #e2e5e8; --ink2: #9aa3ad; --line: #353a40; --rule: #c9ced4;
+    --accent: #7fb2ef; --code: #202327; --mark: #3a3420; }
+}
+* { box-sizing: border-box; min-width: 0; }
+html { scroll-padding-top: 16px; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.72 var(--sans); -webkit-text-size-adjust: 100%; overflow-x: clip; }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; text-underline-offset: 2px; }
+.wrap { max-width: 920px; margin: 0 auto; padding: 0 24px; }
+
+.masthead { border-bottom: 1px solid var(--line); background: var(--chrome); }
+.masthead .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 24px; min-height: 56px; padding-top: 8px; padding-bottom: 8px; }
+.brand { font-weight: 600; color: var(--ink); margin-right: auto; }
+.brand:hover { text-decoration: none; }
+nav { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; font-size: 15px; }
+nav a { color: var(--ink2); }
+nav a:hover { color: var(--ink); text-decoration: none; }
+nav .lang { display: inline-flex; border: 1px solid var(--line); border-radius: 3px; overflow: hidden; font-size: 14px; }
+nav .lang a, nav .lang b { padding: 1px 9px; }
+nav .lang b { background: var(--ink); color: var(--bg); font-weight: 500; }
+
+.doc { padding-top: 28px; padding-bottom: 48px; }
+/* the README's own language line duplicates the switch in the masthead */
+.doc > p:first-child:has(a[href$="README.en.html"]), .doc > p:first-child:has(a[href*="#readme"]) { display: none; }
+.doc h1, .doc h2, .doc h3, .doc h4 { line-height: 1.3; font-weight: 600; position: relative; }
+.doc h1 { font-size: 34px; margin: 28px 0 10px; letter-spacing: -0.01em; }
+.doc h2 { font-size: 23px; margin: 48px 0 14px; padding-top: 18px; border-top: 1px solid var(--line); }
+.doc h3 { font-size: 18px; margin: 32px 0 10px; }
+.doc h4 { font-size: 16px; margin: 24px 0 8px; }
+.doc .anchor { position: absolute; left: -1.1em; color: var(--ink2); opacity: 0; font-weight: 400; }
+.doc h2 .anchor { top: 18px; }
+.doc h2:hover .anchor, .doc h3:hover .anchor, .doc .anchor:focus { opacity: 1; text-decoration: none; }
+.doc p, .doc ul, .doc ol, .doc table, .doc details, .doc .highlighter-rouge { margin: 0 0 16px; }
+.doc ul, .doc ol { padding-left: 1.4em; }
+.doc li + li { margin-top: 4px; }
+.doc img { display: block; max-width: 100%; height: auto; border-radius: 3px; }
+.doc p > a > img { border: 1px solid var(--line); }
+.doc h1 + p em:only-child { color: var(--ink2); }
+.doc hr { border: 0; border-top: 1px solid var(--line); margin: 32px 0; }
+.doc blockquote { margin: 0 0 16px; padding: 2px 16px; border-left: 3px solid var(--line); color: var(--ink2); }
+.doc mark { background: var(--mark); color: inherit; }
+
+/* tables in the three-rule style of a typeset paper */
+.doc table { width: 100%; border-collapse: collapse; font-size: 15px; display: block; overflow-x: auto; }
+.doc thead th { border-top: 1.5px solid var(--rule); border-bottom: 1px solid var(--rule); font-weight: 600; }
+.doc tbody tr:last-child td { border-bottom: 1.5px solid var(--rule); }
+.doc th, .doc td { padding: 7px 12px; vertical-align: top; text-align: left; }
+.doc th:first-child, .doc td:first-child { padding-left: 2px; }
+.doc td code, .doc th code { white-space: nowrap; }
+
+/* code */
+.doc code { font-family: var(--mono); font-size: 0.88em; background: var(--code); padding: 1px 5px; border-radius: 3px; overflow-wrap: anywhere; }
+.doc pre { margin: 0; padding: 12px 16px; background: var(--code); border: 1px solid var(--line); border-radius: 4px; overflow-x: auto; line-height: 1.55; }
+.doc pre code { background: none; padding: 0; font-size: 14px; overflow-wrap: normal; }
+.doc .highlight .nt, .doc .highlight .nv { color: var(--accent); }
+.doc .highlight .c, .doc .highlight .c1 { color: var(--ink2); font-style: italic; }
+.doc .highlight .s, .doc .highlight .s1, .doc .highlight .s2 { color: #2f7d4f; }
+@media (prefers-color-scheme: dark) { .doc .highlight .s, .doc .highlight .s1, .doc .highlight .s2 { color: #8cc9a1; } }
+
+/* collapsible detail sections */
+.doc details { border: 1px solid var(--line); border-radius: 4px; padding: 0 16px; }
+.doc details[open] { padding-bottom: 4px; }
+.doc summary { cursor: pointer; padding: 10px 0; font-weight: 600; list-style-position: outside; }
+.doc summary strong { font-weight: 600; }
+
+.colophon { border-top: 1px solid var(--line); color: var(--ink2); font-size: 14px; }
+.colophon .wrap { padding-top: 18px; padding-bottom: 28px; }
+.colophon code { font-family: var(--mono); font-size: 13px; }
+
+@media (max-width: 640px) {
+  body { font-size: 15.5px; }
+  .wrap { padding: 0 16px; }
+  .doc h1 { font-size: 27px; }
+  .doc h2 { font-size: 20px; }
+  .doc .anchor { display: none; }
+}
+@media print {
+  .masthead nav, .colophon { display: none; }
+  .doc h2 { break-after: avoid; }
+}

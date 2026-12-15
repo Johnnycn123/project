@@ -10,7 +10,15 @@
 
 三组运输车共享一条无线信道。引导车可以马上发出粗略位置，也可以趁排队时继续算，给跟随车更精确的位置。提前知道队列状态有助于选路，但广播本身也会让测量晚到。这个项目用可重放的 Python 仿真，测量两种效应合起来如何改变跟踪误差和控制代价。
 
-[运行示例](#运行示例) · [研究结果](#研究结果) · [系统架构](docs/architecture.md) · [完整研究计划](分布式自主系统研究计划.md) · [持续集成](https://github.com/Johnnycn123/project/actions/workflows/verify.yml)
+[交互式回放](#交互式回放) · [运行示例](#运行示例) · [研究结果](#研究结果) · [系统架构](docs/architecture.md) · [完整研究计划](分布式自主系统研究计划.md) · [持续集成](https://github.com/Johnnycn123/project/actions/workflows/verify.yml)
+
+## 交互式回放
+
+[![三维回放界面：三组车辆、正在发送的无线帧、仲裁器队列、对照两种运行的时间线和事件日志](docs/assets/replay.png)](https://johnnycn123.github.io/project/showcase/?t=190.42&run=quantized&view=iso&group=1&play=0)
+
+在浏览器里逐帧回放 [STUDY-001](docs/reports/STUDY-001.md) 第 7 节追踪的那一回合（突发流量、留出回合 0），对照静默和量化反馈两种运行。车辆的纵向运动、每个无线帧和每个控制拍都取自模拟器记录，导出脚本会先核对记录与报告入库的轨迹摘录逐条一致。图中是量化反馈运行的 190.42 ms：第 18 帧正从引导车发往跟随车，比静默运行晚到 7.04 ms。界面为英文，请用桌面浏览器打开。
+
+[打开回放](https://johnnycn123.github.io/project/showcase/) · [实现与复跑说明](showcase/README.md)
 
 ## 运行示例
 

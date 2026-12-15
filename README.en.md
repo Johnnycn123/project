@@ -10,7 +10,15 @@
 
 Three pairs of indoor transport robots share one wireless channel. A leader can send a rough position estimate immediately or refine the same observation while waiting to transmit. An early queue update can help it choose, but the update can also delay the measurement. This Python simulator replays both effects and measures their combined impact on tracking error and control cost.
 
-[Run the example](#run-the-example) · [Findings](#findings) · [Architecture](docs/architecture.md) · [Research plan](分布式自主系统研究计划.md) · [CI results](https://github.com/Johnnycn123/project/actions/workflows/verify.yml)
+[Interactive replay](#interactive-replay) · [Run the example](#run-the-example) · [Findings](#findings) · [Architecture](docs/architecture.md) · [Research plan](分布式自主系统研究计划.md) · [CI results](https://github.com/Johnnycn123/project/actions/workflows/verify.yml)
+
+## Interactive replay
+
+[![The 3D replay: three vehicle pairs, the radio frame on air, the arbiter queue, timeline tracks comparing both runs and the event log](docs/assets/replay.png)](https://johnnycn123.github.io/project/showcase/?t=190.42&run=quantized&view=iso&group=1&play=0)
+
+Step through the episode traced in section 7 of the [STUDY-001 report](docs/reports/STUDY-001.md) (bursty traffic, held-out episode 0) and compare the silent and quantized-feedback runs. Vehicle motion, every radio frame and every control tick come from the simulator records, and the export script first checks them against the trace extract committed with the report. The figure shows the quantized run at 190.42 ms: frame 18 is on air from leader to follower and arrives 7.04 ms later than in the silent run. Best viewed in a desktop browser.
+
+[Open the replay](https://johnnycn123.github.io/project/showcase/) · [Implementation and rerun notes (Chinese)](showcase/README.md)
 
 ## Run the example
 
