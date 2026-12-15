@@ -18,7 +18,7 @@ Three pairs of indoor transport robots share one wireless channel. A leader can 
 
 Step through the episode traced in section 7 of the [STUDY-001 report](docs/reports/STUDY-001.md) (bursty traffic, held-out episode 0) and compare the silent and quantized-feedback runs. Vehicle motion, every radio frame and every control tick come from the simulator records, and the export script first checks them against the trace extract committed with the report. The figure shows the quantized run at 190.42 ms: frame 18 is on air from leader to follower and arrives 7.04 ms later than in the silent run. Best viewed in a desktop browser.
 
-[Open the replay](https://johnnycn123.github.io/shared-channel-robot-control/showcase/) · [Implementation and rerun notes (Chinese)](showcase/README.md)
+[Open the replay](https://johnnycn123.github.io/shared-channel-robot-control/showcase/) · [Implementation and rerun notes (Chinese)](https://github.com/Johnnycn123/shared-channel-robot-control/blob/main/showcase/README.md)
 
 ## Run the example
 
@@ -98,5 +98,5 @@ python -B tools/verify.py
 ```
 
 - **Research** · [Context](docs/context.md) · [Feedback budget decision](docs/decisions/0007-feedback-budget.md) · [Tasks and reviews](project/state.json)
-- **Development** · [Contributing](CONTRIBUTING.md) · [Git workflow](docs/GIT.md) · [Offline packaging check](CONTRIBUTING.md#发行检查)
+- **Development** · [Contributing](https://github.com/Johnnycn123/shared-channel-robot-control/blob/main/CONTRIBUTING.md) · [Git workflow](docs/GIT.md) · [Offline packaging check](https://github.com/Johnnycn123/shared-channel-robot-control/blob/main/CONTRIBUTING.md#发行检查)
 - **Contributor guides** · [Codex](AGENTS.md) · [Claude](CLAUDE.md)
