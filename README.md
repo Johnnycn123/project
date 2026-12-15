@@ -18,7 +18,7 @@
 
 在浏览器里逐帧回放 [STUDY-001](docs/reports/STUDY-001.md) 第 7 节追踪的那一回合（突发流量、留出回合 0），对照静默和量化反馈两种运行。车辆的纵向运动、每个无线帧和每个控制拍都取自模拟器记录，导出脚本会先核对记录与报告入库的轨迹摘录逐条一致。图中是量化反馈运行的 190.42 ms：第 18 帧正从引导车发往跟随车，比静默运行晚到 7.04 ms。界面为英文，请用桌面浏览器打开。
 
-[打开回放](https://johnnycn123.github.io/shared-channel-robot-control/showcase/) · [实现与复跑说明](showcase/README.md)
+[打开回放](https://johnnycn123.github.io/shared-channel-robot-control/showcase/) · [实现与复跑说明](https://github.com/Johnnycn123/shared-channel-robot-control/blob/main/showcase/README.md)
 
 ## 运行示例
 
@@ -98,5 +98,5 @@ python -B tools/verify.py
 ```
 
 - **研究依据**　[研究上下文](docs/context.md) · [反馈预算决策](docs/decisions/0007-feedback-budget.md) · [任务与验收状态](project/state.json)
-- **参与开发**　[贡献流程](CONTRIBUTING.md) · [Git 协作](docs/GIT.md) · [离线发行检查](CONTRIBUTING.md#发行检查)
+- **参与开发**　[贡献流程](https://github.com/Johnnycn123/shared-channel-robot-control/blob/main/CONTRIBUTING.md) · [Git 协作](docs/GIT.md) · [离线发行检查](https://github.com/Johnnycn123/shared-channel-robot-control/blob/main/CONTRIBUTING.md#发行检查)
 - **协作指引**　[Codex](AGENTS.md) · [Claude](CLAUDE.md)
