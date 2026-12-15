@@ -198,9 +198,11 @@ function readLink() {
   if (q.has('play')) state.playing = q.get('play') !== '0'
   if (['light', 'dark'].includes(q.get('theme'))) document.documentElement.dataset.theme = q.get('theme')
 }
-function link() {
+const PUBLISHED = 'https://johnnycn123.github.io/project/showcase/'
+function link() { // copies of this page elsewhere (such as a sandboxed preview) link to the published replay
   const q = new URLSearchParams({ t: fmt(state.t), run: state.arm ? 'quantized' : 'silent', view: state.view, group: String(state.group + 1), play: '0' })
-  return `${location.origin}${location.pathname}?${q}`
+  const here = /(^|\.)github\.io$|^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? `${location.origin}${location.pathname}` : PUBLISHED
+  return `${here}?${q}`
 }
 window.claude?.hot?.snapshot?.(() => ({ ...state }))
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {})
