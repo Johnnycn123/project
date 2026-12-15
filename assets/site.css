@@ -18,7 +18,7 @@ a:hover { text-decoration: underline; text-underline-offset: 2px; }
 .wrap { max-width: 920px; margin: 0 auto; padding: 0 24px; }
 
 .masthead { border-bottom: 1px solid var(--line); background: var(--chrome); }
-.masthead .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 24px; min-height: 56px; padding-top: 8px; padding-bottom: 8px; }
+.masthead .wrap { max-width: 1200px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 24px; min-height: 56px; padding-top: 8px; padding-bottom: 8px; }
 .brand { font-weight: 600; color: var(--ink); margin-right: auto; }
 .brand:hover { text-decoration: none; }
 nav { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; font-size: 15px; }
