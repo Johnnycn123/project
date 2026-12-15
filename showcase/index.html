@@ -1,140 +1,205 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>车队信道三维回放</title>
-<meta name="claude:search" content="A 3D replay of three pairs of warehouse robots sharing one wireless channel, driven by a recorded simulator episode. Radio frames fly between vehicles, an access point and background stations, the access point's queue hangs from the ceiling as a train whose length is waiting time, and a timeline, camera view and slow motion let the viewer compare silent and paid-feedback runs. Similar to a robotics simulator or a factory digital twin.">
+<title>Shared-channel fleet replay</title>
+<meta name="claude:search" content="A desktop research tool that replays one recorded simulator episode of three leader-follower vehicle pairs sharing a single wireless channel. A neutral 3D viewport with a metric grid, lanes, illumination zones and a track ruler shows the vehicles and the radio frames on air; docked panels hold layers, an event log, a cost table, a synthetic camera image, an arbiter queue chart and synchronized timeline tracks of channel occupancy, gap error, sample age and backlog. Resembles a network simulator animator or a robotics visualizer.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
 <style>
 :root{color-scheme:light dark;
-  --bg:light-dark(#e6e1d6,#0b0e12);--panel:light-dark(rgba(255,255,255,.92),rgba(15,18,22,.9));
-  --ink:light-dark(#15181c,#eef0f2);--ink2:light-dark(#5a616a,#9aa2ab);--line:light-dark(#d6d0c4,#2a3038);
-  --press:light-dark(#15181c,#eef0f2);--on-press:light-dark(#ffffff,#0b0e12);
+  --chrome:light-dark(#e6e9ec,#1b1e21);--panel:light-dark(#f7f8f9,#24272b);--well:light-dark(#ffffff,#1d2023);
+  --line:light-dark(#c5cad0,#3a3f45);--ink:light-dark(#1b1f24,#e2e5e8);--ink2:light-dark(#5a636d,#99a2ac);
+  --press:light-dark(#3a4148,#cfd4d9);--on-press:light-dark(#ffffff,#16191c);--hover:light-dark(#e1e5e9,#2f3338);
+  --sky0:light-dark(#f2f3f5,#383d43);--sky1:light-dark(#d3d8dd,#1d2024);
   --k0:#257de0;--k1:#f47230;--k2:#00b894;--k3:#f2a600;
-  --font:"Barlow","PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;
-  --num:"Barlow Condensed","Barlow","PingFang SC","Microsoft YaHei",sans-serif}
+  --sans:"IBM Plex Sans",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,Consolas,monospace}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 var(--font);overflow:hidden}
-button{font:inherit;color:inherit}
-#stage{position:fixed;inset:0}
-#stage canvas{display:block;width:100%;height:100%;outline:none}
-#stage::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(120% 90% at 40% 40%,transparent 55%,rgba(0,0,0,.16))}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px}
-#left{position:fixed;left:16px;top:14px;display:grid;gap:10px;justify-items:start;max-width:min(430px,calc(100% - 32px))}
-header{padding:12px 16px;pointer-events:none}
-h1{margin:0;font-size:clamp(24px,3.2vw,34px);line-height:1.05;font-weight:600;letter-spacing:0}
-header p{margin:6px 0 0;color:var(--ink2);font-size:14px}
-#side{position:fixed;right:16px;top:14px;display:grid;gap:10px;justify-items:end;max-width:calc(100% - 470px)}
-.seg{display:flex;flex-wrap:wrap;gap:4px;padding:4px}
-.seg button{min-height:36px;padding:0 12px;border:0;border-radius:7px;background:transparent;cursor:pointer;white-space:nowrap}
-.seg button:hover{background:color-mix(in srgb,var(--ink) 8%,transparent)}
+body{margin:0;background:var(--chrome);color:var(--ink);font:13px/1.4 var(--sans);overflow:auto}
+button,select,input{font:inherit;color:inherit}
+#app{display:grid;height:100%;min-width:1000px;min-height:720px;gap:1px;background:var(--line);
+  grid-template-columns:272px minmax(0,1fr) 332px;grid-template-rows:42px minmax(0,1fr) 232px 26px;
+  grid-template-areas:"bar bar bar" "left view right" "time time time" "status status status"}
+#bar{grid-area:bar;display:flex;align-items:center;gap:20px;padding:0 12px;background:var(--panel)}
+#bar .title{display:flex;align-items:baseline;gap:12px;margin-right:auto;white-space:nowrap;flex:1;overflow:hidden}
+#bar .title b{font-weight:600;font-size:14px}
+#bar .title span{color:var(--ink2);overflow:hidden;text-overflow:ellipsis}
+.ctl{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.ctl>span{color:var(--ink2)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:3px;overflow:hidden;background:var(--well)}
+.seg button{height:26px;padding:0 10px;border:0;border-right:1px solid var(--line);background:transparent;cursor:pointer}
+.seg button:last-child{border-right:0}
+.seg button:hover{background:var(--hover)}
 .seg button[aria-pressed=true]{background:var(--press);color:var(--on-press)}
-button:focus-visible,input:focus-visible{outline:2px solid var(--k0);outline-offset:2px}
-#readout{padding:10px 14px;display:grid;grid-template-columns:auto auto;gap:2px 14px;font-size:14px;width:max-content;max-width:100%}
-#readout dt{color:var(--ink2)}#readout dd{margin:0;text-align:right;font:600 16px/1.3 var(--num)}
-#cam{position:fixed;right:16px;top:124px;width:250px;padding:12px}
-#cam h2{margin:0 0 8px;font-size:15px;font-weight:600}
-#camview{display:block;width:100%;aspect-ratio:4/3;border-radius:6px;background:#000;image-rendering:pixelated}
-#cam dl{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin:8px 0 0;font-size:13px}
-#cam dt{color:var(--ink2)}#cam dd{margin:0;text-align:right;font:500 15px/1.35 var(--num)}
-#cam .pick{display:flex;gap:4px;margin-top:8px}
-#cam .pick button{flex:1;min-height:34px;border:1px solid var(--line);border-radius:7px;background:transparent;cursor:pointer}
-#cam .pick button[aria-pressed=true]{background:var(--press);color:var(--on-press);border-color:var(--press)}
-#mag{min-height:28px;padding:0 10px;border:1px solid var(--line);border-radius:6px;background:transparent;cursor:pointer;font:600 15px/1 var(--num)}
-#caption{position:fixed;left:50%;bottom:calc(var(--dock,170px) + 26px);transform:translateX(-50%);width:min(640px,calc(100% - 32px));padding:12px 16px;font-size:16px;display:none}
-#caption.on{display:block}
-#caption b{font-weight:600}
-#dock{position:fixed;left:16px;right:16px;bottom:14px;padding:10px 12px 8px}
-#strip{display:block;width:100%;height:64px}
-#legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--ink2);margin:4px 0 2px}
-#legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;background:var(--c);vertical-align:-1px}
-#transport{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:4px}
-#play{width:44px;height:44px;border-radius:50%;border:0;background:var(--press);color:var(--on-press);cursor:pointer;font-size:16px;flex:none}
-#scrub{position:relative;flex:1 1 260px;height:44px}
-#scrub input{position:absolute;inset:0;width:100%;margin:0;opacity:0;cursor:pointer}
-#track{position:absolute;left:0;right:0;top:20px;height:4px;border-radius:2px;background:var(--line)}
-#warm{position:absolute;left:0;top:16px;height:12px;border-radius:3px;background:color-mix(in srgb,var(--ink) 10%,transparent)}
-#fill{position:absolute;left:0;top:20px;height:4px;border-radius:2px;background:var(--ink)}
-#knob{position:absolute;top:14px;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:var(--ink);border:3px solid var(--bg)}
-#keymark{position:absolute;top:2px;width:2px;height:40px;background:var(--k2)}
-#scrubtext{position:absolute;left:0;right:0;top:30px;display:flex;justify-content:space-between;font-size:12px;color:var(--ink2);pointer-events:none}
-#clock{font:600 18px/1 var(--num);min-width:126px}
-#key{min-height:40px;padding:0 14px;border-radius:8px;border:1px solid var(--k2);background:transparent;cursor:pointer;color:var(--ink)}
-#note{margin:6px 0 0;font-size:13px;color:var(--ink2)}
-#loading{position:fixed;inset:0;display:grid;place-items:center;background:var(--bg);z-index:5}
-#loading div{width:min(360px,80vw);font-size:15px}
-#loadbar{height:4px;margin-top:10px;border-radius:2px;background:var(--line);overflow:hidden}
+.btn{height:28px;padding:0 10px;border:1px solid var(--line);border-radius:3px;background:var(--well);cursor:pointer;white-space:nowrap}
+.btn:hover{background:var(--hover)}
+select{height:26px;border:1px solid var(--line);border-radius:3px;background:var(--well);padding:0 6px}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--k0);outline-offset:1px}
+aside{background:var(--panel);display:flex;flex-direction:column;overflow:hidden}
+#left{grid-area:left;overflow-y:auto}#right{grid-area:right;overflow-y:auto}
+h2{margin:0;padding:5px 10px;font:600 13px/1.4 var(--sans);background:var(--chrome);border-bottom:1px solid var(--line)}
+section+section h2{border-top:1px solid var(--line)}
+.pad{padding:6px 10px}
+.legend{display:grid;grid-template-columns:12px 1fr auto;gap:3px 6px;align-items:center}
+.legend i{width:12px;height:12px;display:block}
+.legend .num{color:var(--ink2);font-size:12px}
+.zones{display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin-top:8px;border:1px solid var(--line)}
+.layers{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}
+.layers .wide{grid-column:1/3;margin-top:4px;justify-content:space-between}
+.zones span{padding:2px 0;text-align:center;font-size:13px}
+.note{color:var(--ink2);margin:6px 0 0}
+label.chk{display:flex;align-items:center;gap:8px;padding:2px 0;cursor:pointer}
+.num,.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+#logbox{flex:1;overflow-y:auto;background:var(--well);border-top:1px solid var(--line)}
+table{border-collapse:collapse;width:100%}
+td,th{padding:2px 8px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:500;color:var(--ink2);background:var(--panel);position:sticky;top:0}
+td.num,th.num{text-align:right}
+#log td{font-size:13px;border-bottom-color:transparent}
+#log td:first-child{font-family:var(--mono);text-align:right;white-space:nowrap;color:var(--ink2)}
+#log td:nth-child(2){font-family:var(--mono);white-space:nowrap}
+#log tr.next td{color:var(--ink2);opacity:.6}
+#log tr.now td{background:var(--hover);color:var(--ink);opacity:1}
+#view{grid-area:view;position:relative;overflow:hidden;background:linear-gradient(var(--sky0),var(--sky1))}
+#stage{position:absolute;inset:0}
+#stage canvas{display:block;outline:none}
+#hud{position:absolute;left:10px;top:8px;margin:0;font:13px/1.5 var(--mono);white-space:pre;pointer-events:none}
+#annot{position:absolute;right:10px;bottom:10px;width:min(420px,calc(100% - 140px));background:var(--panel);border:1px solid var(--line);padding:7px 10px;display:none;pointer-events:none}
+#annot.on{display:block}
+#annot b{display:block;font-weight:600;margin-bottom:3px}
+#annot button{position:absolute;right:6px;top:4px;pointer-events:auto;border:0;background:transparent;color:var(--ink2);cursor:pointer;padding:2px 6px}
+#annot button:hover{color:var(--ink)}
+#annot p{margin:0}
+#triad{position:absolute;left:8px;bottom:8px;width:88px;height:88px;pointer-events:none}
+#scalebar{position:absolute;left:108px;bottom:14px;font:13px/1 var(--mono);text-align:center;pointer-events:none;display:none}
+#scalebar i{display:block;height:6px;border:1.5px solid var(--ink);border-top:0;margin-bottom:3px}
+.lbl{font:500 13px/1 var(--mono);color:var(--ink);background:var(--panel);border:1px solid var(--line);padding:2px 4px;white-space:nowrap;pointer-events:none}
+.lbl.dim{color:var(--ink2);background:transparent;border-color:transparent}
+#right table td{font-size:13px}
+#right td:first-child{color:var(--ink2)}
+#camview,#fifo{display:block;width:100%;background:var(--well);border:1px solid var(--line)}
+#camview{width:216px;margin:0 auto;aspect-ratio:4/3;image-rendering:pixelated;background:#000}
+#fifo{height:72px}
+#time{grid-area:time;display:grid;grid-template-rows:38px minmax(0,1fr);grid-template-columns:minmax(0,1fr) 470px;background:var(--panel)}
+#transport{grid-column:1/3;display:flex;align-items:center;gap:12px;padding:0 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+#logpanel{display:flex;flex-direction:column;min-height:0;border-left:1px solid var(--line)}
+#logpanel h2{border-top:0}
+#transport .icons{display:flex;gap:4px}
+#transport .icons button{width:30px;height:28px;padding:0;display:grid;place-items:center}
+#transport svg{width:14px;height:14px;fill:currentColor}
+#clock{font:500 13px/1 var(--mono);min-width:200px}
+#overview{position:relative;flex:1;height:28px;min-width:220px}
+#overview input{position:absolute;inset:0;width:100%;margin:0;opacity:0;cursor:pointer}
+#ov-track{position:absolute;left:0;right:0;top:13px;height:2px;background:var(--line)}
+#ov-warm{position:absolute;left:0;top:8px;height:12px;background:var(--hover);border:1px solid var(--line)}
+#ov-key{position:absolute;top:5px;width:2px;height:18px;background:var(--k2)}
+#ov-head{position:absolute;top:4px;width:2px;height:20px;margin-left:-1px;background:var(--ink)}
+.styles{display:flex;gap:12px;color:var(--ink2)}
+.styles svg{width:26px;height:8px;vertical-align:middle;margin-right:4px}
+#tracks{display:block;width:100%;height:100%}
+#status{grid-area:status;display:flex;align-items:center;gap:22px;padding:0 10px;background:var(--chrome);color:var(--ink2);white-space:nowrap;overflow:hidden}
+#status>span{overflow:hidden;text-overflow:ellipsis;flex:0 1 auto}
+#status .right{margin-left:auto;flex-shrink:3}
+#loading{position:fixed;inset:0;display:grid;place-items:center;background:var(--chrome);z-index:5}
+#loading div{width:340px}
+#loadbar{height:3px;margin-top:8px;background:var(--line)}
 #loadbar i{display:block;height:100%;width:0;background:var(--ink)}
-.tag{font:500 13px/1.2 var(--font);color:#15181c;background:rgba(255,255,255,.9);padding:2px 7px;border-radius:5px;white-space:nowrap;pointer-events:none}
-.tag.dim{opacity:.75}
-@media (max-width:1100px){header p{display:none}#left{max-width:300px}#side{max-width:calc(100% - 340px)}}
-@media (max-width:900px),(max-height:700px){#cam{top:auto;bottom:calc(var(--dock,170px) + 26px);width:200px}#cam dl,#cam .pick{display:none}}
-@media (max-width:700px){
-  #left{left:8px;top:8px}header{padding:8px 10px}
-  #side{top:auto;bottom:calc(var(--dock,170px) + 18px);right:8px;left:8px;max-width:none;justify-items:stretch}
-  #readout{display:none}#cam{display:none}
-  #dock{left:8px;right:8px;bottom:8px}#note{display:none}#caption{bottom:calc(var(--dock,170px) + 120px)}
-  .seg{flex-wrap:nowrap;overflow-x:auto}
+@media (max-width:1280px){
+  #app{grid-template-columns:262px minmax(0,1fr) 292px}
+  #time{grid-template-columns:minmax(0,1fr) 400px}
+  #bar{gap:14px}
 }
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
-<div id="loading"><div><b>正在载入回合记录</b><span id="loadtext">：准备三维引擎</span><div id="loadbar"><i></i></div></div></div>
-<div id="stage"></div>
-<div id="left">
-  <header class="panel"><h1>共享信道上的车队</h1><p>STUDY-001 突发流量 · 留出回合 0 · 模拟器原始记录的三维回放</p></header>
-  <dl id="readout" class="panel">
-    <dt>J 到此刻，静默</dt><dd id="j0">–</dd><dt>J 到此刻，量化反馈</dt><dd id="j1">–</dd>
-    <dt>信道排队</dt><dd id="queue">–</dd><dt>间距误差放大</dt><dd><button id="mag">×50</button></dd>
-  </dl>
-</div>
-<div id="side">
-  <div class="seg panel" id="arms" role="group" aria-label="对照臂">
-    <button id="arm0" aria-pressed="true">静默</button><button id="arm1" aria-pressed="false">量化反馈</button>
-  </div>
-  <div class="seg panel" id="views" role="group" aria-label="镜头">
-    <button data-shot="auto" aria-pressed="true">自动运镜</button><button data-shot="overview">总览</button>
-    <button data-shot="chase">跟车</button><button data-shot="ap">基站与队列</button><button data-shot="low">贴地</button>
-    <button data-shot="top">俯视</button>
-  </div>
-</div>
-<aside id="cam" class="panel">
-  <h2 id="camtitle">第 1 组引导车的相机</h2>
-  <canvas id="camview" width="320" height="240"></canvas>
-  <dl>
-    <dt>帧</dt><dd id="cframe">–</dd><dt>光照档位</dt><dd id="cbin">–</dd><dt>选用路径</dt><dd id="cpath">–</dd>
-    <dt>精路径误差</dt><dd id="cerr">–</dd><dt>快路径误差</dt><dd id="cfast">–</dd>
-    <dt>送达跟随车</dt><dd id="cdeliv">–</dd><dt>跟随车所用样本</dt><dd id="cage">–</dd>
-  </dl>
-  <div class="pick" role="group" aria-label="车组"><button data-group="0" aria-pressed="true">1 组</button><button data-group="1">2 组</button><button data-group="2">3 组</button></div>
-</aside>
-<div id="caption" class="panel" aria-live="polite"></div>
-<footer id="dock" class="panel">
-  <canvas id="strip" aria-label="信道时间线"></canvas>
-  <div id="legend"><span style="--c:var(--k0)">感知数据</span><span style="--c:var(--k1)">背景数据</span><span style="--c:var(--k2)">反馈广播</span><span style="--c:var(--k3)">请求 · 许可 · 确认</span><span>竖线为 10 ms 控制拍</span></div>
-  <div id="transport">
-    <button id="play" aria-label="播放">▶</button>
-    <div class="seg" id="speeds" role="group" aria-label="播放速度">
-      <button data-speed="1">实时</button><button data-speed="0.1">1/10</button><button data-speed="0.01" aria-pressed="true">1/100</button><button data-speed="0.001">1/1000</button>
+<div id="loading"><div><b>Loading episode records</b><div id="loadtext" class="note">Waiting for the 3D engine</div><div id="loadbar"><i></i></div></div></div>
+<div id="app">
+  <header id="bar">
+    <div class="title"><b>Shared-Channel Fleet Replay</b><span>STUDY-001 · bursty traffic · held-out episode 0 · simulator records</span></div>
+    <div class="ctl"><span>Run</span><div class="seg" role="group" aria-label="Run"><button id="arm0">Silent</button><button id="arm1">Quantized feedback</button></div></div>
+    <div class="ctl"><span>View</span><div class="seg" id="views" role="group" aria-label="View"><button data-view="iso">Iso</button><button data-view="top">Top</button><button data-view="side">Side</button><button data-view="follow">Follow</button></div></div>
+    <div class="ctl"><span>Group</span><div class="seg" id="groups" role="group" aria-label="Group"><button data-group="0">G1</button><button data-group="1">G2</button><button data-group="2">G3</button></div></div>
+    <button class="btn" id="traced" title="Shortcut: E">Traced event (report §7)</button>
+  </header>
+
+  <aside id="left">
+    <section><h2>Legend</h2><div class="pad">
+      <div class="legend" id="types" title="Airtime per frame as recorded. A line joins sender and receiver while a frame is on air; node positions are schematic, the channel model has none."></div>
+      <div class="zones" id="zonekey" title="Scenario illumination class of each track segment; hatched where sensor noise is high."></div>
+    </div></section>
+    <section><h2>Layers</h2><div class="pad layers">
+      <label class="chk" title="Lines between sender and receiver while a frame is on air"><input type="checkbox" id="links"> Radio frames</label>
+      <label class="chk" title="Dashed outline: the follower's estimate of its leader at the last control tick"><input type="checkbox" id="ghost"> Estimate</label>
+      <label class="chk"><input type="checkbox" id="zones"> Illumination</label>
+      <label class="chk"><input type="checkbox" id="labels"> Labels</label>
+      <label class="chk"><input type="checkbox" id="grid"> Grid, ruler</label>
+      <div class="ctl wide"><span>Gap error display scale</span><select id="mag"></select></div>
+    </div></section>
+    <section><h2>Cost J after warm-up</h2>
+      <table><thead><tr><th>Run</th><th class="num">Running</th><th class="num">Episode</th></tr></thead>
+      <tbody><tr><td>Silent</td><td class="num" id="j0">–</td><td class="num" id="J0">–</td></tr>
+      <tr><td>Quantized</td><td class="num" id="j1">–</td><td class="num" id="J1">–</td></tr>
+      <tr><td>Difference</td><td class="num" id="jd">–</td><td class="num" id="Jd">–</td></tr></tbody></table>
+    </section>
+    <section><h2>Arbiter FIFO</h2><div class="pad">
+      <canvas id="fifo"></canvas>
+      <p class="note mono" id="fifotext">–</p>
+    </div></section>
+  </aside>
+
+  <main id="view">
+    <div id="stage"></div>
+    <pre id="hud"></pre>
+    <div id="annot"></div>
+    <canvas id="triad" width="176" height="176"></canvas>
+    <div id="scalebar"><i></i><span>1 m</span></div>
+  </main>
+
+  <aside id="right">
+    <section><h2 id="statetitle">Group state</h2>
+      <table><thead><tr><th>Quantity</th><th class="num">Silent</th><th class="num">Quantized</th></tr></thead><tbody id="gstate"></tbody></table>
+    </section>
+    <section><h2 id="camtitle">Leader camera</h2><div class="pad">
+      <canvas id="camview" width="320" height="240" title="Floor stripes rebuilt from the recorded position and condition bin: 320 × 240 px at 0.5 mm/px, 32 mm period. Noise is illustrative."></canvas>
+      <p class="note">320 × 240 px, 0.5 mm/px, rebuilt from the record; noise illustrative.</p>
     </div>
-    <div id="scrub"><div id="track"></div><div id="warm"></div><div id="fill"></div><div id="keymark"></div><div id="knob"></div>
-      <div id="scrubtext"><span>0 s</span><span>预热 0.5 s 不计入 J</span><span>4 s</span></div>
-      <input id="time" type="range" min="0" max="4000000" step="1" value="0" aria-label="回合时间">
+      <table><tbody>
+        <tr><td>Frame, sampled</td><td class="num" id="cframe">–</td></tr>
+        <tr><td>Condition bin</td><td class="num" id="cbin">–</td></tr>
+        <tr><td>Path, service</td><td class="num" id="cpath">–</td></tr>
+        <tr><td>Error precise / fast</td><td class="num" id="cerr">–</td></tr>
+      </tbody></table>
+    </section>
+  </aside>
+
+  <section id="time">
+    <div id="transport">
+      <div class="icons">
+        <button class="btn" id="back" aria-label="Back one control tick" title="Back one tick (←)"><svg viewBox="0 0 16 16"><path d="M3 2h2v12H3zM14 2v12L6 8z"/></svg></button>
+        <button class="btn" id="play" aria-label="Play" title="Play or pause (Space)"><svg viewBox="0 0 16 16"><path id="playicon" d="M4 2v12l10-6z"/></svg></button>
+        <button class="btn" id="fwd" aria-label="Forward one control tick" title="Forward one tick (→)"><svg viewBox="0 0 16 16"><path d="M11 2h2v12h-2zM2 2v12l8-6z"/></svg></button>
+      </div>
+      <div class="ctl"><span>Rate</span><select id="speed"></select></div>
+      <div class="ctl"><span>Window</span><select id="span"></select></div>
+      <span id="clock"></span>
+      <div id="overview"><div id="ov-track"></div><div id="ov-warm"></div><div id="ov-key"></div><div id="ov-head"></div>
+        <input id="seek" type="range" min="0" max="3999999" step="1" value="0" aria-label="Episode time"></div>
+      <div class="styles"><span><svg viewBox="0 0 26 8"><path d="M0 4h26" stroke="currentColor" stroke-width="1.6"/></svg>Silent</span><span><svg viewBox="0 0 26 8"><path d="M0 4h26" stroke="currentColor" stroke-width="1.6" stroke-dasharray="5 3"/></svg>Quantized feedback</span></div>
     </div>
-    <span id="clock">0.000 ms</span>
-    <button id="key">关键时刻</button>
-  </div>
-  <p id="note">车辆纵向运动、每个无线帧和控制拍都来自模拟器记录。间距误差放大显示；悬挂与货物摆动是由记录加速度驱动的视觉效果；无线帧的飞行时长等于它的实际占空时长。</p>
-</footer>
+    <canvas id="tracks" aria-label="Timeline tracks"></canvas>
+    <div id="logpanel"><h2 id="logtitle">Event log</h2>
+      <div id="logbox"><table id="log"><thead><tr><th class="num">t [ms]</th><th>Node</th><th>Event</th></tr></thead><tbody></tbody></table></div>
+    </div>
+  </section>
+
+  <footer id="status"><span id="source">–</span><span id="check">–</span><span class="right">Space play/pause · ←/→ one tick · E traced event · drag orbit · right-drag pan · wheel zoom</span></footer>
+</div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/geometries/RoundedBoxGeometry.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/renderers/CSS2DRenderer.js"></script>
 <script src="app.js"></script>
 </body>

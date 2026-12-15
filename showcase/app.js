@@ -1,42 +1,77 @@
-// 3D replay of one recorded STUDY-001 episode. Everything that moves for a reason comes from
-// data/bursty-e0.json, which showcase/export_episode.py writes from the simulator: vehicle segments,
-// control ticks, sensing frames and every frame on the shared channel. The scene adds only looks:
-// suspension, cargo sway and wheels are springs driven by the recorded accelerations.
+// Replay of one recorded STUDY-001 episode: bursty traffic, held-out episode 0, silent and quantized feedback.
+// Every displayed quantity is read from data/bursty-e0.json, which showcase/export_episode.py writes from the
+// simulator. Two things are display-only and labelled as such in the interface: the gap error scale, and the
+// straight lines drawn for radio frames (the channel model has no node positions and no propagation delay).
 {
 'use strict'
 const $ = (id) => document.getElementById(id)
 const loadText = $('loadtext'), loadBar = document.querySelector('#loadbar i')
 if (!window.THREE) {
-  loadText.textContent = '：三维引擎没能从 cdn.jsdelivr.net 加载，请检查网络后刷新。'
+  loadText.textContent = 'three.js r147 could not be loaded from cdn.jsdelivr.net. Check the connection and reload.'
   throw new Error('three.js did not load')
 }
 THREE.ColorManagement.legacyMode = false
 
 // ---------- constants ---------------------------------------------------------------------------
-const KIND = ['#257de0', '#f47230', '#00b894', '#f2a600'] // sensing data, background data, feedback, request/grant/ack
-const KIND_NAME = ['感知数据', '背景数据', '反馈广播', '请求 · 许可 · 确认']
-const ARM_NAME = ['静默', '量化反馈']
+const TYPES = [
+  { name: 'Sensing data', color: '#257de0' },
+  { name: 'Background data', color: '#f47230' },
+  { name: 'Feedback broadcast', color: '#00b894' },
+  { name: 'Request, grant, ack', color: '#f2a600' },
+]
+const ARMS = ['Silent', 'Quantized feedback']
 const LANE_Z = [-1.7, 0, 1.7]
-const MM0 = 2300 // track position shown at x = 0
-const X0 = -6.4, X1 = 5.0 // where the striped lanes run
-const AP_POS = [0.4, 3.35, 0]
-const RAIL0 = AP_POS[0] - 0.4, RAIL_Y = AP_POS[1] + 0.12 // the queue train's head and height
-const MAGS = [1, 10, 50, 100]
-const SPAN = { 1: 400e3, 0.1: 120e3, 0.01: 40e3, 0.001: 12e3 } // channel strip window per speed, in µs
-const LIGHT = { dark: '黑暗', dim: '昏暗', normal: '正常', bright: '明亮' }
-const BLUR = { sharp: '清晰', blurred: '模糊' }
-const NOISE = { clean: '低噪', noisy: '高噪' }
-const PATH = { fast: '快路径', precise: '精路径', refine: '渐进精化', progressive: '渐进精化' }
-const small = Math.min(innerWidth, innerHeight) < 700
-const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
-const state = { t: 0, arm: 0, speed: 0.01, playing: !reduce, shot: reduce ? 'overview' : 'auto', mag: 50, group: 0 }
+const MM0 = 2300                     // track position s = 2.3 m is drawn at x = 0
+const X0 = -4.3, X1 = 5.0            // drawn extent of the lanes: from the first scenario zone (s = -2 m) on
+const BODY = 0.72, SETBACK = 0.1     // body length and its distance behind the vehicle's reference point
+const SPEEDS = [[1, '1×'], [0.1, '0.1×'], [0.01, '0.01×'], [0.001, '0.001×']]
+const SPANS = [[10e3, '10 ms'], [20e3, '20 ms'], [50e3, '50 ms'], [100e3, '100 ms'], [200e3, '200 ms'], [500e3, '500 ms'], [4e6, '4 s']]
+const SCALES = [1, 10, 50, 100]
+const END = 4e6
+// radio end points (antenna tips) of the fixed nodes; positions are schematic, the channel model has none
+const NODES = { arbiter: [0.4, 2.47, -3.0], sink: [6.6, 1.74, -3.4], bg0: [-3.4, 1.36, -3.0], bg1: [-3.4, 1.36, 3.0], bg2: [3.4, 1.36, -3.0], bg3: [3.4, 1.36, 3.0] }
+const FINISH = { // physically based surface parameters per part class
+  floor: { roughness: 0.95 }, body: { roughness: 0.5, metalness: 0.1 }, panel: { roughness: 0.7 }, chassis: { roughness: 0.7, metalness: 0.2 },
+  rubber: { roughness: 0.95 }, metal: { roughness: 0.32, metalness: 0.8 }, plastic: { roughness: 0.6 }, lens: { roughness: 0.12, metalness: 0.4 },
+  device: { roughness: 0.45, metalness: 0.05 }, node: { roughness: 0.4, metalness: 0.6 }, strip: { roughness: 0.4 },
+}
+const LIGHTS = ['dark', 'dim', 'normal', 'bright']
+const THEMES = {
+  light: { floor: '#dfe2e5', minor: '#cdd2d7', major: '#aab1b9', lane: '#5f6770', body: '#ccd1d6', panel: '#b5bbc2', chassis: '#4e555d',
+    rubber: '#25282c', metal: '#a7aeb6', plastic: '#7e8995', lens: '#1a1d21', device: '#d5d9dd', node: '#868e97', strip: '#eef1f4',
+    select: '#1b1f24', ghost: '#3a4652', ink: '#1b1f24', ink2: '#5a636d', line: '#c5cad0', grid: 'rgba(27,31,36,0.08)',
+    warm: 'rgba(27,31,36,0.05)', event: 'rgba(0,184,148,0.12)', well: '#ffffff',
+    zones: { dark: '#a6acb3', dim: '#c1c6cb', normal: '#d8dce0', bright: '#eef0f2' }, hatch: 'rgba(27,31,36,0.28)', stripe: ['#8f959c', '#eceef0'] },
+  dark: { floor: '#2a2e33', minor: '#353a40', major: '#4a5159', lane: '#a3abb4', body: '#8e959d', panel: '#788089', chassis: '#3a4047',
+    rubber: '#131517', metal: '#80878f', plastic: '#5c6570', lens: '#0c0e10', device: '#9aa1a9', node: '#6f7780', strip: '#c3c9cf',
+    select: '#e2e5e8', ghost: '#c3cad1', ink: '#e2e5e8', ink2: '#99a2ac', line: '#3a3f45', grid: 'rgba(226,229,232,0.09)',
+    warm: 'rgba(226,229,232,0.05)', event: 'rgba(0,184,148,0.16)', well: '#1d2023',
+    zones: { dark: '#1d2024', dim: '#272b30', normal: '#33383e', bright: '#454c53' }, hatch: 'rgba(226,229,232,0.3)', stripe: ['#17191c', '#5d646c'] },
+}
+const state = { t: 0, arm: 0, speed: 0.01, playing: true, view: 'iso', mag: 50, group: 0, span: 50e3,
+  links: true, ghost: true, zones: true, labels: true, grid: true }
+let P = THEMES.light
 
-const fmtMs = (us) => (us / 1000).toFixed(3) + ' ms'
-const fmtSigned = (v, d) => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(d)
+const fmt = (us, d = 3) => (us / 1000).toFixed(d)
+const signed = (v, d) => (v < 0 ? '−' : '+') + Math.abs(v).toFixed(d)
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v))
-const v3 = (x, y, z) => new THREE.Vector3(x, y, z)
-function rng(seed) { // mulberry32, for scenery and camera noise only
+const nodeName = (s) => s === 'arbiter' ? 'AP' : s === 'sink' ? 'Sink' : s.startsWith('bg') ? 'BG' + (+s.slice(2) + 1) : (s.startsWith('leader') ? 'L' : 'F') + (+s.slice(-1) + 1)
+const txn = (id) => id.split('.')[0]
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
+const isDark = () => { const t = document.documentElement.dataset.theme; return t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches }
+function rng(seed) { // mulberry32, for the illustrative image noise only
   return () => { seed |= 0; seed = seed + 0x6d2b79f5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 }
+}
+function lastAtMost(sorted, value) { // index of the last element <= value, or -1
+  let lo = 0, hi = sorted.length - 1, found = -1
+  while (lo <= hi) { const mid = (lo + hi) >> 1; if (sorted[mid] <= value) { found = mid; lo = mid + 1 } else hi = mid - 1 }
+  return found
+}
+function kin(segments, t) { // position mm, speed mm/s and acceleration mm/s² of a recorded vehicle at t µs
+  let lo = 0, hi = segments.length - 1
+  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (segments[mid][0] <= t) lo = mid; else hi = mid - 1 }
+  const s = segments[lo], dt = (t - s[0]) / 1e6
+  return [s[1] + s[2] * dt + 0.5 * s[3] * dt * dt, s[2] + s[3] * dt, s[3]]
 }
 
 // ---------- data --------------------------------------------------------------------------------
@@ -50,7 +85,7 @@ async function fetchRecords(url) {
     const { done, value } = await reader.read()
     if (done) break
     parts.push(value); got += value.length
-    loadText.textContent = `：已接收 ${(got / 1048576).toFixed(1)} MB`
+    loadText.textContent = `${(got / 1048576).toFixed(2)} MB of records received`
     loadBar.style.width = (total ? got / total : 1 - Math.exp(-got / 9e5)) * 100 + '%'
   }
   const bytes = new Uint8Array(got)
@@ -73,71 +108,104 @@ function buildModel(records) {
     else if (r.kind === 'run') arms[meta.arms.indexOf(r.arm)].run = r
     else if (r.kind === 'path') arms[meta.arms.indexOf(r.arm)].paths[r.group * 2 + (r.role === 'leader' ? 0 : 1)] = r.segments
   }
-  const tol = meta.tolerances
-  let maxQueue = 0
+  const tol = meta.tolerances, airtime = TYPES.map(() => [Infinity, 0])
+  let maxQueue = 0, maxAge = 0
   for (const a of arms) {
     a.air.sort((p, q) => p[7] - q[7] || p[6] - q[6])
     a.start = Float64Array.from(a.air, (r) => r[7])
     a.reg = Float64Array.from(a.air, (r) => r[6])
     a.end = Float64Array.from(a.air, (r) => r[8])
     a.cat = Uint8Array.from(a.air, (r) => r[3] === 'feedback' ? 2 : r[3] === 'data' ? (r[4].startsWith('leader') ? 0 : 1) : 3)
-    for (let i = 0; i < a.air.length; i++) { // work still ahead just before each frame starts, the one on air included
+    a.air.forEach((r, i) => { const d = a.end[i] - a.start[i], m = airtime[a.cat[i]]; m[0] = Math.min(m[0], d); m[1] = Math.max(m[1], d) })
+    for (let i = 0; i < a.air.length; i++) { // unfinished work just before each frame starts, the frame on air included
       const j = lastAtMost(a.reg, a.start[i] - 1)
       if (j >= i) maxQueue = Math.max(maxQueue, a.end[j] - a.start[i] + 1)
     }
-    // running J: stage costs of every group after warm-up, as fleet.run_episode adds them
-    a.cum = new Float64Array(meta.ticks + 1)
+    a.cum = new Float64Array(meta.ticks + 1) // running J: stage costs of every group after warm-up
     for (let k = 0; k < meta.ticks; k++) {
       let c = 0
-      if (k >= meta.warmup_ticks) for (let g = 0; g < meta.groups; g++) {
+      for (let g = 0; g < meta.groups; g++) {
         const r = a.ticks[g][k]
-        c += (r[5] / tol.position_mm) ** 2 + (r[6] / tol.speed_mm_s) ** 2 + (r[7] / tol.control_mm_s2) ** 2
+        if (r[9] != null) maxAge = Math.max(maxAge, r[4] - r[9])
+        if (k >= meta.warmup_ticks) c += (r[5] / tol.position_mm) ** 2 + (r[6] / tol.speed_mm_s) ** 2 + (r[7] / tol.control_mm_s2) ** 2
       }
       a.cum[k + 1] = a.cum[k] + c
     }
+    a.events = Array.from({ length: meta.groups }, (_, g) => buildEvents(a, g))
+    a.eventTimes = a.events.map((list) => Float64Array.from(list, (e) => e[0]))
   }
-  return { meta, arms, zones, maxQueue }
+  return { meta, arms, zones, maxQueue, maxAge, airtime, count: records.length }
 }
 
-function lastAtMost(sorted, value) { // index of the last element <= value, or -1
-  let lo = 0, hi = sorted.length - 1, found = -1
-  while (lo <= hi) { const mid = (lo + hi) >> 1; if (sorted[mid] <= value) { found = mid; lo = mid + 1 } else hi = mid - 1 }
-  return found
+function buildEvents(a, g) { // what one leader-follower pair did, in time order, from the records alone
+  const L = 'L' + (g + 1), F = 'F' + (g + 1), out = []
+  for (const f of a.frames[g]) {
+    const [, , , k, sample, , bin, , , , , , , , failed, published, delivered] = f
+    out.push([sample, L, `Sample frame ${k}, bin ${bin}`])
+    for (const [at, path] of published) out.push([at, L, `Result ready, frame ${k}, ${path} path`])
+    for (const path of failed) out.push([sample, L, `Path ${path} failed, frame ${k}`])
+    if (delivered != null) out.push([delivered, F, `Frame ${k} received, ${fmt(delivered - sample)} ms after sampling`])
+  }
+  for (const r of a.air) {
+    const [, , id, type, src, rcv, reg, start, end, del, bytes, symbol, , frame] = r
+    const dst = rcv[0]
+    if (src === `leader${g}` && type === 'request') { out.push([reg, L, `Request queued, ${txn(id)}`]); out.push([start, L, `Request on air, ${txn(id)}`]) }
+    else if (dst === `leader${g}` && type === 'grant') out.push([del, L, `Grant received, ${txn(id)}`])
+    else if (src === `leader${g}` && type === 'data') out.push([start, L, `Data on air, frame ${frame}, ${bytes} B, ends ${fmt(end)} ms`])
+    else if (dst === `leader${g}` && type === 'ack') out.push([del, L, `Ack received, ${txn(id)}`])
+    else if (dst === `leader${g}` && type === 'feedback') {
+      out.push([reg, 'AP', `Feedback for ${L} queued`])
+      out.push([del, L, `Feedback received, symbol ${symbol}, ${fmt(del - reg)} ms after queuing`])
+    }
+  }
+  for (const r of a.ticks[g]) {
+    const [, , , k, t, ep, , , , latest] = r
+    out.push([t, F, latest == null ? `Control tick ${k}, no sample fused yet` : `Control tick ${k}, sample age ${fmt(t - latest, 1)} ms, e_p ${signed(ep, 3)} mm`])
+  }
+  return out.sort((p, q) => p[0] - q[0])
 }
 
-function kin(segments, t) { // position mm, speed mm/s, acceleration mm/s² of a recorded vehicle at t µs
-  let lo = 0, hi = segments.length - 1
-  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (segments[mid][0] <= t) lo = mid; else hi = mid - 1 }
-  const s = segments[lo], dt = (t - s[0]) / 1e6
-  return [s[1] + s[2] * dt + 0.5 * s[3] * dt * dt, s[2] + s[3] * dt, s[3]]
+const sampleOffset = (g) => (2 * g + 1) * M.meta.period_us / (2 * M.meta.groups) | 0
+function frameAt(arm, g, t) { // the latest sensing frame sampled at or before t
+  const k = Math.floor((t - sampleOffset(g)) / M.meta.period_us)
+  return k >= 0 ? M.arms[arm].frames[g][Math.min(k, M.meta.ticks - 1)] : null
+}
+const tickAt = (arm, g, t) => M.arms[arm].ticks[g][clamp(Math.floor(t / M.meta.period_us), 0, M.meta.ticks - 1)]
+function backlog(a, t) { // unfinished work on the channel at t: time until it drains without new arrivals
+  const last = lastAtMost(a.reg, t)
+  return last >= 0 ? Math.max(0, a.end[last] - t) : 0
+}
+function runningJ(arm, t) {
+  const k = clamp(Math.floor(t / M.meta.period_us) + 1, 0, M.meta.ticks), n = Math.max(0, k - M.meta.warmup_ticks) * M.meta.groups
+  return n ? M.arms[arm].cum[k] / n : null
 }
 
 // ---------- boot --------------------------------------------------------------------------------
-let M // model
+let M
 const start = (saved) => {
   for (const key of Object.keys(state)) if (saved && typeof saved[key] === typeof state[key]) state[key] = saved[key]
-  init().catch((error) => { loadText.textContent = '：载入失败，' + error.message; console.error(error) })
+  init().catch((error) => { loadText.textContent = 'Loading failed: ' + error.message; console.error(error) })
 }
 window.claude?.hot?.snapshot?.(() => ({ ...state }))
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {})
 
 async function init() {
-  loadText.textContent = '：读取回合记录'
+  loadText.textContent = 'Reading episode records'
   M = buildModel(await fetchRecords('data/bursty-e0.json'))
-  loadText.textContent = '：搭建场景'
+  loadText.textContent = 'Building the scene'
   await new Promise((resolve) => setTimeout(resolve, 0))
   buildScene()
   bindUI()
   $('loading').remove()
-  if (new URLSearchParams(location.search).has('debug')) window.showcase = { state, step: (ms = 16) => { prev -= ms; step(performance.now()) } }
+  if (new URLSearchParams(location.search).has('debug')) window.showcase = { state, step: (ms = 16) => { prevNow -= ms; step(performance.now()) },
+    look: (p, t) => { setView('iso'); persp.position.set(...p); controls.target.set(...t); controls.update(); dirty = true } }
   requestAnimationFrame(frame)
 }
 
 // ---------- scene -------------------------------------------------------------------------------
-let renderer, labels, scene, camera, controls, hemi, sun, env
-const look = {} // materials and objects the theme changes
-const vehicles = [], ghosts = [], antennas = {}
-let ap, apRing, queueMesh, heads, trail, bursts, pulses, qScale, railEnd
+let renderer, labels, scene, persp, ortho, camera, controls
+const mats = {}, vehicles = [], ghosts = [], themed = []
+let grid, ruler, lanes, links, markers, apMat, followAt = new THREE.Vector3()
 
 function canvasTexture(w, h, paint, srgb = true) {
   const c = document.createElement('canvas'); c.width = w; c.height = h
@@ -147,643 +215,439 @@ function canvasTexture(w, h, paint, srgb = true) {
   t.anisotropy = renderer.capabilities.getMaxAnisotropy()
   return t
 }
-const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.6, metalness: 0, ...o })
-const rbox = (w, h, d, r) => THREE.RoundedBoxGeometry ? new THREE.RoundedBoxGeometry(w, h, d, 3, r) : new THREE.BoxGeometry(w, h, d)
-function mesh(geometry, material, x, y, z, parent, shadow = true) {
-  const m = new THREE.Mesh(geometry, material)
-  m.position.set(x, y, z); m.castShadow = shadow; m.receiveShadow = true
-  parent.add(m); return m
+const mat = (key) => (mats[key] ??= new THREE.MeshStandardMaterial({ color: P[key], envMapIntensity: 0.55, ...FINISH[key] }))
+const lineMat = (key) => (mats['line-' + key] ??= new THREE.LineBasicMaterial({ color: P[key] }))
+function add(geometry, material, x, y, z, parent = scene) {
+  const m = new THREE.Mesh(geometry, material); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; parent.add(m); return m
 }
-function tag(text, cls = '') {
-  const div = document.createElement('div'); div.className = 'tag ' + cls; div.textContent = text
-  return new THREE.CSS2DObject(div)
+const part = (geometry, key, x, y, z, parent) => add(geometry, typeof key === 'string' ? mat(key) : key, x, y, z, parent)
+const box = (w, h, d) => new THREE.BoxGeometry(w, h, d)
+const cyl = (r0, r1, h, n = 20) => new THREE.CylinderGeometry(r0, r1, h, n)
+const fixed = (color, roughness = 0.5) => new THREE.MeshStandardMaterial({ color, roughness, envMapIntensity: 0.55 })
+function segments(list, material, parent = scene) {
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(list, 3))
+  const s = new THREE.LineSegments(g, material); parent.add(s); return s
+}
+function label(text, x, y, z, parent = scene, cls = 'lbl') {
+  const div = document.createElement('div'); div.className = cls; div.textContent = text
+  const o = new THREE.CSS2DObject(div); o.position.set(x, y, z); parent.add(o); return o
 }
 
 function buildScene() {
-  renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
-  renderer.setPixelRatio(Math.min(devicePixelRatio, small ? 1.25 : 2))
-  renderer.setSize(innerWidth, innerHeight)
+  P = THEMES[isDark() ? 'dark' : 'light']
+  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
   renderer.outputEncoding = THREE.sRGBEncoding
-  renderer.toneMapping = THREE.ACESFilmicToneMapping
+  renderer.setClearColor(0x000000, 0)
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFSoftShadowMap
   $('stage').append(renderer.domElement)
   labels = new THREE.CSS2DRenderer()
-  labels.setSize(innerWidth, innerHeight)
-  Object.assign(labels.domElement.style, { position: 'absolute', inset: '0', pointerEvents: 'none' })
+  labels.domElement.style.cssText = 'position:absolute;inset:0;pointer-events:none'
   $('stage').append(labels.domElement)
-
   scene = new THREE.Scene()
-  camera = new THREE.PerspectiveCamera(small ? 50 : 40, innerWidth / innerHeight, 0.05, 220)
-  camera.position.set(-9.5, 7.2, 10.5)
-  controls = new THREE.OrbitControls(camera, renderer.domElement)
-  controls.target.set(0.2, 0.8, 0)
-  controls.enableDamping = true
-  controls.maxPolarAngle = Math.PI * 0.49
-  controls.minDistance = 0.8; controls.maxDistance = 40
-  controls.addEventListener('start', () => setShot('free'))
-
-  env = environmentMap()
-  scene.environment = env
-  hemi = new THREE.HemisphereLight(0xffffff, 0xffffff, 1)
-  sun = new THREE.DirectionalLight(0xffffff, 1)
-  sun.position.set(-7, 12, 6)
-  sun.castShadow = true
-  sun.shadow.mapSize.set(small ? 1024 : 2048, small ? 1024 : 2048)
-  Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 9, bottom: -9, near: 1, far: 40 })
-  sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02
-  scene.add(hemi, sun)
-
-  buildHall()
-  buildAisles()
-  buildRacks()
-  buildStations()
-  buildAssembly()
-  for (let g = 0; g < M.meta.groups; g++) {
-    vehicles.push(makeAGV(g, true), makeAGV(g, false))
-    ghosts.push(makeGhost())
-  }
-  buildRadio()
-  applyLook()
-  scene.updateMatrixWorld()
-  const dock = $('dock')
-  const dockObserver = new ResizeObserver(() => { document.documentElement.style.setProperty('--dock', dock.offsetHeight + 'px'); frameFreeArea() })
-  dockObserver.observe(dock)
+  persp = new THREE.PerspectiveCamera(35, 1, 0.05, 200)
+  ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, -100, 200)
+  camera = persp
+  controls = new THREE.OrbitControls(persp, renderer.domElement)
+  controls.screenSpacePanning = true
+  controls.addEventListener('change', () => { dirty = true })
+  scene.environment = neutralRoom()
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x8d949b, 0.55))
+  const key = new THREE.DirectionalLight(0xffffff, 0.95); key.position.set(-5, 10, 6)
+  key.castShadow = true
+  key.shadow.mapSize.set(2048, 2048)
+  Object.assign(key.shadow.camera, { left: -10, right: 10, top: 7, bottom: -7, near: 1, far: 30 })
+  key.shadow.bias = -0.0004; key.shadow.normalBias = 0.015
+  scene.add(key)
+  buildFloor()
+  buildLanes()
+  buildNodes()
+  buildStation()
+  for (let g = 0; g < M.meta.groups; g++) { vehicles.push(makeVehicle(g, true), makeVehicle(g, false)); ghosts.push(makeGhost(g)) }
+  buildLinks()
+  applyTheme()
   const media = matchMedia('(prefers-color-scheme: dark)')
-  media.addEventListener('change', applyLook)
-  new MutationObserver(applyLook).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
-  addEventListener('resize', () => {
-    renderer.setSize(innerWidth, innerHeight); labels.setSize(innerWidth, innerHeight)
-    camera.aspect = innerWidth / innerHeight; frameFreeArea()
-  })
+  media.addEventListener('change', applyTheme)
+  new MutationObserver(applyTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+  const viewObserver = new ResizeObserver(resize)
+  viewObserver.observe($('view'))
+  resize()
+  setView(state.view)
 }
 
-function frameFreeArea() { // centre the view on the part of the screen the panels leave open
-  const W = innerWidth, H = innerHeight
-  const cam = $('cam').getBoundingClientRect(), dock = $('dock').getBoundingClientRect()
-  const right = cam.width && cam.top < H / 2 ? cam.left - 8 : W
-  const bottom = dock.top - 8
-  camera.setViewOffset(W, H, clamp(W / 2 - right / 2, 0, W * 0.2), clamp(H / 2 - bottom / 2, 0, H * 0.2), W, H)
-  camera.updateProjectionMatrix()
-}
-
-function environmentMap() { // a soft room with bright skylights, for reflections only
-  const room = new THREE.Scene()
-  room.add(new THREE.Mesh(new THREE.BoxGeometry(40, 16, 40), new THREE.MeshBasicMaterial({ color: 0x6f747a, side: THREE.BackSide })))
-  const panel = (w, h, x, y, z, rx, ry, k) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.97, 0.92).multiplyScalar(k), side: THREE.DoubleSide }))
-    m.position.set(x, y, z); m.rotation.set(rx, ry, 0); room.add(m)
+function neutralRoom() { // a grey room with soft overhead panels: even reflections for metal and plastic parts
+  const room = new THREE.Scene(), pm = new THREE.PMREMGenerator(renderer)
+  room.add(new THREE.Mesh(new THREE.BoxGeometry(30, 12, 30), new THREE.MeshBasicMaterial({ color: 0x6f757b, side: THREE.BackSide })))
+  for (const [w, h, x, y, z, k] of [[16, 4, 0, 5.8, 0, 2.6], [6, 3, -14, 3, 0, 1.3], [6, 3, 12, 3, 9, 1.0]]) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(k, k, k), side: THREE.DoubleSide }))
+    m.position.set(x, y, z); m.lookAt(0, 0, 0); room.add(m)
   }
-  for (const x of [-12, -4, 4, 12]) panel(3, 30, x, 7.8, 0, Math.PI / 2, 0, 5)
-  panel(30, 5, 0, 3, -19.5, 0, 0, 2.2)
-  panel(6, 4, 19.5, 4, 0, 0, -Math.PI / 2, 1.6)
-  const pm = new THREE.PMREMGenerator(renderer)
-  const texture = pm.fromScene(room, 0.04).texture
+  const texture = pm.fromScene(room, 0.03).texture
   pm.dispose()
   return texture
 }
 
-function buildHall() {
-  const concrete = canvasTexture(1024, 1024, (x, w, h) => {
-    x.fillStyle = '#ffffff'; x.fillRect(0, 0, w, h)
-    const r = rng(7)
-    for (let i = 0; i < 26000; i++) { const g = 200 + r() * 55 | 0; x.fillStyle = `rgba(${g},${g},${g},${0.25 + r() * 0.35})`; x.fillRect(r() * w, r() * h, 1 + r() * 2.2, 1 + r() * 2.2) }
-    for (let i = 0; i < 40; i++) { const g = 215 + r() * 40 | 0; x.fillStyle = `rgba(${g},${g - 4},${g - 8},0.18)`; x.beginPath(); x.ellipse(r() * w, r() * h, 40 + r() * 160, 30 + r() * 120, r() * 3, 0, 7); x.fill() }
-    x.strokeStyle = 'rgba(120,120,120,0.35)'; x.lineWidth = 2 // saw-cut joints every 4 m of floor
-    for (const p of [0, w / 2]) { x.beginPath(); x.moveTo(p, 0); x.lineTo(p, h); x.moveTo(0, p); x.lineTo(w, p); x.stroke() }
-  })
-  concrete.wrapS = concrete.wrapT = THREE.RepeatWrapping
-  concrete.repeat.set(5, 3.5)
-  look.floor = std(0xcfc9bd, { map: concrete, roughness: 0.42, envMapIntensity: 0.55 })
-  const floor = mesh(new THREE.PlaneGeometry(40, 28), look.floor, 0.5, 0, 0, scene, false)
-  floor.rotation.x = -Math.PI / 2
-  // slab edge, so the hall reads as a cut-away model
-  look.slab = std(0x8f8a82, { roughness: 0.9 })
-  mesh(new THREE.BoxGeometry(40, 0.6, 28), look.slab, 0.5, -0.301, 0, scene, false)
-
-  look.wall = std(0xe8e4dc, { roughness: 0.85 })
-  const steel = std(0x5d646c, { roughness: 0.45, metalness: 0.6 })
-  mesh(new THREE.BoxGeometry(16.4, 6.6, 0.2), look.wall, -0.6, 3.3, -5.0, scene)
-  mesh(new THREE.BoxGeometry(0.2, 6.6, 9.9), look.wall, 7.6, 3.3, -0.15, scene)
-  look.glass = new THREE.MeshStandardMaterial({ color: 0xd9e6f2, emissive: 0xffffff, emissiveIntensity: 0.6, roughness: 0.15 })
-  for (let i = 0; i < 5; i++) mesh(new THREE.BoxGeometry(2.2, 1.2, 0.05), look.glass, -6.9 + i * 2.75 + 1.37, 4.9, -4.87, scene, false)
-  for (let i = 0; i < 6; i++) mesh(new THREE.BoxGeometry(0.22, 6.6, 0.22), steel, -6.9 + i * 2.75, 3.3, -4.8, scene)
-  for (let i = 0; i < 6; i++) { // roof trusses spanning the hall
-    const x = -6.9 + i * 2.75
-    mesh(new THREE.BoxGeometry(0.12, 0.18, 9.6), steel, x, 6.45, -0.2, scene, false)
-    mesh(new THREE.BoxGeometry(0.05, 0.05, 9.6), steel, x, 6.05, -0.2, scene, false)
-  }
-  mesh(new THREE.BoxGeometry(14.6, 0.1, 0.1), steel, 0, 6.35, 0, scene, false)
+function resize() {
+  const w = $('view').clientWidth, h = $('view').clientHeight
+  if (!w || !h) return
+  renderer.setSize(w, h); labels.setSize(w, h)
+  persp.aspect = w / h; persp.updateProjectionMatrix()
+  fitOrtho()
+  dirty = true
+}
+function fitOrtho() { // the whole floor plan, or the side elevation, fits the viewport at zoom 1
+  const w = $('view').clientWidth, h = $('view').clientHeight, aspect = w / h
+  const [width, height] = state.view === 'side' ? [4.8, 1.5] : [14.6, 8.4]
+  const half = Math.max(height / 2, width / 2 / aspect)
+  Object.assign(ortho, { left: -half * aspect, right: half * aspect, top: half, bottom: -half })
+  ortho.updateProjectionMatrix()
 }
 
-function buildAisles() {
-  const stripes = canvasTexture(64, 4, (x) => { x.fillStyle = '#ecebe6'; x.fillRect(0, 0, 64, 4); x.fillStyle = '#25272a'; x.fillRect(0, 0, 32, 4) })
+function buildFloor() {
+  add(new THREE.PlaneGeometry(16.4, 9.8), mat('floor'), -0.6, 0, 0).rotation.x = -Math.PI / 2
+  const minor = [], major = []
+  for (let i = -16; i <= 14; i++) { const x = i / 2; (i % 2 ? minor : major).push(x, 0.001, -4.5, x, 0.001, 4.5) }
+  for (let i = -9; i <= 9; i++) { const z = i / 2; (i % 2 ? minor : major).push(-8, 0.001, z, 7, 0.001, z) }
+  grid = new THREE.Group(); scene.add(grid)
+  segments(minor, lineMat('minor'), grid); segments(major, lineMat('major'), grid)
+  // track ruler along the front edge: a tick every 0.1 m of track position s, a number every metre
+  ruler = new THREE.Group(); scene.add(ruler)
+  const z = 2.45, ticks = []
+  for (let k = Math.ceil((X0 + MM0 / 1000) * 10); k <= Math.floor((X1 + MM0 / 1000) * 10); k++) {
+    const x = k / 10 - MM0 / 1000, len = k % 10 === 0 ? 0.16 : k % 5 === 0 ? 0.1 : 0.05
+    ticks.push(x, 0.002, z, x, 0.002, z + len)
+    if (k % 10 === 0) label(String(k / 10), x, 0.002, z + 0.3, ruler, 'lbl dim')
+  }
+  ticks.push(X0, 0.002, z, X1, 0.002, z)
+  segments(ticks, lineMat('lane'), ruler)
+  label('track position s [m]', X1 + 0.9, 0.002, z + 0.3, ruler, 'lbl dim')
+}
+
+function buildLanes() {
+  lanes = { zones: [], stripes: null }
   const length = X1 - X0, mid = (X0 + X1) / 2
-  stripes.wrapS = THREE.RepeatWrapping
-  stripes.repeat.set(length / 0.032, 1) // 32 mm period: what the leader's camera reads
-  const stripeMat = std(0xffffff, { map: stripes, roughness: 0.55 })
-  const paint = std(0xf4f3ef, { roughness: 0.5 })
-  look.zoneMats = []
+  mats.stripe = new THREE.MeshLambertMaterial()
   for (let g = 0; g < M.meta.groups; g++) {
     const z = LANE_Z[g]
-    const band = mesh(new THREE.PlaneGeometry(length, 0.24), stripeMat, mid, 0.002, z, scene, false)
-    band.rotation.x = -Math.PI / 2
-    for (const side of [-0.6, 0.6]) { const line = mesh(new THREE.PlaneGeometry(length, 0.05), paint, mid, 0.002, z + side, scene, false); line.rotation.x = -Math.PI / 2 }
-    const number = canvasTexture(256, 256, (x) => { x.fillStyle = '#f4f3ef'; x.font = '600 200px Barlow, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(String(g + 1), 128, 136) })
-    const mark = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.7), new THREE.MeshStandardMaterial({ map: number, transparent: true, roughness: 0.5 }))
-    mark.rotation.set(-Math.PI / 2, 0, -Math.PI / 2); mark.position.set(X0 + 0.6, 0.003, z); scene.add(mark)
-    const zoneMat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false })
-    look.zoneMats.push(zoneMat)
-    const pool = new THREE.Mesh(new THREE.PlaneGeometry(length, 1.5), zoneMat)
-    pool.rotation.x = -Math.PI / 2; pool.position.set(mid, 0.004, z); pool.renderOrder = 1; scene.add(pool)
-    for (const [i, zone] of M.zones[g].entries()) { // a lamp above every bright zone, as the scenario lights it
-      const next = M.zones[g][i + 1]?.start_mm ?? zone.start_mm + 800
-      const x = ((zone.start_mm + next) / 2 - MM0) / 1000
-      if (zone.light === 'bright' && x > X0 + 0.3 && x < X1 - 0.3) lamp(x, z)
-    }
+    const zone = add(new THREE.PlaneGeometry(length, 1.2), new THREE.MeshLambertMaterial(), mid, 0.002, z)
+    zone.rotation.x = -Math.PI / 2; lanes.zones.push(zone)
+    add(new THREE.PlaneGeometry(length, 0.2), mats.stripe, mid, 0.003, z).rotation.x = -Math.PI / 2
+    segments([X0, 0.004, z - 0.6, X1, 0.004, z - 0.6, X0, 0.004, z + 0.6, X1, 0.004, z + 0.6], lineMat('lane'))
+    label(`G${g + 1}`, X0 - 0.3, 0.002, z, scene, 'lbl dim')
   }
 }
 
-function zoneTexture(g, night) { // the scenario's light zones painted as pools of light and shade
-  return canvasTexture(1024, 32, (x, w, h) => {
-    const toPx = (mm) => ((mm - MM0) / 1000 - X0) / (X1 - X0) * w
-    const tone = night
-      ? { dark: 'rgba(0,0,0,0.55)', dim: 'rgba(0,0,0,0.3)', normal: 'rgba(255,226,180,0.10)', bright: 'rgba(255,226,180,0.32)' }
-      : { dark: 'rgba(20,18,16,0.46)', dim: 'rgba(20,18,16,0.22)', normal: 'rgba(255,255,255,0)', bright: 'rgba(255,248,232,0.2)' }
-    const grad = x.createLinearGradient(0, 0, w, 0)
-    const zones = M.zones[g]
-    zones.forEach((zone, i) => {
-      const a = clamp(toPx(zone.start_mm) / w, 0, 1), b = clamp(toPx(zones[i + 1]?.start_mm ?? 1e5) / w, 0, 1)
-      if (b <= 0 || a >= 1) return
-      grad.addColorStop(clamp(a + 0.004, 0, 1), tone[zone.light]); grad.addColorStop(clamp(b - 0.004, 0, 1), tone[zone.light])
+function paintLanes() { // theme-dependent textures: light class per zone, hatch for high noise, the 32 mm stripes
+  const length = X1 - X0
+  lanes.zones.forEach((zone, g) => {
+    zone.material.map?.dispose()
+    zone.material.map = canvasTexture(2048, Math.round(2048 * 1.2 / length), (x, w, h) => { // square texels on the floor
+      const px = (mm) => ((mm - MM0) / 1000 - X0) / length * w
+      x.fillStyle = P.zones.normal; x.fillRect(0, 0, w, h)
+      M.zones[g].forEach((z, i) => {
+        const a = clamp(px(z.start_mm), 0, w), b = clamp(px(M.zones[g][i + 1]?.start_mm ?? 1e9), 0, w)
+        if (b <= a) return
+        x.fillStyle = P.zones[z.light]; x.fillRect(a, 0, b - a, h)
+        if (z.noise === 'noisy') {
+          x.save(); x.beginPath(); x.rect(a, 0, b - a, h); x.clip()
+          x.strokeStyle = P.hatch; x.lineWidth = 2; x.beginPath()
+          for (let s = a - h; s < b; s += 18) { x.moveTo(s, h); x.lineTo(s + h, 0) }
+          x.stroke(); x.restore()
+        }
+        x.fillStyle = P.lane; x.fillRect(a, 0, 2, h)
+      })
     })
-    x.fillStyle = grad; x.fillRect(0, 0, w, h)
-    x.globalCompositeOperation = 'destination-in'
-    const edge = x.createLinearGradient(0, 0, 0, h)
-    edge.addColorStop(0, 'rgba(0,0,0,0)'); edge.addColorStop(0.3, 'rgba(0,0,0,1)'); edge.addColorStop(0.7, 'rgba(0,0,0,1)'); edge.addColorStop(1, 'rgba(0,0,0,0)')
-    x.fillStyle = edge; x.fillRect(0, 0, w, h)
+    zone.material.needsUpdate = true
   })
+  mats.stripe.map?.dispose()
+  mats.stripe.map = canvasTexture(64, 4, (x) => { x.fillStyle = P.stripe[1]; x.fillRect(0, 0, 64, 4); x.fillStyle = P.stripe[0]; x.fillRect(0, 0, 32, 4) })
+  mats.stripe.map.wrapS = THREE.RepeatWrapping
+  mats.stripe.map.repeat.set(length / 0.032, 1)
+  mats.stripe.needsUpdate = true
 }
 
-look.lamps = []; look.cones = []
-function lamp(x, z) {
-  const housing = std(0x3a3f45, { roughness: 0.5, metalness: 0.4 })
-  mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.1, 6), housing, x, 5.8, z, scene, false)
-  mesh(new THREE.CylinderGeometry(0.16, 0.3, 0.22, 20, 1, true), housing, x, 5.15, z, scene, false)
-  const bulb = new THREE.MeshStandardMaterial({ color: 0xfff1d6, emissive: 0xffe2b0, emissiveIntensity: 1 })
-  look.lamps.push(bulb)
-  mesh(new THREE.CircleGeometry(0.28, 20), bulb, x, 5.04, z, scene, false).rotation.x = Math.PI / 2
-  const beam = canvasTexture(4, 128, (c, w, h) => { const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(255,230,190,0)'); g.addColorStop(1, 'rgba(255,230,190,1)'); c.fillStyle = g; c.fillRect(0, 0, w, h) })
-  const cone = new THREE.MeshBasicMaterial({ map: beam, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, opacity: 0.1 })
-  look.cones.push(cone)
-  const m = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.95, 5.0, 28, 1, true), cone)
-  m.position.set(x, 5.04 - 2.5, z); scene.add(m)
-}
-
-function buildRacks() {
-  const r = rng(11)
-  const steel = std(0x8d949b, { roughness: 0.4, metalness: 0.55 })
-  const beam = std(0x40464d, { roughness: 0.5, metalness: 0.3 })
-  const kraft = std(0xc69c6d, { roughness: 0.85 })
-  const posts = [], shelves = [], boxes = []
-  const unit = (x0, z, length, depth, levels, height) => {
-    for (const dx of [-length / 2, length / 2]) for (const dz of [-depth / 2, depth / 2]) posts.push([x0 + dx, height / 2, z + dz, 0.045, height, 0.045])
-    for (const y of levels) {
-      shelves.push([x0, y, z, length, 0.035, depth])
-      let x = x0 - length / 2 + 0.06
-      while (x < x0 + length / 2 - 0.2) {
-        const w = 0.18 + r() * 0.34, h = 0.14 + r() * 0.24, d = depth * (0.55 + r() * 0.35)
-        if (x + w > x0 + length / 2 - 0.04) break
-        if (r() > 0.15) boxes.push([x + w / 2, y + 0.018 + h / 2, z + (r() - 0.5) * 0.06, w, h, d])
-        x += w + 0.03 + r() * 0.08
-      }
-    }
+function buildNodes() {
+  // access point and arbiter: floor stand, mast, bracket, enclosure with two dipoles and a channel-state lamp
+  const [ax, ay, az] = NODES.arbiter, top = ay - 0.22
+  part(cyl(0.17, 0.19, 0.025, 32), 'chassis', ax, 0.0125, az)
+  part(cyl(0.028, 0.028, top - 0.05, 16), 'node', ax, (top - 0.05) / 2 + 0.025, az)
+  part(box(0.07, 0.12, 0.09), 'chassis', ax, top - 0.04, az + 0.02)
+  part(box(0.32, 0.07, 0.24), 'device', ax, top + 0.035, az + 0.05)
+  part(box(0.3, 0.004, 0.22), 'panel', ax, top + 0.072, az + 0.05)
+  for (const s of [-1, 1]) {
+    part(cyl(0.012, 0.012, 0.02, 10), 'chassis', ax + s * 0.11, top + 0.08, az + 0.05)
+    const dipole = part(cyl(0.0075, 0.0075, 0.17, 8), 'rubber', ax + s * 0.12, top + 0.17, az + 0.05)
+    dipole.rotation.z = -s * 0.12
   }
-  for (let x = -5.6; x < 4.6; x += 2.75) unit(x, -4.15, 2.6, 0.95, [0.12, 1.12, 2.12], 2.9)
-  for (let x = -5.9; x < -2.5; x += 1.75) unit(x, 3.15, 1.55, 0.5, [0.1, 0.52, 0.95], 1.12)
-  const rails = []
-  for (const z of [-0.85, 0.85]) { // low guard rails between the lanes keep every vehicle in view
-    for (let x = X0 + 0.4; x <= X1 - 0.2; x += 1.2) rails.push([x, 0.2, z, 0.05, 0.4, 0.05])
-    rails.push([(X0 + X1) / 2 + 0.1, 0.39, z, X1 - X0 - 0.6, 0.035, 0.035])
+  apMat = new THREE.MeshBasicMaterial({ color: P.node, toneMapped: false })
+  add(box(0.12, 0.014, 0.004), apMat, ax, top + 0.035, az + 0.172).castShadow = false
+  label('AP / arbiter', ax, ay + 0.3, az)
+  // background stations: wireless terminals on posts, screen towards the lanes
+  for (let i = 0; i < 4; i++) {
+    const [x, y, z] = NODES['bg' + i], toward = z < 0 ? 1 : -1, head = y - 0.25
+    part(cyl(0.13, 0.15, 0.02, 24), 'chassis', x, 0.01, z)
+    part(cyl(0.026, 0.026, head - 0.1, 12), 'node', x, (head - 0.1) / 2 + 0.02, z)
+    const unit = new THREE.Group(); unit.position.set(x, head, z); unit.rotation.x = toward * 0.26; scene.add(unit)
+    part(box(0.3, 0.22, 0.07), 'device', 0, 0, 0, unit)
+    part(box(0.24, 0.15, 0.004), 'lens', 0, 0.01, toward * 0.0365, unit)
+    part(box(0.07, 0.03, 0.03), 'chassis', 0.1, 0.125, 0, unit)
+    part(cyl(0.005, 0.005, 0.14, 6), 'rubber', 0.1, 0.2, 0, unit)
+    label('BG' + (i + 1), x, y + 0.25, z)
   }
-  const pallets = [], loads = []
-  for (const [x, z] of [[1.6, 3.2], [2.8, 3.25], [-6.0, -2.75], [4.3, 3.35]]) {
-    pallets.push([x, 0.07, z, 1.0, 0.14, 0.8])
-    for (let i = 0; i < 4; i++) loads.push([x - 0.25 + (i % 2) * 0.5, 0.14 + 0.16 + Math.floor(i / 2) * 0.32, z, 0.46, 0.3, 0.7])
+  // sink: a 19-inch rack cabinet with equipment units, vents and a roof antenna
+  const [sx, sy, sz] = NODES.sink, height = sy - 0.2
+  part(box(0.6, height, 0.62), 'chassis', sx, height / 2, sz)
+  for (let u = 0; u < 9; u++) part(box(0.5, 0.075, 0.012), u % 3 ? 'device' : 'panel', sx, 0.2 + u * 0.13, sz + 0.312)
+  for (let v = 0; v < 6; v++) part(box(0.42, 0.008, 0.006), 'rubber', sx, height - 0.08 - v * 0.022, sz + 0.312)
+  part(cyl(0.014, 0.016, 0.03, 10), 'chassis', sx, height + 0.015, sz)
+  part(cyl(0.005, 0.005, 0.16, 6), 'rubber', sx, height + 0.11, sz)
+  label('Sink', sx, sy + 0.3, sz)
+}
+
+function buildStation() { // the assembly station the lanes lead to, with a docking slot per lane
+  const x = X1 + 0.55, depth = 0.8
+  part(box(depth, 0.7, 5.2), 'device', x, 0.35, 0)
+  part(box(depth + 0.02, 0.04, 5.22), 'metal', x, 0.72, 0)
+  for (const z of LANE_Z) {
+    part(box(0.03, 0.3, 0.56), 'rubber', x - depth / 2 - 0.016, 0.2, z)
+    for (const s of [-1, 1]) part(box(0.5, 0.03, 0.03), 'metal', x - depth / 2 - 0.25, 0.015, z + s * 0.3)
   }
-  const instanced = (list, material) => {
-    const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), material, list.length)
-    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3()
-    list.forEach((b, i) => im.setMatrixAt(i, m4.compose(p.set(b[0], b[1], b[2]), q, s.set(b[3], b[4], b[5]))))
-    im.castShadow = im.receiveShadow = true; scene.add(im); return im
+  label('Assembly station', x, 1.05, 0, scene, 'lbl dim')
+}
+
+function wheel(parent, x, y, z, r, width, drive) { // a wheel that rolls about its axle, the z axis
+  const w = new THREE.Group(); w.position.set(x, y, z); parent.add(w)
+  part(cyl(r, r, width, 28), 'rubber', 0, 0, 0, w).rotation.x = Math.PI / 2
+  if (drive) {
+    part(cyl(r * 0.62, r * 0.62, width + 0.003, 20), 'metal', 0, 0, 0, w).rotation.x = Math.PI / 2
+    part(box(r * 1.05, r * 0.16, width + 0.006), 'chassis', 0, 0, 0, w)
   }
-  instanced(posts, steel); instanced(shelves, beam); instanced(boxes, kraft)
-  instanced(rails, std(0xe0b21a, { roughness: 0.45 }))
-  instanced(pallets, std(0xa98257, { roughness: 0.9 })); instanced(loads, std(0xd8d4cb, { roughness: 0.35 }))
+  w.userData.r = r
+  return w
 }
 
-function terminal(x, z, name, height = 1.45) {
-  const body = std(0xdfe2e5, { roughness: 0.4 })
-  const dark = std(0x2b3035, { roughness: 0.5 })
-  mesh(new THREE.CylinderGeometry(0.05, 0.12, height - 0.25, 12), dark, x, (height - 0.25) / 2, z, scene)
-  mesh(rbox(0.42, 0.3, 0.12, 0.02), body, x, height - 0.1, z, scene)
-  const screen = new THREE.MeshStandardMaterial({ color: 0x0f1a24, emissive: 0x3d8bd6, emissiveIntensity: 0.6, roughness: 0.2 })
-  mesh(new THREE.PlaneGeometry(0.34, 0.2), screen, x, height - 0.09, z + (z < 0 ? 0.062 : -0.062), scene, false).rotation.y = z < 0 ? 0 : Math.PI
-  antenna(name, x, height + 0.05, z)
-  const t = tag(name.replace('bg', '背景站 ').replace(/\d$/, (d) => +d + 1), 'dim'); t.position.set(x, height + 0.42, z); scene.add(t)
-}
-
-function antenna(name, x, y, z, parent = scene) {
-  const rod = std(0x2b3035, { roughness: 0.5 })
-  mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.26, 8), rod, x, y + 0.13, z, parent, false)
-  const tip = new THREE.MeshBasicMaterial({ color: 0x9aa2ab, toneMapped: false })
-  const m = mesh(new THREE.SphereGeometry(0.03, 14, 10), tip, x, y + 0.28, z, parent, false)
-  antennas[name] = { mesh: m, material: tip, glow: 0, color: new THREE.Color(), world: new THREE.Vector3() }
-}
-
-function buildStations() {
-  terminal(-3.4, -2.75, 'bg0'); terminal(-3.4, 2.75, 'bg1'); terminal(3.4, -2.75, 'bg2'); terminal(3.4, 2.75, 'bg3')
-  const cab = std(0x23272c, { roughness: 0.35, metalness: 0.3 })
-  mesh(rbox(0.65, 2.1, 0.8, 0.03), cab, 6.9, 1.05, -3.55, scene)
-  const leds = new THREE.MeshBasicMaterial({ color: 0x00b894, toneMapped: false })
-  for (let i = 0; i < 8; i++) mesh(new THREE.BoxGeometry(0.4, 0.015, 0.01), leds, 6.9, 0.5 + i * 0.18, -3.14, scene, false)
-  antenna('sink', 6.9, 2.1, -3.55)
-  const t = tag('车间服务器', 'dim'); t.position.set(6.9, 2.75, -3.55); scene.add(t)
-
-  // access point and arbiter, hanging above the middle aisle
-  const white = std(0xf3f3f1, { roughness: 0.3, envMapIntensity: 0.8 })
-  ap = new THREE.Group(); ap.position.set(...AP_POS); scene.add(ap)
-  mesh(new THREE.CylinderGeometry(0.015, 0.015, 3.0, 8), std(0x2b3035), 0, 1.55, 0, ap, false)
-  mesh(new THREE.CylinderGeometry(0.34, 0.36, 0.09, 40), white, 0, 0, 0, ap)
-  apRing = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false })
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.35, 0.016, 10, 64), apRing)
-  ring.rotation.x = Math.PI / 2; ring.position.y = -0.05; ap.add(ring)
-  antennas.arbiter = { mesh: ring, material: apRing, glow: 0, color: new THREE.Color(), world: v3(AP_POS[0], AP_POS[1] - 0.05, 0) }
-  const t2 = tag('接入点 · 仲裁器'); t2.position.set(0, 0.42, 0); ap.add(t2)
-}
-
-function buildAssembly() {
-  const grey = std(0x40464d, { roughness: 0.45, metalness: 0.35 })
-  const white = std(0xeceae5, { roughness: 0.35 })
-  const AX = 6.0
-  mesh(rbox(1.6, 1.0, 6.2, 0.05), grey, AX, 0.5, 0, scene)
-  mesh(rbox(1.5, 0.18, 6.0, 0.04), white, AX, 1.09, 0, scene)
-  for (const z of LANE_Z) { // a docking bay at the end of every lane
-    mesh(new THREE.BoxGeometry(0.06, 0.5, 0.9), std(0x2b3035), AX - 0.82, 0.25, z, scene)
-    mesh(new THREE.BoxGeometry(0.02, 0.06, 0.9), std(0xf0b400, { roughness: 0.4 }), AX - 0.86, 0.52, z, scene, false)
-  }
-  const arm = new THREE.Group(); arm.position.set(AX, 1.18, 0); scene.add(arm)
-  const orange = std(0xe96b2c, { roughness: 0.35, metalness: 0.1 })
-  mesh(new THREE.CylinderGeometry(0.22, 0.26, 0.2, 28), grey, 0, 0.1, 0, arm)
-  const turret = new THREE.Group(); turret.position.y = 0.2; arm.add(turret)
-  mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.3, 24), orange, 0, 0.15, 0, turret)
-  const upper = new THREE.Group(); upper.position.y = 0.3; turret.add(upper)
-  mesh(rbox(0.16, 0.85, 0.16, 0.05), orange, 0, 0.42, 0, upper)
-  const fore = new THREE.Group(); fore.position.y = 0.85; upper.add(fore)
-  mesh(rbox(0.13, 0.7, 0.13, 0.04), orange, 0, 0.34, 0, fore)
-  mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.12, 16), grey, 0, 0.72, 0, fore)
-  look.robot = { turret, upper, fore }
-  const tower = new THREE.Group(); tower.position.set(AX - 0.5, 1.18, 2.8); scene.add(tower)
-  mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.5, 8), grey, 0, 0.25, 0, tower)
-  for (const [i, c] of [0x00b894, 0xf2a600, 0xd94141].entries()) mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.1, 16), new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: i ? 0.05 : 0.9 }), 0, 0.55 + i * 0.105, 0, tower, false)
-  const t = tag('装配工位', 'dim'); t.position.set(AX, 2.7, 0); scene.add(t)
-}
-
-const hazard = () => canvasTexture(128, 16, (x) => { x.fillStyle = '#16181b'; x.fillRect(0, 0, 128, 16); x.fillStyle = '#f0b400'; for (let i = -16; i < 128; i += 16) { x.beginPath(); x.moveTo(i, 16); x.lineTo(i + 8, 0); x.lineTo(i + 16, 0); x.lineTo(i + 8, 16); x.fill() } })
-let contact
-function makeAGV(g, leader) {
+const estop = [fixed('#d9b200', 0.5), fixed('#b3261e', 0.4)]
+function makeVehicle(g, leader) {
   const root = new THREE.Group(); root.position.z = LANE_Z[g]; scene.add(root)
-  contact ??= new THREE.MeshBasicMaterial({ map: canvasTexture(64, 64, (x) => { const r = x.createRadialGradient(32, 32, 4, 32, 32, 32); r.addColorStop(0, 'rgba(0,0,0,0.55)'); r.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = r; x.fillRect(0, 0, 64, 64) }, false), transparent: true, depthWrite: false })
-  const shade = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.7), contact)
-  shade.rotation.x = -Math.PI / 2; shade.position.y = 0.005; shade.renderOrder = 1; root.add(shade)
-  const susp = new THREE.Group(); root.add(susp)
-  const graphite = std(0x2c3136, { roughness: 0.5, metalness: 0.2 })
-  const shell = new THREE.MeshPhysicalMaterial({ color: leader ? 0xf4f4f1 : 0xe9ebee, roughness: 0.28, clearcoat: 0.8, clearcoatRoughness: 0.2 })
-  mesh(rbox(0.72, 0.14, 0.48, 0.04), graphite, 0, 0.13, 0, susp)
-  mesh(rbox(0.7, 0.06, 0.46, 0.025), shell, 0, 0.215, 0, susp)
-  const stripe = std(0xffffff, { map: hazard(), roughness: 0.5 })
-  for (const s of [-1, 1]) mesh(new THREE.BoxGeometry(0.025, 0.06, 0.44), stripe, s * 0.365, 0.11, 0, susp, false)
-  const led = new THREE.MeshBasicMaterial({ color: 0xdfe6ee, toneMapped: false })
-  for (const s of [-1, 1]) mesh(new THREE.BoxGeometry(0.56, 0.014, 0.006), led, 0, 0.16, s * 0.243, susp, false)
-  const lidar = mesh(new THREE.CylinderGeometry(0.045, 0.05, 0.05, 20), graphite, 0.25, 0.27, 0, susp)
-  mesh(new THREE.BoxGeometry(0.02, 0.012, 0.03), new THREE.MeshBasicMaterial({ color: 0x9fd0ff, toneMapped: false }), 0.045, 0, 0, lidar, false)
-  const name = (leader ? 'leader' : 'follower') + g
-  antenna(name, -0.27, 0.245, 0.17, susp)
-  const number = canvasTexture(128, 64, (x) => { x.fillStyle = '#2c3136'; x.font = '600 44px Barlow, sans-serif'; x.textBaseline = 'middle'; x.fillText(`${g + 1}${leader ? 'A' : 'B'}`, 10, 34) })
-  for (const s of [-1, 1]) { const p = mesh(new THREE.PlaneGeometry(0.16, 0.08), new THREE.MeshStandardMaterial({ map: number, transparent: true }), -0.12, 0.215, s * 0.2311, susp, false); p.rotation.y = s > 0 ? 0 : Math.PI }
-  const wheels = []
-  const tyre = std(0x16181b, { roughness: 0.8 }), hub = std(0xb5bbc1, { roughness: 0.3, metalness: 0.7 })
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    const w = new THREE.Group(); w.position.set(sx * 0.24, 0.065, sz * 0.215); root.add(w)
-    const t = mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.05, 24), tyre, 0, 0, 0, w); t.rotation.x = Math.PI / 2
-    const h = mesh(new THREE.BoxGeometry(0.075, 0.018, 0.052), hub, 0, 0, 0, w, false); h.rotation.z = 0.3
-    wheels.push(w)
+  const cx = -SETBACK - BODY / 2
+  const frame = new THREE.Group(); frame.position.x = cx; root.add(frame) // body frame, origin at the body centre on the floor
+  part(box(0.68, 0.06, 0.4), 'chassis', 0, 0.07, 0, frame)
+  for (const s of [-1, 1]) part(box(0.62, 0.05, 0.012), 'chassis', 0, 0.085, s * 0.226, frame)
+  const deck = box(BODY, 0.05, 0.48)
+  part(deck, 'body', 0, 0.135, 0, frame)
+  part(box(0.48, 0.004, 0.34), 'panel', -0.04, 0.162, 0, frame)
+  for (const s of [-1, 1]) part(box(0.026, 0.055, 0.46), 'rubber', s * (BODY / 2 + 0.008), 0.085, 0, frame)
+  for (const s of [-1, 1]) part(box(0.46, 0.008, 0.004), 'strip', 0, 0.12, s * 0.2405, frame)
+  // differential drive: two driven wheels at mid-length, four casters at the corners
+  const wheels = [wheel(frame, 0, 0.06, -0.205, 0.06, 0.034, true), wheel(frame, 0, 0.06, 0.205, 0.06, 0.034, true)]
+  for (const x of [-0.27, 0.27]) for (const z of [-0.16, 0.16]) {
+    part(box(0.03, 0.03, 0.022), 'metal', x, 0.05, z, frame)
+    wheels.push(wheel(frame, x + 0.012, 0.022, z, 0.022, 0.016, false))
   }
-  const v = { g, leader, root, susp, led, wheels, lidar, name, pitch: 0, pitchV: 0, sway: 0, swayV: 0 }
-  if (leader) {
-    mesh(new THREE.BoxGeometry(0.06, 0.05, 0.09), graphite, 0.38, 0.12, 0, susp)
-    const flashMat = new THREE.MeshBasicMaterial({ color: 0xcfe6ff, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false })
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.1, 4, 1, true), flashMat)
-    cone.rotation.y = Math.PI / 4; cone.position.set(0.4, 0.05, 0); susp.add(cone)
-    const foot = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.12), flashMat)
-    foot.rotation.x = -Math.PI / 2; foot.position.set(0.4, 0.004, 0); root.add(foot)
-    v.flash = flashMat
-  } else {
-    const cargo = new THREE.Group(); cargo.position.y = 0.245; susp.add(cargo)
-    const crate = std(0xc69c6d, { roughness: 0.85 }), bin = std(0x2f6fb0, { roughness: 0.55 })
-    mesh(rbox(0.38, 0.2, 0.32, 0.015), crate, -0.08, 0.1, 0, cargo)
-    mesh(rbox(0.26, 0.15, 0.24, 0.015), crate, -0.1, 0.275, 0.01, cargo)
-    mesh(rbox(0.2, 0.12, 0.3, 0.02), bin, 0.22, 0.06, 0, cargo)
-    v.cargo = cargo
+  // safety laser scanners on two opposite corners
+  for (const [x, z] of [[0.3, 0.18], [-0.3, -0.18]]) {
+    part(cyl(0.034, 0.034, 0.05), 'chassis', x, 0.185, z, frame)
+    part(cyl(0.0352, 0.0352, 0.016), 'lens', x, 0.19, z, frame)
   }
-  const label = tag(`${g + 1} 组${leader ? '引导车' : '跟随车'}`)
-  label.position.set(0, 0.78, 0); root.add(label)
-  v.label = label
+  part(cyl(0.022, 0.022, 0.012, 16), estop[0], -0.25, 0.166, 0.17, frame)
+  part(cyl(0.016, 0.018, 0.016, 16), estop[1], -0.25, 0.18, 0.17, frame)
+  part(cyl(0.012, 0.014, 0.02, 10), 'chassis', -0.26, 0.17, -0.17, frame)
+  part(cyl(0.004, 0.004, 0.26, 6), 'rubber', -0.26, 0.31, -0.17, frame)
+  const antenna = part(new THREE.SphereGeometry(0.009, 10, 8), 'rubber', -0.26, 0.44, -0.17, frame)
+  const outline = new THREE.LineSegments(new THREE.EdgesGeometry(deck), lineMat('select'))
+  outline.position.set(cx, 0.135, 0); outline.scale.setScalar(1.015); root.add(outline)
+  // reference point: the follower's gap and the leader's camera are measured here
+  segments([0, 0.003, -0.3, 0, 0.003, 0.3], lineMat('lane'), root)
+  const v = { g, leader, root, wheels, antenna, outline, name: (leader ? 'leader' : 'follower') + g }
+  if (!leader) { // a small load carrier on the deck
+    const klt = new THREE.Group(); klt.position.set(-0.02, 0.16, 0); frame.add(klt)
+    part(box(0.4, 0.15, 0.3), 'plastic', 0, 0.075, 0, klt)
+    part(box(0.41, 0.012, 0.31), 'plastic', 0, 0.15, 0, klt)
+    for (const s of [-1, 1]) for (const x of [-0.12, 0, 0.12]) part(box(0.012, 0.12, 0.008), 'plastic', x, 0.07, s * 0.152, klt)
+    for (const s of [-1, 1]) part(box(0.006, 0.025, 0.09), 'lens', s * 0.201, 0.115, 0, klt)
+  }
+  if (leader) { // downward camera on a bracket that reaches the reference point
+    part(box(SETBACK + 0.02, 0.02, 0.05), 'metal', -SETBACK / 2 + 0.01, 0.112, 0, root)
+    part(box(0.05, 0.04, 0.06), 'chassis', 0, 0.092, 0, root)
+    part(cyl(0.013, 0.013, 0.012, 16), 'lens', 0, 0.066, 0, root)
+    const fov = [-0.08, -0.06, 0.08, -0.06, 0.08, 0.06, -0.08, 0.06] // 160 × 120 mm field of view at 0.5 mm/px
+    const ring = []
+    for (let i = 0; i < 4; i++) ring.push(fov[2 * i], 0.004, fov[2 * i + 1], fov[(2 * i + 2) % 8], 0.004, fov[(2 * i + 3) % 8])
+    segments(ring, new THREE.LineBasicMaterial({ color: TYPES[0].color }), root)
+    v.exposure = add(new THREE.PlaneGeometry(0.16, 0.12), new THREE.MeshBasicMaterial({ color: TYPES[0].color, transparent: true, opacity: 0.45, depthWrite: false }), 0, 0.005, 0, root)
+    v.exposure.rotation.x = -Math.PI / 2; v.exposure.castShadow = v.exposure.receiveShadow = false
+  }
+  v.label = label(`${leader ? 'L' : 'F'}${g + 1}`, cx, 0.68, 0, root)
   return v
 }
 
-function makeGhost() { // where the follower believes its leader is, from the last fused measurement: an outline only
-  const g = new THREE.Group(); g.position.y = 0.15; scene.add(g)
-  const edges = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(0.76, 0.3, 0.52)), new THREE.LineBasicMaterial({ color: 0x257de0, transparent: true, opacity: 0.9, toneMapped: false }))
-  edges.renderOrder = 2; g.add(edges)
-  const label = tag('跟随车估计的引导车位置', 'dim'); label.position.set(0, 0.32, 0); g.add(label)
-  g.userData.label = label
-  return g
+function makeGhost(g) { // the follower's estimate of its leader at the last control tick, as a dashed outline
+  const root = new THREE.Group(); root.position.z = LANE_Z[g]; scene.add(root)
+  mats.ghost ??= new THREE.LineDashedMaterial({ color: P.ghost, dashSize: 0.04, gapSize: 0.03 })
+  const box = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(BODY, 0.15, 0.48)), mats.ghost)
+  box.computeLineDistances(); box.position.set(-SETBACK - BODY / 2, 0.15, 0); root.add(box)
+  const tick = segments([0, 0.006, -0.36, 0, 0.006, 0.36], mats.ghost, root); tick.computeLineDistances()
+  root.userData.label = label(`L${g + 1}, F${g + 1} estimate`, -SETBACK - BODY / 2, 0.42, 0, root, 'lbl dim')
+  return root
 }
 
-function glowTexture(ring = false) {
-  return canvasTexture(64, 64, (x) => {
-    const g = x.createRadialGradient(32, 32, 0, 32, 32, 32)
-    if (ring) { g.addColorStop(0.55, 'rgba(255,255,255,0)'); g.addColorStop(0.78, 'rgba(255,255,255,1)'); g.addColorStop(1, 'rgba(255,255,255,0)') }
-    else { g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.25, 'rgba(255,255,255,0.85)'); g.addColorStop(1, 'rgba(255,255,255,0)') }
-    x.fillStyle = g; x.fillRect(0, 0, 64, 64)
-  }, false)
-}
-
-function points(count, size, texture) {
-  const geometry = new THREE.BufferGeometry()
-  geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3).setUsage(THREE.DynamicDrawUsage))
-  geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(count * 4), 4).setUsage(THREE.DynamicDrawUsage))
+function buildLinks() {
+  const n = 600, geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 6), 3).setUsage(THREE.DynamicDrawUsage))
+  geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 8), 4).setUsage(THREE.DynamicDrawUsage))
   geometry.setDrawRange(0, 0)
-  const material = new THREE.PointsMaterial({ size, map: texture, vertexColors: true, transparent: true, depthWrite: false, toneMapped: false })
-  const p = new THREE.Points(geometry, material); p.frustumCulled = false; p.renderOrder = 3; scene.add(p)
-  return { p, pos: geometry.attributes.position, col: geometry.attributes.color, n: 0, count }
+  links = new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false }))
+  links.frustumCulled = false; links.renderOrder = 2; links.userData.n = n; scene.add(links)
+  const dot = canvasTexture(32, 32, (x) => { x.fillStyle = '#000'; x.beginPath(); x.arc(16, 16, 15, 0, 7); x.fill(); x.fillStyle = '#fff'; x.beginPath(); x.arc(16, 16, 11.5, 0, 7); x.fill() }, false)
+  const mg = new THREE.BufferGeometry()
+  mg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(8 * 3), 3).setUsage(THREE.DynamicDrawUsage))
+  mg.setAttribute('color', new THREE.BufferAttribute(new Float32Array(8 * 3), 3).setUsage(THREE.DynamicDrawUsage))
+  mg.setDrawRange(0, 0)
+  markers = new THREE.Points(mg, new THREE.PointsMaterial({ size: 10, sizeAttenuation: false, map: dot, vertexColors: true, transparent: true, depthTest: false }))
+  markers.frustumCulled = false; markers.renderOrder = 3; scene.add(markers)
 }
 
-function buildRadio() {
-  // the channel's FIFO hangs from the ceiling as a train: each car is a queued frame, its length its airtime,
-  // its distance from the access point the time until it starts
-  railEnd = -6.0
-  qScale = (RAIL0 - railEnd) / Math.max(M.maxQueue, 20000)
-  const rail = std(0x2b3035, { roughness: 0.5, metalness: 0.4 })
-  mesh(new THREE.BoxGeometry(RAIL0 - railEnd, 0.025, 0.05), rail, (RAIL0 + railEnd) / 2, RAIL_Y + 0.09, 0, scene, false)
-  for (let x = -0.6; x > railEnd; x -= 2.2) mesh(new THREE.CylinderGeometry(0.008, 0.008, 6.35 - RAIL_Y, 6), rail, x, (6.35 + RAIL_Y) / 2 + 0.05, 0, scene, false)
-  for (let ms = 10; RAIL0 - ms * 1000 * qScale > railEnd; ms += 10) {
-    const x = RAIL0 - ms * 1000 * qScale
-    mesh(new THREE.BoxGeometry(0.008, 0.06, 0.07), rail, x, RAIL_Y + 0.13, 0, scene, false)
-    const t = tag(`${ms} ms`, 'dim'); t.position.set(x, RAIL_Y + 0.3, 0); scene.add(t)
+function applyTheme() {
+  P = THEMES[isDark() ? 'dark' : 'light']
+  for (const [key, m] of Object.entries(mats)) {
+    const name = key.startsWith('line-') ? key.slice(5) : key
+    if (P[name] && m.color) m.color.set(P[name])
   }
-  const t = tag('信道队列 · 等待时间', 'dim'); t.position.set(railEnd + 0.2, RAIL_Y + 0.3, 0); scene.add(t)
-  queueMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ toneMapped: false }), 160)
-  queueMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
-  queueMesh.setColorAt(0, new THREE.Color(KIND[1])) // create the colour buffer before the first compile
-  queueMesh.count = 0; queueMesh.frustumCulled = false; scene.add(queueMesh)
-  const glow = glowTexture(), ring = glowTexture(true)
-  heads = points(8, 0.34, glow)
-  trail = points(4000, 0.085, glow)
-  bursts = points(48, 0.6, ring)
-  pulses = points(8, 0.9, ring)
+  apMat.color.set(P.node)
+  paintLanes()
+  dirty = true
 }
 
-function applyLook() {
-  const night = document.documentElement.dataset.theme ? document.documentElement.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches
-  const L = night
-    ? { bg: 0x0b0e12, fog: 0x0b0e12, hemi: [0x5b6b86, 0x14161a, 0.45], sun: [0xa9bde0, 0.35], floor: 0x6a6b6d, wall: 0x2f3338, slab: 0x1b1e22, lamp: 2.2, cone: 0.16, glass: [0x0f1a2a, 0.15], env: 0.22, exposure: 1.1 }
-    : { bg: 0xe6e1d6, fog: 0xe6e1d6, hemi: [0xe4eef9, 0xa8987f, 0.55], sun: [0xffeacc, 2.7], floor: 0xbcb4a6, wall: 0xe3ded4, slab: 0x857f76, lamp: 0.8, cone: 0.035, glass: [0xd9e6f2, 0.7], env: 0.5, exposure: 1.0 }
-  scene.background = new THREE.Color(L.bg)
-  scene.fog = new THREE.Fog(L.fog, 24, 62)
-  hemi.color.set(L.hemi[0]); hemi.groundColor.set(L.hemi[1]); hemi.intensity = L.hemi[2]
-  sun.color.set(L.sun[0]); sun.intensity = L.sun[1]
-  look.floor.color.set(L.floor); look.wall.color.set(L.wall); look.slab.color.set(L.slab)
-  look.floor.envMapIntensity = L.env
-  look.glass.emissive.set(L.glass[0]); look.glass.emissiveIntensity = L.glass[1]
-  for (const m of look.lamps) m.emissiveIntensity = L.lamp
-  for (const m of look.cones) m.opacity = L.cone
-  look.zoneMats.forEach((m, g) => { m.map?.dispose(); m.map = zoneTexture(g, night); m.needsUpdate = true })
-  for (const set of [heads, trail, bursts, pulses]) { set.p.material.blending = night ? THREE.AdditiveBlending : THREE.NormalBlending; set.p.material.needsUpdate = true }
-  renderer.toneMappingExposure = L.exposure
-  look.night = night
-}
+// ---------- per-frame scene update --------------------------------------------------------------
+const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3(), tmpC = new THREE.Color()
+const typeColors = TYPES.map((t) => new THREE.Color(t.color))
+const world = {}
 
-// ---------- simulation state per frame ----------------------------------------------------------
-const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3(), tmpP = new THREE.Vector3(), tmpC = new THREE.Color()
-const m4 = new THREE.Matrix4(), quat = new THREE.Quaternion(), scl = new THREE.Vector3()
-const kindColors = KIND.map((c) => new THREE.Color(c))
-let lastT = -1, realClock = 0
-
-function sampleOffset(g) { return (2 * g + 1) * M.meta.period_us / (2 * M.meta.groups) | 0 }
-function frameAt(arm, g, t) { // the latest sensing frame taken at or before t
-  const k = Math.floor((t - sampleOffset(g)) / M.meta.period_us)
-  return k >= 0 ? M.arms[arm].frames[g][Math.min(k, M.meta.ticks - 1)] : null
-}
-function tickAt(arm, g, t) { const k = Math.floor(t / M.meta.period_us); return M.arms[arm].ticks[g][clamp(k, 0, M.meta.ticks - 1)] }
-
-function updateVehicles(t, dtSim, jumped) {
-  const a = M.arms[state.arm], gap = M.meta.gap_mm
+function updateVehicles(t) {
+  const a = M.arms[state.arm], gap = M.meta.gap_mm, exposure = M.meta.exposure_s * 1e6
   for (let g = 0; g < M.meta.groups; g++) {
     const L = kin(a.paths[2 * g], t), F = kin(a.paths[2 * g + 1], t)
     const ep = L[0] - F[0] - gap
-    const shown = [L[0], L[0] - gap - state.mag * ep]
-    const states = [L, F]
-    for (const role of [0, 1]) {
-      const v = vehicles[2 * g + role], s = states[role]
-      v.root.position.x = (shown[role] - MM0) / 1000
-      for (const w of v.wheels) w.rotation.z = -(s[0] / 1000) / 0.065
-      v.lidar.rotation.y = t / 1e6 * Math.PI * 2 * 10
-      // springs in simulated seconds: the nose dips on braking, the cargo leans against the acceleration
-      const acc = s[2] / 1000
-      const pitchTarget = acc * 0.022, swayTarget = -acc * 0.05
-      if (jumped) { v.pitch = pitchTarget; v.pitchV = 0; v.sway = swayTarget; v.swayV = 0 }
-      else for (let left = dtSim; left > 0; left -= 0.002) {
-        const h = Math.min(0.002, left), wn = 2 * Math.PI * 2.6, ws = 2 * Math.PI * 1.4
-        v.pitchV += (wn * wn * (pitchTarget - v.pitch) - 2 * 0.35 * wn * v.pitchV) * h; v.pitch += v.pitchV * h
-        v.swayV += (ws * ws * (swayTarget - v.sway) - 2 * 0.18 * ws * v.swayV) * h; v.sway += v.swayV * h
-      }
-      v.susp.rotation.z = v.pitch
-      v.susp.position.y = -Math.abs(v.pitch) * 0.08
-      if (v.cargo) v.cargo.rotation.z = v.sway
+    const leader = vehicles[2 * g], follower = vehicles[2 * g + 1]
+    leader.root.position.x = (L[0] - MM0) / 1000
+    follower.root.position.x = (L[0] - gap - state.mag * ep - MM0) / 1000
+    const shown = state.view !== 'side' || g === state.group // the elevation shows the selected pair only
+    for (const [v, s] of [[leader, L], [follower, F]]) {
+      for (const w of v.wheels) w.rotation.z = -(s[0] / 1000) / w.userData.r // rolls by the distance actually travelled
+      v.root.visible = shown
+      v.outline.visible = g === state.group
+      v.label.visible = state.labels && shown
+      v.root.updateMatrixWorld()
+      world[v.name] = v.antenna.getWorldPosition(world[v.name] ?? new THREE.Vector3())
     }
-    // leader: camera flash at its sample, LED blue while the sensing job runs
-    const leader = vehicles[2 * g], fr = frameAt(state.arm, g, t)
-    if (fr) {
-      const age = t - fr[4], ready = fr[15]?.[0]?.[0] ?? fr[4]
-      leader.flash.opacity = clamp(1 - age / 1200, 0, 1) * 0.85
-      leader.led.color.set(t < ready ? KIND[0] : '#dfe6ee')
-    }
-    // follower: LED flashes at every control tick; the ghost shows its estimate of the leader
-    const tk = tickAt(state.arm, g, t), follower = vehicles[2 * g + 1]
-    const sinceTick = t - tk[4]
-    follower.led.color.set(sinceTick < 900 ? '#ffffff' : '#dfe6ee')
-    const Lk = kin(a.paths[2 * g], tk[4])
-    ghosts[g].position.set((L[0] + state.mag * (tk[8] - Lk[0]) - MM0) / 1000, 0.15, LANE_Z[g])
-    const close = activeShot === 'chase' || activeShot === 'low'
-    ghosts[g].visible = g === state.group
-    ghosts[g].userData.label.visible = g === state.group && close
-    leader.label.visible = follower.label.visible = g === state.group && !close
-    for (const v of [leader, follower]) v.root.updateMatrixWorld()
+    const next = frameAt(state.arm, g, t + exposure) // exposing from sample − exposure time to the sample
+    leader.exposure.visible = !!next && next[4] >= t
+    const tick = tickAt(state.arm, g, t)
+    const error = tick[8] - kin(a.paths[2 * g], tick[4])[0]
+    ghosts[g].position.x = leader.root.position.x + state.mag * error / 1000
+    ghosts[g].visible = state.ghost && g === state.group
+    // CSS2D labels ignore their parent's visibility; the estimate is labelled only where it cannot cover L's label
+    ghosts[g].userData.label.visible = state.labels && ghosts[g].visible && state.view === 'follow'
   }
 }
 
-function updateRadio(t, dtSim) {
-  const a = M.arms[state.arm]
-  for (const k in antennas) antennas[k].mesh.getWorldPosition(antennas[k].world)
-  // queue train
-  const first = lastAtMost(a.start, t) + 1 // first frame that has not started
-  const last = lastAtMost(a.reg, t)        // last frame registered so far
-  let n = 0
-  for (let i = first; i <= last && n < queueMesh.instanceMatrix.count; i++) {
-    const front = RAIL0 - (a.start[i] - t) * qScale, length = (a.end[i] - a.start[i]) * qScale
-    if (front - length < railEnd) break
-    const len = Math.max(0.012, length - 0.012)
-    queueMesh.setMatrixAt(n, m4.compose(tmpP.set(front - length / 2, RAIL_Y, 0), quat, scl.set(len, 0.13, 0.16)))
-    queueMesh.setColorAt(n, kindColors[a.cat[i]])
+const nodePos = (name) => world[name] ?? (world[name] = new THREE.Vector3(...NODES[name]))
+function updateLinks(t, windowUs) {
+  const a = M.arms[state.arm], pos = links.geometry.attributes.position, col = links.geometry.attributes.color
+  const mpos = markers.geometry.attributes.position, mcol = markers.geometry.attributes.color
+  let n = 0, m = 0, onAir = -1
+  if (state.links) for (let i = lastAtMost(a.start, t); i >= 0 && n < links.userData.n; i--) {
+    if (a.end[i] < t - windowUs) { if (a.start[i] < t - windowUs - 3000) break; continue }
+    const r = a.air[i], src = nodePos(r[4]), dst = nodePos(r[5][0]), color = typeColors[a.cat[i]]
+    const live = t < a.end[i], alpha = live ? 0.9 : 0.5 * (1 - (t - a.end[i]) / windowUs)
+    pos.setXYZ(2 * n, src.x, src.y, src.z); pos.setXYZ(2 * n + 1, dst.x, dst.y, dst.z)
+    col.setXYZW(2 * n, color.r, color.g, color.b, alpha); col.setXYZW(2 * n + 1, color.r, color.g, color.b, alpha)
     n++
-  }
-  queueMesh.count = n
-  queueMesh.instanceMatrix.needsUpdate = true
-  if (queueMesh.instanceColor) queueMesh.instanceColor.needsUpdate = true
-  const waiting = Math.max(0, last - first + 1)
-  $('queue').textContent = waiting ? `${waiting} 帧 · ${((a.end[last] - t) / 1000).toFixed(1)} ms` : '空闲'
-
-  // frames on the air now, and the ones that just finished, as comets along arcs
-  const window = clamp(dtSim * 1e6 * 5, 400, 24000)
-  heads.n = trail.n = bursts.n = 0
-  for (const k in antennas) antennas[k].glow *= 0.85
-  let i = lastAtMost(a.start, t)
-  let onAir = -1
-  for (; i >= 0 && trail.n < trail.count - 24; i--) {
-    if (a.end[i] < t - window) { if (a.start[i] < t - window - 3000) break; continue }
-    const r = a.air[i], cat = a.cat[i], color = kindColors[cat]
-    const src = antennas[r[4]], dst = antennas[r[5][0]]
-    if (!src || !dst) continue
-    const u = clamp((t - a.start[i]) / (a.end[i] - a.start[i]), 0, 1)
-    const fade = u < 1 ? 1 : 1 - (t - a.end[i]) / window
-    const d = src.world.distanceTo(dst.world), h = 0.3 + 0.16 * d
-    const steps = u < 1 ? 22 : 10
-    for (let s = 0; s <= steps; s++) {
-      const w = u < 1 ? u - 0.4 * (1 - s / steps) : s / steps
-      if (w < 0) continue
-      arc(src.world, dst.world, h, w, tmpP)
-      push(trail, tmpP, color, (u < 1 ? 0.15 + 0.85 * s / steps : 0.35) * fade)
-    }
-    if (u < 1) {
+    if (live && m < 8) {
       onAir = i
-      arc(src.world, dst.world, h, u, tmpP); push(heads, tmpP, color, 1)
-      src.glow = 1; src.color.copy(color)
-    } else if (t - a.end[i] < window && (cat === 0 || cat === 2)) {
-      push(bursts, dst.world, color, fade * 0.9); dst.glow = Math.max(dst.glow, fade); dst.color.copy(color)
+      tmpA.copy(src).lerp(dst, (t - a.start[i]) / (a.end[i] - a.start[i]))
+      mpos.setXYZ(m, tmpA.x, tmpA.y, tmpA.z); mcol.setXYZ(m, color.r, color.g, color.b); m++
     }
   }
-  for (const set of [heads, trail, bursts]) commit(set)
-  for (const k in antennas) {
-    const an = antennas[k]
-    an.material.color.copy(tmpC.set(0x9aa2ab).lerp(an.glow > 0.02 ? an.color : tmpC, an.glow))
-  }
-  apRing.color.copy(onAir >= 0 ? kindColors[a.cat[onAir]] : tmpC.set(look.night ? 0x8aa0b8 : 0xc9d2dc))
-  // control tick pulses under the followers
-  pulses.n = 0
-  const since = t % M.meta.period_us
-  if (state.speed <= 0.1 && since < 2500) for (let g = 0; g < M.meta.groups; g++) {
-    tmpP.copy(vehicles[2 * g + 1].root.position); tmpP.y = 0.03
-    push(pulses, tmpP, tmpC.set(look.night ? 0xffffff : 0x15181c), 0.6 * (1 - since / 2500))
-  }
-  commit(pulses)
+  links.geometry.setDrawRange(0, 2 * n); pos.needsUpdate = col.needsUpdate = true
+  markers.geometry.setDrawRange(0, m); mpos.needsUpdate = mcol.needsUpdate = true
+  if (onAir < 0) { const i = lastAtMost(a.start, t); if (i >= 0 && t < a.end[i]) onAir = i }
+  apMat.color.copy(onAir >= 0 ? typeColors[a.cat[onAir]] : tmpC.set(P.node))
   return onAir
 }
 
-function arc(a, b, h, u, out) {
-  const s = 1 - u, mx = (a.x + b.x) / 2, my = Math.max(a.y, b.y) + h, mz = (a.z + b.z) / 2
-  return out.set(s * s * a.x + 2 * s * u * mx + u * u * b.x, s * s * a.y + 2 * s * u * my + u * u * b.y, s * s * a.z + 2 * s * u * mz + u * u * b.z)
+// ---------- views -------------------------------------------------------------------------------
+function groupCenter(out) {
+  const l = vehicles[2 * state.group].root.position, f = vehicles[2 * state.group + 1].root.position
+  return out.set((l.x + f.x) / 2 - 0.4, 0, LANE_Z[state.group])
 }
-function push(set, p, color, alpha) {
-  if (set.n >= set.count) return
-  set.pos.setXYZ(set.n, p.x, p.y, p.z); set.col.setXYZW(set.n, color.r, color.g, color.b, alpha); set.n++
-}
-function commit(set) { set.p.geometry.setDrawRange(0, set.n); set.pos.needsUpdate = true; set.col.needsUpdate = true }
-
-// ---------- cameras -----------------------------------------------------------------------------
-const goal = { pos: v3(0, 0, 0), target: v3(0, 0, 0) }
-const AUTO = ['overview', 'chase', 'ap', 'low', 'top']
-let autoIndex = 0, autoClock = 0
-function shotGoal(name, time) {
-  const g = state.group, z = LANE_Z[g]
-  const f = vehicles[2 * g + 1].root.position, l = vehicles[2 * g].root.position
-  switch (name) {
-    case 'overview': { const a = -0.62 + Math.sin(time * 0.05) * 0.2; goal.pos.set(Math.sin(a) * 10.5 - 0.4, 5.6, Math.cos(a) * 10.5); goal.target.set(-0.4, 1.0, -0.2); break }
-    case 'chase': goal.pos.set(f.x - 2.0, 1.05, z + 1.0); goal.target.set((f.x + l.x) / 2 + 0.3, 0.32, z); break
-    case 'low': goal.pos.set(f.x - 0.9, 0.24, z + 0.5); goal.target.set(l.x + 0.5, 0.34, z - 0.1); break
-    case 'ap': goal.pos.set(2.1, 2.1, 4.1); goal.target.set(-0.8, 2.85, -0.4); break
-    case 'key': goal.pos.set(-0.9, 5.6, 6.2); goal.target.set(-0.4, 1.7, -0.9); break
-    case 'top': goal.pos.set(-0.3, 12.5, 0.6); goal.target.set(-0.3, 0, 0); break
+function setView(name) {
+  state.view = name
+  for (const b of $('views').children) b.setAttribute('aria-pressed', String(b.dataset.view === name))
+  const flat = name === 'top' || name === 'side'
+  camera = flat ? ortho : persp
+  controls.object = camera
+  controls.enableRotate = !flat
+  controls.maxPolarAngle = flat ? Math.PI / 2 : Math.PI * 0.495
+  if (name === 'iso') { persp.position.set(-5.4, 4.2, 6.6); controls.target.set(-0.3, 0.3, -0.2) }
+  else if (name === 'top') { ortho.position.set(-0.6, 40, 0.001); controls.target.set(-0.6, 0, 0); ortho.zoom = 1 }
+  else if (name === 'side') { // elevation of the selected pair only, tracking it along the lane
+    groupCenter(followAt); ortho.position.set(followAt.x, 0.5, followAt.z + 40); controls.target.set(followAt.x, 0.5, followAt.z); ortho.zoom = 1
   }
+  else { groupCenter(followAt); persp.position.set(followAt.x - 2.4, 1.5, followAt.z + 2.6); controls.target.set(followAt.x + 0.2, 0.25, followAt.z) }
+  fitOrtho()
+  controls.update()
+  if (grid) applyLayers()
+  dirty = true
 }
-function setShot(name) {
-  state.shot = name
-  for (const b of document.querySelectorAll('#views button')) b.setAttribute('aria-pressed', String(b.dataset.shot === name))
-  if (name === 'auto') { autoIndex = 0; autoClock = 0 }
-}
-let activeShot = 'overview'
-function updateCamera(dtReal) {
-  activeShot = state.shot
-  if (state.shot === 'free') { controls.update(); return }
-  let name = state.shot
-  if (name === 'auto') {
-    autoClock += dtReal
-    if (autoClock > 9) { autoClock = 0; autoIndex = (autoIndex + 1) % AUTO.length }
-    name = activeShot = AUTO[autoIndex]
-  }
-  shotGoal(name, realClock)
-  const k = 1 - Math.exp(-dtReal * (name === 'chase' || name === 'low' ? 3.5 : 1.6))
-  camera.position.lerp(goal.pos, k)
-  controls.target.lerp(goal.target, k)
-  camera.lookAt(controls.target)
+function follow() { // translate the camera with the selected pair, keeping whatever orbit the user set
+  groupCenter(tmpB)
+  tmpA.subVectors(tmpB, followAt)
+  if (tmpA.lengthSq() > 0) { camera.position.add(tmpA); controls.target.add(tmpA); followAt.copy(tmpB); controls.update() }
 }
 
-// ---------- HUD ---------------------------------------------------------------------------------
-const strip = $('strip'), sctx = strip.getContext('2d')
+// ---------- viewport overlays -------------------------------------------------------------------
+const triad = $('triad'), tctx = triad.getContext('2d')
+function drawTriad() {
+  const s = triad.width, c = s / 2
+  tctx.clearRect(0, 0, s, s)
+  const axes = [['x', '#d62728', [1, 0, 0]], ['y', '#2ca02c', [0, 1, 0]], ['z', '#1f77b4', [0, 0, 1]]]
+    .map(([n, color, v]) => { tmpA.set(...v).transformDirection(camera.matrixWorldInverse); return [n, color, tmpA.x, tmpA.y, tmpA.z] })
+    .sort((p, q) => p[4] - q[4])
+  tctx.lineWidth = 3; tctx.font = '600 24px "IBM Plex Mono", monospace'; tctx.textAlign = 'center'; tctx.textBaseline = 'middle'
+  for (const [n, color, x, y] of axes) {
+    tctx.strokeStyle = tctx.fillStyle = color
+    tctx.beginPath(); tctx.moveTo(c, c); tctx.lineTo(c + x * 56, c - y * 56); tctx.stroke()
+    tctx.fillText(n, c + x * 72, c - y * 72)
+  }
+}
+function drawScalebar() {
+  const bar = $('scalebar')
+  if (camera !== ortho) { bar.style.display = 'none'; return }
+  const pxPerM = $('view').clientHeight / ((ortho.top - ortho.bottom) / ortho.zoom)
+  const metres = [0.1, 0.2, 0.5, 1, 2, 5].find((m) => m * pxPerM >= 60) ?? 5
+  bar.style.display = 'block'
+  bar.firstElementChild.style.width = metres * pxPerM + 'px'
+  bar.lastElementChild.textContent = metres >= 1 ? `${metres} m` : `${metres * 1000} mm`
+}
+
+let keyNote = null
+function traced() { // the report's causal trace, as statements derived from the records
+  const { group: g, frame: f, window_us: w } = M.meta.key, period = M.meta.period_us
+  const fr = (arm) => M.arms[arm].frames[g][f]
+  const d0 = fr(0)[16], d1 = fr(1)[16], before = Math.floor(fr(0)[4] / period) * period, after = Math.ceil(d0 / period) * period
+  const age = (arm, t) => fmt(t - M.arms[arm].ticks[g][t / period][9], 1)
+  return { w, html: `<button type="button" id="annotclose" aria-label="Hide this note">Hide</button><b>Traced event, STUDY-001 report §7</b><p>G${g + 1} frame ${f}, sampled at ${fmt(fr(0)[4])} ms, reached F${g + 1} at ${fmt(d0)} ms in the silent run and at ${fmt(d1)} ms with quantized feedback: ${fmt(d1 - d0)} ms later.</p><p>Sample age at F${g + 1}, tick ${before / period} (${fmt(before)} ms): ${age(0, before)} ms silent, ${age(1, before)} ms quantized. Tick ${after / period} (${fmt(after)} ms): ${age(0, after)} ms silent, ${age(1, after)} ms quantized.</p>` }
+}
+
+// ---------- panels ------------------------------------------------------------------------------
 const cam = $('camview'), cctx = cam.getContext('2d'), camImage = cctx.createImageData(320, 240)
-let camKey = ''
-
-function drawStrip(t) {
-  const dpr = Math.min(devicePixelRatio, 2), W = strip.clientWidth, H = strip.clientHeight
-  if (strip.width !== W * dpr) { strip.width = W * dpr; strip.height = H * dpr }
-  sctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-  sctx.clearRect(0, 0, W, H)
-  const ink = getComputedStyle(document.body).color
-  const span = SPAN[state.speed] ?? 40e3, t0 = t - span * 0.75, t1 = t + span * 0.25
-  const left = 76, x = (u) => left + (u - t0) / (t1 - t0) * (W - left)
-  sctx.font = '13px Barlow, "PingFang SC", "Microsoft YaHei", sans-serif'; sctx.textBaseline = 'middle'
-  for (let arm = 0; arm < 2; arm++) {
-    const a = M.arms[arm], y = 6 + arm * 29, h = 22
-    sctx.globalAlpha = arm === state.arm ? 1 : 0.4
-    sctx.fillStyle = ink; sctx.fillText(ARM_NAME[arm], 0, y + h / 2)
-    for (let i = Math.max(0, lastAtMost(a.start, t0) - 1); i < a.start.length && a.start[i] < t1; i++) {
-      if (a.end[i] < t0) continue
-      const x0 = Math.max(left, x(a.start[i])), x1 = Math.min(W, x(a.end[i]))
-      if (x1 - x0 <= 0) continue
-      sctx.fillStyle = KIND[a.cat[i]]
-      sctx.fillRect(x0, y, Math.max(1, x1 - x0 - 0.5), h)
-    }
-  }
-  sctx.globalAlpha = 0.35; sctx.fillStyle = ink
-  for (let k = Math.ceil(t0 / M.meta.period_us); k * M.meta.period_us < t1; k++) sctx.fillRect(x(k * M.meta.period_us), 0, 1, H)
-  sctx.globalAlpha = 1
-  sctx.fillRect(x(t) - 1, 0, 2, H)
-}
+let camKey = '', logKey = ''
 
 function profileLevels(position, gain, contrast, blurPx) { // vision.profile, column by column
-  const P = 32, px = 0.5, left = position - 320 * px / 2, widen = blurPx * px / 2
-  const darkBefore = (u) => { const whole = Math.floor(u / P), rest = u - whole * P; return whole * P / 2 + Math.min(rest, P / 2) }
+  const period = 32, px = 0.5, left = position - 320 * px / 2, widen = blurPx * px / 2
+  const darkBefore = (u) => { const whole = Math.floor(u / period), rest = u - whole * period; return whole * period / 2 + Math.min(rest, period / 2) }
   const light = gain, dark = gain * (1 - contrast), out = new Float32Array(320)
   for (let c = 0; c < 320; c++) {
     const a = left + c * px - widen, b = left + (c + 1) * px + widen
@@ -792,10 +656,9 @@ function profileLevels(position, gain, contrast, blurPx) { // vision.profile, co
   return out
 }
 
-function drawCamera(t) {
-  if (!cam.offsetParent) return // the panel is hidden on small screens
+function updateCamera(t) {
   const g = state.group, fr = frameAt(state.arm, g, t)
-  $('camtitle').textContent = `第 ${g + 1} 组引导车的相机`
+  $('camtitle').textContent = `Leader camera, L${g + 1}, ${ARMS[state.arm].toLowerCase()} run`
   if (!fr) return
   const key = `${state.arm}/${g}/${fr[3]}`
   if (key !== camKey) {
@@ -805,137 +668,262 @@ function drawCamera(t) {
     const levels = profileLevels(fr[5], M.meta.light_gain[light], M.meta.contrast, M.meta.defocus_px + Math.abs(speed) * M.meta.exposure_s / 0.5)
     const r = rng(fr[3] * 7919 + g * 104729), sigma = M.meta.noise_level[noise], d = camImage.data
     for (let y = 0; y < 240; y++) for (let x = 0; x < 320; x++) {
-      const n = (r() + r() + r() + r() + r() + r() - 3) * 1.41 * sigma
-      const v = clamp(Math.round(levels[x] + n), 0, 255), o = (y * 320 + x) * 4
+      const v = clamp(Math.round(levels[x] + (r() + r() + r() + r() + r() + r() - 3) * 1.41 * sigma), 0, 255), o = (y * 320 + x) * 4
       d[o] = d[o + 1] = d[o + 2] = v; d[o + 3] = 255
     }
     cctx.putImageData(camImage, 0, 0)
-    cctx.fillStyle = KIND[0]; cctx.fillRect(159, 0, 2, 240)
-    $('cframe').textContent = `第 ${fr[3]} 帧 · ${(fr[4] / 1000).toFixed(1)} ms`
-    $('cbin').textContent = `${LIGHT[light]} · ${BLUR[blur]} · ${NOISE[noise]}`
-    const action = fr[7], svc = action === 'fast' ? fr[8] : action === 'precise' ? fr[9] : fr[10]
-    $('cpath').textContent = `${PATH[action] ?? action} · ${svc} µs`
-    $('cerr').textContent = fr[12] == null ? '失败' : `${fmtSigned(fr[12], 4)} mm`
-    $('cfast').textContent = fr[11] == null ? '失败' : `${fmtSigned(fr[11], 3)} mm`
+    cctx.fillStyle = TYPES[0].color; cctx.fillRect(159.5, 0, 1, 240)
+    cctx.fillStyle = '#ffffff'; cctx.fillRect(12, 222, 20, 2); cctx.font = '12px "IBM Plex Mono", monospace'; cctx.fillText('10 mm', 36, 227)
+    const action = fr[7], service = action === 'fast' ? fr[8] : action === 'precise' ? fr[9] : fr[10]
+    $('cframe').textContent = `${fr[3]} at ${fmt(fr[4])} ms`
+    $('cbin').textContent = fr[6]
+    $('cpath').textContent = `${action}, ${service} µs`
+    const err = (v, d) => v == null ? 'failed' : signed(v, d)
+    $('cerr').textContent = `${err(fr[12], 4)} / ${err(fr[11], 3)} mm`
   }
-  $('cdeliv').textContent = fr[16] == null ? '未发送，被新帧取代' : t < fr[16] ? '排队或传输中' : `采样后 ${((fr[16] - fr[4]) / 1000).toFixed(2)} ms`
-  const tk = tickAt(state.arm, g, t)
-  $('cage').textContent = tk[9] == null ? '–' : `${((tk[4] - tk[9]) / 1000).toFixed(1)} ms 前`
 }
 
-function runningJ(arm, t) {
-  const k = clamp(Math.floor(t / M.meta.period_us) + 1, 0, M.meta.ticks), counted = Math.max(0, k - M.meta.warmup_ticks) * M.meta.groups
-  return counted ? M.arms[arm].cum[k] / counted : null
-}
-
-let beats = null
-function keyBeats() { // the report's causal trace, told from the records alone
-  const { group: g, frame: f, window_us: w } = M.meta.key, P = M.meta.period_us
-  const fr = (arm) => M.arms[arm].frames[g][f]
-  const sample = fr(0)[4], ready = fr(0)[15][0][0], d0 = fr(0)[16], d1 = fr(1)[16]
-  const before = Math.floor(sample / P) * P, after = Math.ceil(d0 / P) * P
-  const age = (arm, tick) => (tick - M.arms[arm].ticks[g][tick / P][9]) / 1000
-  const isBackground = (r) => r[4].startsWith('bg') || r[5][0].startsWith('bg')
-  const send = (arm) => { // how this frame got on the air in one arm
-    const air = M.arms[arm].air
-    const data = air.find((r) => r[3] === 'data' && r[4] === `leader${g}` && r[13] === f)
-    const req = air.find((r) => r[2] === data[2].replace('.data', '.req'))
-    if (req[6] < ready) return `${fmtMs(ready)} 结果就绪。一笔更早登记的发送事务正好快排到，第 ${f} 帧在数据发出前替换了里面的内容。`
-    const last = air.filter((r) => r[3] === 'data' && r[4] === `leader${g}` && r[9] <= ready).pop()
-    const ahead = air.filter((r) => r[6] <= req[6] && r[7] < req[7] && r[8] > req[6])
-    const feedback = ahead.filter((r) => r[3] === 'feedback').length, background = ahead.filter(isBackground).length
-    return `${fmtMs(ready)} 结果就绪。上一笔事务已在 ${fmtMs(last[9])} 送出第 ${last[13]} 帧，这次要重新申请：请求排在 ${feedback} 条反馈广播和 ${background} 个背景流量帧后面，等了 ${((req[7] - req[6]) / 1000).toFixed(1)} ms。`
+function updateGroupState(t) { // both runs of the selected pair at t, from the recorded segments and the last tick
+  const g = state.group, tol = M.meta.tolerances, cells = [[], [], [], [], [], []]
+  for (let arm = 0; arm < 2; arm++) {
+    const a = M.arms[arm], L = kin(a.paths[2 * g], t), F = kin(a.paths[2 * g + 1], t), tick = tickAt(arm, g, t)
+    cells[0].push(signed(L[0] - F[0] - M.meta.gap_mm, 3))
+    cells[1].push(signed(L[1] - F[1], 2))
+    cells[2].push(signed(tick[7], 1))
+    cells[3].push(tick[9] == null ? '–' : fmt(tick[4] - tick[9], 1))
+    cells[4].push(signed(tick[8] - kin(a.paths[2 * g], tick[4])[0], 3))
+    cells[5].push(tick[3] < M.meta.warmup_ticks ? 'warm-up' : ((tick[5] / tol.position_mm) ** 2 + (tick[6] / tol.speed_mm_s) ** 2 + (tick[7] / tol.control_mm_s2) ** 2).toFixed(3))
   }
-  const fresher = (tick) => {
-    const a0 = age(0, tick), a1 = age(1, tick)
-    return a1 < a0 ? `这一拍量化反馈臂的样本反而更新：${a1.toFixed(1)} ms 前，静默臂是 ${a0.toFixed(1)} ms 前。` : `静默臂用 ${a0.toFixed(1)} ms 前的样本，量化反馈臂只能用 ${a1.toFixed(1)} ms 前的。`
+  const names = [['e_p [mm]', 'Gap error at t'], ['e_v [mm/s]', 'Speed error at t'], ['u* [mm/s²]', 'Follower control input'],
+    ['Sample age* [ms]', 'Age of the newest fused sample'], ['Est. error* [mm]', "Follower's estimate of the leader minus truth"], ['Stage cost*', 'Normalized stage cost of the pair']]
+  $('gstate').innerHTML = names.map(([n, tip], i) => `<tr title="${tip}"><td>${n}</td><td class="num">${cells[i][0]}</td><td class="num">${cells[i][1]}</td></tr>`).join('')
+  $('statetitle').textContent = `Pair G${g + 1} at t (* at the last control tick)`
+}
+
+function updateFifo(t, onAir) {
+  const c = $('fifo'), dpr = Math.min(devicePixelRatio, 2), W = c.clientWidth, H = c.clientHeight
+  if (c.width !== Math.round(W * dpr)) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr) }
+  const x = c.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, W, H)
+  const a = M.arms[state.arm], range = Math.ceil(M.maxQueue / 10000) * 10000, L = 8, R = W - 8, sx = (us) => L + us / range * (R - L)
+  const first = lastAtMost(a.start, t), last = lastAtMost(a.reg, t)
+  const counts = [0, 0, 0, 0]
+  for (let i = Math.max(first, 0); i <= last; i++) {
+    if (a.end[i] <= t) continue
+    const x0 = sx(Math.max(0, a.start[i] - t)), x1 = sx(a.end[i] - t)
+    x.fillStyle = TYPES[a.cat[i]].color; x.fillRect(x0, 8, Math.max(1, x1 - x0 - 1), 24)
+    if (a.start[i] > t) counts[a.cat[i]]++
   }
-  return { w, list: [
-    [w[0], () => `报告里的因果轨迹：第 ${g + 1} 组、第 ${f} 帧。两臂的外部扰动和背景流量相同，量化反馈臂每拍给每组引导车多发一条反馈广播。`],
-    [before, () => `${fmtMs(before)} 控制拍。${fresher(before)}`],
-    [sample, () => `${fmtMs(sample)}：引导车拍下第 ${f} 帧，精路径处理 ${fr(0)[9]} µs。`],
-    [ready, send],
-    [d0, (arm) => arm === 0 ? `${fmtMs(d0)}：第 ${f} 帧送达跟随车。` : `静默臂的第 ${f} 帧此刻已经送达；这里的请求还在排队。`],
-    [after, () => `${fmtMs(after)} 控制拍。${fresher(after)}`],
-    [d1, () => `${fmtMs(d1)}：量化反馈臂的第 ${f} 帧才送达，比静默臂晚 ${((d1 - d0) / 1000).toFixed(2)} ms，错过了 ${fmtMs(after)} 的控制拍。`],
-  ] }
-}
-function updateCaption(t) {
-  beats ??= keyBeats()
-  const el = $('caption'), [w0, w1] = beats.w
-  if (t < w0 - 3000 || t > w1 + 15000) { el.classList.remove('on'); return }
-  let text = beats.list[0][1](state.arm)
-  for (const [at, fn] of beats.list) if (t >= at) text = fn(state.arm)
-  if (el.textContent !== text) el.textContent = text
-  el.classList.add('on')
+  x.strokeStyle = P.line; x.strokeRect(L + 0.5, 7.5, R - L - 1, 25)
+  x.fillStyle = P.ink2; x.font = '12px "IBM Plex Mono", monospace'; x.textAlign = 'center'; x.textBaseline = 'top'
+  for (let ms = 0; ms * 1000 <= range; ms += 10) { const px = Math.round(sx(ms * 1000)) + 0.5; x.fillRect(px - 0.5, 33, 1, 4); x.fillText(String(ms), px, 39) }
+  x.textAlign = 'right'; x.fillText('time to service [ms]', R, 58)
+  const queued = counts.reduce((p, q) => p + q, 0)
+  const live = onAir >= 0 ? `On air ${nodeName(a.air[onAir][4])} → ${nodeName(a.air[onAir][5][0])}, ${fmt(a.end[onAir] - t)} ms left` : 'Channel idle'
+  $('fifotext').textContent = `${live}\nQueued ${queued} frames, backlog ${fmt(backlog(a, t), 2)} ms`
 }
 
-function updateHUD(t) {
-  $('clock').textContent = `${fmtMs(t)} · 第 ${Math.floor(t / M.meta.period_us)} 拍`
-  const pct = t / 4e6 * 100
-  $('fill').style.width = pct + '%'; $('knob').style.left = pct + '%'
-  if (!scrubbing) $('time').value = String(Math.round(t))
-  for (const arm of [0, 1]) { const j = runningJ(arm, t); $('j' + arm).textContent = j == null ? '预热中' : j.toFixed(4) }
-  drawStrip(t)
-  drawCamera(t)
-  updateCaption(t)
+function updateLog(t) {
+  const times = M.arms[state.arm].eventTimes[state.group], list = M.arms[state.arm].events[state.group]
+  const now = lastAtMost(times, t), key = `${state.arm}/${state.group}/${now}`
+  if (key === logKey) return
+  logKey = key
+  const from = Math.max(0, now - 60), to = Math.min(list.length, now + 25)
+  let html = ''
+  for (let i = from; i < to; i++) {
+    const [at, who, what] = list[i]
+    html += `<tr class="${i === now ? 'now' : i > now ? 'next' : ''}"><td>${fmt(at)}</td><td>${esc(who)}</td><td>${esc(what)}</td></tr>`
+  }
+  const body = $('log').tBodies[0]; body.innerHTML = html
+  $('logtitle').textContent = `Event log, G${state.group + 1}, ${ARMS[state.arm].toLowerCase()} run`
+  const row = body.querySelector('tr.now'), box = $('logbox')
+  if (row) box.scrollTop = row.offsetTop - box.clientHeight / 2
 }
 
+function updateTracks(t) {
+  const c = $('tracks'), dpr = Math.min(devicePixelRatio, 2), W = c.clientWidth, H = c.clientHeight
+  if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr) }
+  const x = c.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, W, H)
+  const span = state.span, t0 = span >= END ? 0 : t - 0.75 * span, t1 = t0 + span
+  const L = 196, R = W - 14, sx = (u) => L + (u - t0) / span * (R - L)
+  const g = state.group, period = M.meta.period_us
+  const rows = [
+    { name: 'Channel, silent', h: 15, kind: 'gantt', arm: 0 },
+    { name: 'Channel, quantized', h: 15, kind: 'gantt', arm: 1 },
+    { name: `Gap error e_p, G${g + 1} [mm]`, h: 36, kind: 'ep', range: [-8, 8], ticks: [-5, 0, 5] },
+    { name: `Sample age, F${g + 1} [ms]`, h: 36, kind: 'age', range: [0, Math.ceil(M.maxAge / 10000) * 10], ticks: [0, 40, 80] },
+    { name: 'Channel backlog [ms]', h: 36, kind: 'backlog', range: [0, Math.ceil(M.maxQueue / 10000) * 10], ticks: [0, 20, 40] },
+  ]
+  let y = 8
+  for (const row of rows) { row.y = y; y += row.h + (row.kind === 'gantt' ? 4 : 10) }
+  const bottom = y - 6
+  x.font = '13px "IBM Plex Sans", sans-serif'; x.textBaseline = 'middle'
+  // shared background: warm-up, the traced event, control ticks
+  const shade = (a, b, color) => { const x0 = Math.max(L, sx(a)), x1 = Math.min(R, sx(b)); if (x1 > x0) { x.fillStyle = color; x.fillRect(x0, 4, x1 - x0, bottom - 4) } }
+  shade(0, M.meta.warmup_ticks * period, P.warm)
+  shade(M.meta.key.window_us[0], M.meta.key.window_us[1], P.event)
+  if (span <= 200e3) { x.fillStyle = P.grid; for (let k = Math.ceil(t0 / period); k * period <= t1; k++) x.fillRect(Math.round(sx(k * period)), 4, 1, bottom - 4) }
+  for (const row of rows) {
+    x.fillStyle = P.ink; x.textAlign = 'left'
+    x.fillText(row.name, 10, row.y + (row.kind === 'gantt' ? row.h / 2 : 9))
+    if (row.kind === 'gantt') {
+      const a = M.arms[row.arm]
+      x.globalAlpha = row.arm === state.arm ? 1 : 0.55
+      for (let i = Math.max(0, lastAtMost(a.start, t0) - 1); i < a.start.length && a.start[i] < t1; i++) {
+        if (a.end[i] < t0) continue
+        const x0 = Math.max(L, sx(a.start[i])), x1 = Math.min(R, sx(a.end[i]))
+        if (x1 <= x0) continue
+        x.fillStyle = TYPES[a.cat[i]].color; x.fillRect(x0, row.y, Math.max(1, x1 - x0 - 0.5), row.h)
+      }
+      x.globalAlpha = 1
+      x.strokeStyle = P.line; x.strokeRect(L + 0.5, row.y - 0.5, R - L - 1, row.h + 1)
+      continue
+    }
+    const [lo, hi] = row.range, sy = (v) => row.y + row.h - (clamp(v, lo, hi) - lo) / (hi - lo) * row.h
+    x.strokeStyle = P.line; x.lineWidth = 1; x.strokeRect(L + 0.5, row.y - 0.5, R - L - 1, row.h + 1)
+    x.fillStyle = P.ink2; x.textAlign = 'right'; x.font = '12px "IBM Plex Mono", monospace'
+    for (const v of row.ticks) { const py = Math.round(sy(v)) + 0.5; x.fillText(String(v), L - 6, py); x.fillStyle = P.grid; x.fillRect(L, py, R - L, 1); x.fillStyle = P.ink2 }
+    x.font = '13px "IBM Plex Sans", sans-serif'
+    for (const arm of [0, 1]) {
+      const a = M.arms[arm]
+      x.strokeStyle = P.ink; x.lineWidth = 1.4; x.setLineDash(arm ? [5, 3] : []); x.beginPath()
+      if (row.kind === 'age') { // a value per control tick, held until the next one
+        let first = true
+        for (let k = Math.max(0, Math.floor(t0 / period)); k * period <= t1 && k < M.meta.ticks; k++) {
+          const r = a.ticks[g][k]; if (r[9] == null) continue
+          const xa = Math.max(L, sx(k * period)), xb = Math.min(R, sx((k + 1) * period)), py = sy((r[4] - r[9]) / 1000)
+          if (first) { x.moveTo(xa, py); first = false } else x.lineTo(xa, py)
+          x.lineTo(xb, py)
+        }
+      } else {
+        const n = Math.max(2, Math.round(R - L))
+        for (let i = 0; i <= n; i++) {
+          const u = t0 + span * i / n
+          if (u < 0 || u >= END) continue
+          const v = row.kind === 'ep' ? kin(a.paths[2 * g], u)[0] - kin(a.paths[2 * g + 1], u)[0] - M.meta.gap_mm : backlog(a, u) / 1000
+          i ? x.lineTo(L + i, sy(v)) : x.moveTo(L, sy(v))
+        }
+      }
+      x.stroke()
+    }
+    x.setLineDash([])
+  }
+  // time axis and cursor
+  const raw = span / 8 / 1000, mag = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 5, 10].map((m) => m * mag).find((s) => s >= raw) * 1000
+  x.fillStyle = P.ink2; x.font = '12px "IBM Plex Mono", monospace'; x.textAlign = 'center'; x.textBaseline = 'top'
+  for (let u = Math.ceil(t0 / step) * step; u <= t1; u += step) { const px = Math.round(sx(u)) + 0.5; x.fillRect(px, bottom - 2, 1, 5); x.fillText(span >= 1e6 ? `${u / 1e6} s` : `${fmt(u, step < 1000 ? 1 : 0)}`, px, bottom + 5) }
+  x.textAlign = 'left'; x.fillText(span >= 1e6 ? 'time' : 'time [ms]', 10, bottom + 5)
+  x.fillStyle = P.ink; x.fillRect(Math.round(sx(t)) - 0.5, 4, 1.5, bottom - 2)
+}
+
+function updatePanels(t, onAir) {
+  const period = M.meta.period_us
+  $('hud').textContent = [`t      ${fmt(t)} ms   tick ${Math.floor(t / period)}`, `run    ${ARMS[state.arm]}`,
+    `view   ${{ iso: 'Iso, perspective', top: 'Top, orthographic', side: 'Side, orthographic', follow: `Follow G${state.group + 1}, perspective` }[state.view]}`,
+    `scale  gap error ×${state.mag} (display only)`].join('\n')
+  const near = t >= keyNote.w[0] - 5000 && t <= keyNote.w[1] + 10000
+  $('annot').classList.toggle('on', near && !keyNote.hidden)
+  for (const arm of [0, 1]) { const j = runningJ(arm, t); $('j' + arm).textContent = j == null ? 'warm-up' : j.toFixed(4) }
+  const j0 = runningJ(0, t), j1 = runningJ(1, t)
+  $('jd').textContent = j0 == null ? '–' : signed(j1 - j0, 4)
+  $('clock').textContent = `t = ${fmt(t)} ms · tick ${Math.floor(t / period)}`
+  $('ov-head').style.left = t / END * 100 + '%'
+  if (!scrubbing) $('seek').value = String(Math.round(t))
+  updateGroupState(t)
+  updateCamera(t)
+  updateFifo(t, onAir)
+  updateLog(t)
+  updateTracks(t)
+  drawScalebar()
+}
+
+// ---------- controls ----------------------------------------------------------------------------
+let scrubbing = false
 function bindUI() {
-  $('warm').style.width = M.meta.warmup_ticks * M.meta.period_us / 4e6 * 100 + '%'
-  $('keymark').style.left = M.meta.key.window_us[0] / 4e6 * 100 + '%'
-  $('j0').title = `回合 J ${M.arms[0].run.cost}`; $('j1').title = `回合 J ${M.arms[1].run.cost}`
-  const press = (sel, attr, value) => { for (const b of document.querySelectorAll(sel)) b.setAttribute('aria-pressed', String(b.dataset[attr] === String(value))) }
-  const setArm = (arm) => { state.arm = arm; $('arm0').setAttribute('aria-pressed', String(arm === 0)); $('arm1').setAttribute('aria-pressed', String(arm === 1)); camKey = ''; jump = true }
+  const meta = M.meta
+  $('types').innerHTML = TYPES.map((type, i) => {
+    const [lo, hi] = M.airtime[i]
+    const span = lo === hi ? `${lo} µs` : hi >= 1000 ? `${(lo / 1000).toFixed(2)}–${(hi / 1000).toFixed(2)} ms` : `${lo}–${hi} µs`
+    return `<i style="background:${type.color}"></i><span>${type.name}</span><span class="num">${span}</span>`
+  }).join('')
+  $('zonekey').innerHTML = LIGHTS.map((name) => `<span data-zone="${name}">${name}</span>`).join('')
+  const paintKey = () => { for (const s of $('zonekey').children) { s.style.background = P.zones[s.dataset.zone]; s.style.color = P.ink } }
+  paintKey()
+  new MutationObserver(paintKey).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', paintKey)
+  $('J0').textContent = M.arms[0].run.cost.toFixed(4); $('J1').textContent = M.arms[1].run.cost.toFixed(4)
+  $('Jd').textContent = signed(M.arms[1].run.cost - M.arms[0].run.cost, 4)
+  $('source').textContent = `Data data/bursty-e0.json · ${M.count.toLocaleString('en-US')} records · package ${meta.source_sha256.slice(0, 12)} · protocol ${meta.protocol_sha256.slice(0, 12)}`
+  $('check').textContent = meta.anchor ? `Export verified against ${meta.anchor}` : 'No committed extract to verify against'
+  keyNote = traced(); $('annot').innerHTML = keyNote.html
+  $('annotclose').onclick = () => { keyNote.hidden = true; dirty = true }
+  $('ov-warm').style.width = meta.warmup_ticks * meta.period_us / END * 100 + '%'
+  $('ov-key').style.left = meta.key.window_us[0] / END * 100 + '%'
+  const options = (id, list, value) => { $(id).innerHTML = list.map(([v, text]) => `<option value="${v}">${text}</option>`).join(''); $(id).value = String(value) }
+  options('speed', SPEEDS, state.speed); options('span', SPANS, state.span); options('mag', SCALES.map((s) => [s, `×${s}`]), state.mag)
+  $('speed').onchange = (e) => { state.speed = +e.target.value }
+  $('span').onchange = (e) => { state.span = +e.target.value; dirty = true }
+  $('mag').onchange = (e) => { state.mag = +e.target.value; dirty = true }
+  for (const id of ['links', 'ghost', 'zones', 'labels', 'grid']) {
+    $(id).checked = state[id]
+    $(id).onchange = (e) => { state[id] = e.target.checked; applyLayers(); dirty = true }
+  }
+  applyLayers()
+  const setArm = (arm) => { state.arm = arm; $('arm0').setAttribute('aria-pressed', String(arm === 0)); $('arm1').setAttribute('aria-pressed', String(arm === 1)); camKey = ''; dirty = true }
+  const setGroup = (g) => { state.group = g; for (const b of $('groups').children) b.setAttribute('aria-pressed', String(+b.dataset.group === g)); camKey = ''; if (state.view === 'follow' || state.view === 'side') setView(state.view); dirty = true }
   $('arm0').onclick = () => setArm(0); $('arm1').onclick = () => setArm(1)
-  for (const b of document.querySelectorAll('#views button')) b.onclick = () => setShot(b.dataset.shot)
-  for (const b of document.querySelectorAll('#speeds button')) b.onclick = () => { state.speed = +b.dataset.speed; press('#speeds button', 'speed', state.speed) }
-  for (const b of document.querySelectorAll('#cam .pick button')) b.onclick = () => { state.group = +b.dataset.group; press('#cam .pick button', 'group', state.group); camKey = ''; jump = true }
-  const play = (on) => { state.playing = on; $('play').textContent = on ? '❚❚' : '▶'; $('play').setAttribute('aria-label', on ? '暂停' : '播放') }
+  for (const b of $('views').children) b.onclick = () => setView(b.dataset.view)
+  for (const b of $('groups').children) b.onclick = () => setGroup(+b.dataset.group)
+  const seek = (t) => { state.t = clamp(t, 0, END - 1); dirty = true }
   $('play').onclick = () => play(!state.playing)
-  $('time').oninput = (e) => { state.t = +e.target.value; jump = true }
-  $('time').onpointerdown = () => { scrubbing = true }
+  $('back').onclick = () => { play(false); seek((Math.ceil(state.t / meta.period_us) - 1) * meta.period_us) }
+  $('fwd').onclick = () => { play(false); seek((Math.floor(state.t / meta.period_us) + 1) * meta.period_us) }
+  $('seek').oninput = (e) => seek(+e.target.value)
+  $('seek').onpointerdown = () => { scrubbing = true }
   addEventListener('pointerup', () => { scrubbing = false })
-  $('mag').onclick = () => { state.mag = MAGS[(MAGS.indexOf(state.mag) + 1) % MAGS.length]; $('mag').textContent = '×' + state.mag }
-  $('key').onclick = () => {
-    state.t = M.meta.key.window_us[0] - 2000; jump = true
-    state.speed = 0.001; press('#speeds button', 'speed', 0.001)
-    state.group = M.meta.key.group; press('#cam .pick button', 'group', state.group); camKey = ''
-    setArm(1); setShot('key'); play(true)
+  $('traced').onclick = () => {
+    keyNote.hidden = false
+    seek(meta.key.window_us[0] - 2000); setGroup(meta.key.group); setArm(1)
+    state.speed = 0.001; $('speed').value = '0.001'; state.span = 20e3; $('span').value = '20000'; play(true)
   }
   addEventListener('keydown', (e) => {
-    if (e.target.closest?.('input') && e.key !== ' ') return
+    if (e.target.closest?.('select, input') || (e.key === ' ' && e.target.closest?.('button'))) return
     if (e.key === ' ') { e.preventDefault(); play(!state.playing) }
-    else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { state.t = clamp(state.t + (e.key === 'ArrowRight' ? 1 : -1) * M.meta.period_us, 0, 4e6 - 1); jump = true }
-    else if (e.key === 'k' || e.key === 'K') $('key').click()
+    else if (e.key === 'ArrowRight') { e.preventDefault(); $('fwd').click() }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); $('back').click() }
+    else if (e.key === 'e' || e.key === 'E') $('traced').click()
   })
-  press('#speeds button', 'speed', state.speed); press('#cam .pick button', 'group', state.group)
-  setArm(state.arm); setShot(state.shot); play(state.playing); $('mag').textContent = '×' + state.mag
+  setArm(state.arm); setGroup(state.group); play(state.playing)
+}
+function play(on) {
+  state.playing = on
+  $('playicon').setAttribute('d', on ? 'M3 2h4v12H3zM9 2h4v12H9z' : 'M4 2v12l10-6z')
+  $('play').setAttribute('aria-label', on ? 'Pause' : 'Play')
+}
+function applyLayers() {
+  grid.visible = ruler.visible = state.grid && state.view !== 'side' // in elevation the floor grid collapses onto a line
+  for (const label of ruler.children) if (label.isCSS2DObject) label.visible = ruler.visible
+  for (const zone of lanes.zones) zone.visible = state.zones
 }
 
 // ---------- loop --------------------------------------------------------------------------------
-let jump = true, scrubbing = false, prev = performance.now()
-let failures = 0
+let dirty = true, prevNow = performance.now(), failures = 0, lastT = -1
 function frame(now) {
   requestAnimationFrame(frame)
   try { step(now) } catch (error) { if (failures++ < 3) console.error(error) }
 }
 function step(now) {
-  const dtReal = Math.min(0.1, (now - prev) / 1000); prev = now; realClock += dtReal
-  const dtSim = state.playing ? dtReal * state.speed : 0
-  if (state.playing) {
-    state.t += dtSim * 1e6
-    if (state.t >= 4e6 - 1) { state.t = 0; jump = true }
-  }
+  const dt = Math.min(0.1, (now - prevNow) / 1000); prevNow = now
+  const dtSim = state.playing ? dt * state.speed : 0
+  if (state.playing) { state.t += dtSim * 1e6; if (state.t >= END - 1) { state.t = END - 1; play(false) } }
   const t = state.t
-  updateVehicles(t, dtSim, jump)
-  updateRadio(t, Math.max(dtSim, 1e-5))
-  const r = look.robot, s = t / 1e6
-  r.turret.rotation.y = Math.sin(s * 1.3) * 0.9; r.upper.rotation.z = -0.5 + Math.sin(s * 1.7) * 0.25; r.fore.rotation.z = 1.2 + Math.sin(s * 2.1 + 1) * 0.35
-  updateCamera(dtReal)
-  if (Math.abs(t - lastT) > 0 || jump) updateHUD(t)
-  jump = false; lastT = t
+  if (t === lastT && !dirty && !state.playing) return
+  updateVehicles(t)
+  const onAir = updateLinks(t, clamp(dtSim * 4e6, 150, 15000))
+  if (state.view === 'follow' || state.view === 'side') follow()
   renderer.render(scene, camera)
   labels.render(scene, camera)
+  drawTriad()
+  updatePanels(t, onAir)
+  lastT = t; dirty = false
 }
 }
