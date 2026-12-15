@@ -184,7 +184,23 @@ function runningJ(arm, t) {
 let M
 const start = (saved) => {
   for (const key of Object.keys(state)) if (saved && typeof saved[key] === typeof state[key]) state[key] = saved[key]
+  readLink()
   init().catch((error) => { loadText.textContent = 'Loading failed: ' + error.message; console.error(error) })
+}
+// A link can name a moment: ?t=190.42&run=quantized&view=iso&group=1&play=0 (t in ms, group from 1)
+function readLink() {
+  const q = new URLSearchParams(location.search), num = (k) => q.has(k) && Number.isFinite(+q.get(k)) ? +q.get(k) : null
+  if (num('t') != null) state.t = clamp(num('t') * 1000, 0, END - 1)
+  if (q.has('run')) state.arm = q.get('run') === 'quantized' ? 1 : 0
+  if (['iso', 'top', 'side', 'follow'].includes(q.get('view'))) state.view = q.get('view')
+  if (num('group') != null) state.group = clamp(Math.round(num('group')) - 1, 0, 2)
+  if (num('span') != null && SPANS.some(([v]) => v === num('span') * 1000)) state.span = num('span') * 1000
+  if (q.has('play')) state.playing = q.get('play') !== '0'
+  if (['light', 'dark'].includes(q.get('theme'))) document.documentElement.dataset.theme = q.get('theme')
+}
+function link() {
+  const q = new URLSearchParams({ t: fmt(state.t), run: state.arm ? 'quantized' : 'silent', view: state.view, group: String(state.group + 1), play: '0' })
+  return `${location.origin}${location.pathname}?${q}`
 }
 window.claude?.hot?.snapshot?.(() => ({ ...state }))
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {})
@@ -235,7 +251,8 @@ function label(text, x, y, z, parent = scene, cls = 'lbl') {
 
 function buildScene() {
   P = THEMES[isDark() ? 'dark' : 'light']
-  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
+  // ?capture keeps the last frame in the canvas, so a headless browser can take a still of a paused replay
+  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: new URLSearchParams(location.search).has('capture') })
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
   renderer.outputEncoding = THREE.sRGBEncoding
   renderer.setClearColor(0x000000, 0)
@@ -878,6 +895,11 @@ function bindUI() {
   $('back').onclick = () => { play(false); seek((Math.ceil(state.t / meta.period_us) - 1) * meta.period_us) }
   $('fwd').onclick = () => { play(false); seek((Math.floor(state.t / meta.period_us) + 1) * meta.period_us) }
   $('seek').oninput = (e) => seek(+e.target.value)
+  $('copylink').onclick = async () => {
+    const button = $('copylink')
+    try { await navigator.clipboard.writeText(link()); button.textContent = 'Copied' } catch { button.textContent = 'Copy failed' }
+    setTimeout(() => { button.textContent = 'Copy link' }, 1600)
+  }
   $('seek').onpointerdown = () => { scrubbing = true }
   addEventListener('pointerup', () => { scrubbing = false })
   $('traced').onclick = () => {
