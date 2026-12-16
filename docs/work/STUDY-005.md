@@ -9,8 +9,8 @@
 - 依[决策 0009](../decisions/0009-claude-takeover.md)，Claude 自 `5689957` 起接手交付与送审。Codex 在 `4ed043a` 后接管实现（改写前记作 `012dfe1`），完整审查基线为 `c4ee2df`（改写前 `c4b3470`）。旧提交号的对照与共同树对象见 [history_rewrite.json](../../studies/study_005/history_rewrite.json)。
 - [设计](../protocols/STUDY-005-design.md) · [补充](../protocols/STUDY-005-supplement.md) · [冻结说明](../protocols/STUDY-005.md) · [机器协议](../../studies/study_005/protocol.json)。
 - `590d9df` 校准和补算，`37b2bcf` 冻结，`a9182b7` 留出，`8a4f00e` 机制，均已入库，36,648 次正式运行零失败，无需重启长任务。
-- 独立验收 `367b7bb` 退回，见[退回意见](../reviews/STUDY-005-evidence.md)。主判读、复算和冻结证据均未发现问题。须在报告与上下文补写空广播格的配平消融并修正对新方法的总评，注明整段墙钟的来源，并把分工指向 0009。无需重跑。
-- 下一动作：开发对话批量修改后重新送审。由另开的全新 Claude 对话按累计增量复验，运行 `python -B docs/reviews/study005_audit.py`。[表格](../../studies/study_005/tables.md) · [重放](../../studies/study_005/replay.json)。
+- 独立验收 `367b7bb` 退回，见[退回意见](../reviews/STUDY-005-evidence.md)。三项文字修改已完成，无重跑：报告补写空广播格的配平消融，分述名义 95% 与 8 格 Bonferroni 校正后的结论，并把“没有一致优势”限定于量化格；整段墙钟改为清单可核对的逐次运行墙钟之和；上下文的分工指向 0009。任务书头行与末段关于 Codex 验收的文字属冻结前的历史契约，以 0009 为准。
+- 下一动作：原验收对话按累计增量复验 `367b7bb..HEAD`。其中合并入的 main 只改 README、站点与三维回放文件。运行 `python -B docs/reviews/study005_audit.py`。[表格](../../studies/study_005/tables.md) · [重放](../../studies/study_005/replay.json)。
 
 ## 研究问题与判断
 
