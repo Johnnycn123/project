@@ -61,7 +61,7 @@ Append `--output runs/two_tick.json` to save a record with input and source fing
 
 ## Findings
 
-Four studies connect individual sensing decisions to closed-loop fleet behaviour. The linked reports and review records are in Chinese.
+Five studies connect individual sensing decisions to closed-loop fleet behaviour. The linked reports and review records are in Chinese.
 
 | Report | Finding under the tested conditions | Review |
 | :--- | :--- | :--- |
@@ -69,8 +69,7 @@ Four studies connect individual sensing decisions to closed-loop fleet behaviour
 | [02 · Action choice](docs/reports/STUDY-002.md) | The fast path won on some trajectories. The precise path had lower mean cost in all 12 groups defined by information available at decision time. | [Record](docs/reviews/STUDY-002.json) |
 | [03 · Refinement](docs/reports/STUDY-003.md) | In the follow-up study, the interaction between refinement and feedback fell inside the predeclared equivalence margin. Its interval crossed zero, leaving the direction unresolved. | [Record](docs/reviews/STUDY-003.json) |
 | [04 · Heavy load](docs/reports/STUDY-004.md) | Across two processor speeds and two action sets, all four upper bounds on net benefit for the tested policy families fell below the engineering threshold of `0.05`. | [Record](docs/reviews/STUDY-004.json) |
-
-**Under review**　[05 · Feedback budget](docs/reports/STUDY-005.md): the pre-selected budget of one opportunity in eight cut broadcast airtime from 3.84% to 0.48% and beat broadcasting at every opportunity, but still lost to silence. Independent acceptance is in progress; see the [task](docs/work/STUDY-005.md).
+| [05 · Feedback budget](docs/reports/STUDY-005.md) | Sending at a pre-selected one opportunity in eight cut broadcast airtime from 3.84% to 0.48% and beat broadcasting at every opportunity, but still lost to silence. | [Record](docs/reviews/STUDY-005.json) |
 
 <details markdown="1">
 <summary><strong>Replay individual studies and regenerate figures</strong></summary>

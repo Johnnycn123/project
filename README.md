@@ -61,7 +61,7 @@ python -B tools/run_reference.py examples/two_tick.json
 
 ## 研究结果
 
-四项研究从单次感知决策推进到多车闭环。报告给出适用条件和复现方法，复核记录说明如何检查结论。
+五项研究从单次感知决策推进到多车闭环。报告给出适用条件和复现方法，复核记录说明如何检查结论。
 
 | 报告 | 在所测条件下观察到什么 | 复核 |
 | :--- | :--- | :--- |
@@ -69,8 +69,7 @@ python -B tools/run_reference.py examples/two_tick.json
 | [02 · 动作选择](docs/reports/STUDY-002.md) | 个别轨迹上快路径更好，但按选路时可见的信息分组后，12 个分组中精路径的平均代价都更低。 | [记录](docs/reviews/STUDY-002.json) |
 | [03 · 渐进精化](docs/reports/STUDY-003.md) | 补充研究中，精化对反馈收益的影响落在预设等效范围内。区间跨零，方向仍未确定。 | [记录](docs/reviews/STUDY-003.json) |
 | [04 · 高负载](docs/reports/STUDY-004.md) | 在两种处理速度和两种动作集下，所测策略族的净收益上界均低于预设工程阈值 `0.05`。 | [记录](docs/reviews/STUDY-004.json) |
-
-**审查中**　[05 · 反馈预算](docs/reports/STUDY-005.md)：预选的 1/8 发送预算把广播占用从 3.84% 降到 0.48%，比每次广播好，但仍不如始终静默。独立验收进行中，见[任务书](docs/work/STUDY-005.md)。
+| [05 · 反馈预算](docs/reports/STUDY-005.md) | 预选的 1/8 发送预算把广播占用从 3.84% 降到 0.48%，比每次广播好，但仍不如始终静默。 | [记录](docs/reviews/STUDY-005.json) |
 
 <details markdown="1">
 <summary><strong>逐项重放实验和再生图表</strong></summary>
