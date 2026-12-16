@@ -1,0 +1,42 @@
+{
+  "task": "STUDY-005",
+  "reviewer": "Claude",
+  "review_context": "2eeaa777-bd9d-43aa-b097-63b1c883648a",
+  "verdict": "accepted",
+  "revision": "e12f8b02b0d0de0deef76effdc8f59c422eb4a69",
+  "baseline": "c4ee2dfcf574af06f2db77513c0ca954a6310320",
+  "returned_revision": "367b7bbced53728cac5430a2819d808360776596",
+  "pull_request": "https://github.com/Johnnycn123/shared-channel-robot-control/pull/17",
+  "scope": "×4 渐进为主工况、×8 为描述性对照，Poisson 0.65、c8s4-r4w4，三组虚拟车、冻结的有限候选与 283 个留出回合。接受预选 1/8 未同时胜过静默与全频的判读：G 联合名义 95% 界 [−0.00276, −0.00136]，四个中间点均排除同时改善。机制部分只接受固定 ×4 全频规则下的描述性估计，单机会积分区间跨零。不外推到其他策略、预算或工况。复核细节见 docs/reviews/STUDY-005-evidence.md。",
+  "counterexample": "尝试推翻 1/8 未同时改善的判读。删去对 1/8 最不利的 20 个回合后，S − Q 仍为 −0.00125 [−0.00186, −0.00064]。逐个删回合的剩余均值范围为 [−0.002119, −0.001995]。仅 90/283 回合 S − Q 为正，符号检验 p < 10⁻⁹，中位数为 −0.00182。以自写 t 分位数和自定种子的回合自助复算，读法不变。资源对照 S − R = −0.00249，大于内容增益 M − Q = +0.00004。p† 选频、静默补足到 48 条和样本量规则复算均与冻结值一致。另核对了配平索引与优胜者、端点规则差异（F(0) 是无消息的 12 号规则，不是独立选出的静默规则）、重叠回合协方差（SE 0.07163，z +0.36）和历史改写对照表，均与交付一致。随机抽 12 个留出臂 × 回合和 3 个机制样本 × 4 世界重放，24/24 与记录相同。未找到推翻主判读的反例。在 367b7bb 退回三处报告文字：漏报空广播格的配平消融，新方法在四个非退化空广播格名义上都更好、三格经 8 格校正后仍成立，报告却总评为没有一致优势；两段整段墙钟无入库来源；上下文的分工仍指向 0008。e12f8b0 已逐项改正，期间冻结数据与运行代码未变。",
+  "checks": [
+    {
+      "command": "git diff c4ee2df...367b7bb（全差异）；git diff --name-only 367b7bb e12f8b0 -- src tests tools studies docs/reports/figures docs/protocols docs/decisions；git diff origin/main e12f8b0 -- README.en.md _config.yml _layouts assets docs/assets showcase",
+      "outcome": "复验增量只涉及报告、上下文、任务书、状态表、README 和本审查文件。代码、测试、工具、研究数据、图和协议均未变。合入的 main 只带来站点与三维回放文件，README.en 只多出 STUDY-005 审查中的说明。docs/reviews 与审查分支 cbaee6e 相同。"
+    },
+    {
+      "command": "PYTHONUTF8=1 python -B tools/verify.py（Windows、CPython 3.10.5），分别在 367b7bb 与 e12f8b0 上运行；另查 PR #17 在 e12f8b0 上的 CI",
+      "outcome": "两版均为 382 项通过。e12f8b0 的 CI 在 ubuntu Python 3.10 和 windows Python 3.14 上通过。"
+    },
+    {
+      "command": "python -B tools/study5_budget.py check；python -B tools/run_study5.py analyze；tables；figures；replay（e12f8b0）",
+      "outcome": "8 个输入核对通过，运行摘要为 d153cbb…。results.json、tables.md、五幅图与 replay.json 逐字节重现，工作树保持干净。18 次留出重放和两次极端机会的四世界重放均一致。"
+    },
+    {
+      "command": "python -B docs/reviews/study005_audit.py（e12f8b0）",
+      "outcome": "不导入包。12 个冻结输入与 9 对改写提交的树对象一致。60 臂 × 283 回合齐全、有限，方法摘要与协议一致。G = −0.00206 [−0.00276, −0.00136]。8 格校正后的 G 上限依次为 −0.00121、−0.00212、−0.00684、−0.00951。R = IQ = IN 恒等成立。配平索引与优胜者复算一致。机制端点差 +0.08717，积分 +0.11324 [−0.02722, +0.25370]，计入重叠协方差后 z 为 +0.36（×8 为 −1.06）。"
+    },
+    {
+      "command": "从 c499b76 到 e12f8b0，按 ANALYSIS_ONLY 计算 src/autonomy_lab 的运行摘要；用 git rev-parse 解析 history_rewrite.json 中新旧提交的 ^{tree}",
+      "outcome": "运行摘要始终为 d153cbb92524775b2da730bd5a473ac2dbc455d53b9ea5ecacdcdaa274f37a49。新旧提交的树对象与主题均一致，冻结文件中的旧提交号都在表中。"
+    },
+    {
+      "command": "抽样重放：随机 12 个留出臂 × 回合与 3 个机制样本 × 4 世界，用仓库运行器从场景生成重跑（8 进程）",
+      "outcome": "24/24 的代价、分组代价与账本和入库记录一致。"
+    },
+    {
+      "command": "对照退回意见核对 4079760 与 e12f8b0 的报告、上下文和任务书文字",
+      "outcome": "报告按量化格与空广播格分述配平消融，给出名义 95% 与 8 格 Bonferroni 的结论，数值与独立复算一致，并把“没有一致优势”限定于量化格。整段墙钟改为清单中可核对的逐次运行墙钟之和（42,920.7 s、59,301.7 s 及分项），并注明整段实际耗时未入库。上下文的分工指向 0009，也补写了消融结论。"
+    }
+  ]
+}

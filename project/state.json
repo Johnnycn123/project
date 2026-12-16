@@ -4,7 +4,7 @@
   "context": "docs/context.md",
   "architecture": "docs/architecture.md",
   "decisions": ["docs/decisions/0001-foundation.md", "docs/decisions/0002-two-tick-grants.md", "docs/decisions/0003-delivery-reviews.md", "docs/decisions/0004-wire-payload.md", "docs/decisions/0005-history-information.md", "docs/decisions/0006-feedback-comparisons.md", "docs/decisions/0007-feedback-budget.md", "docs/decisions/0008-independent-review.md", "docs/decisions/0009-claude-takeover.md"],
-  "current_task": "STUDY-005",
+  "current_task": null,
   "tasks": [
     {
       "id": "REF-001",
@@ -64,13 +64,13 @@
     {
       "id": "STUDY-005",
       "spec": "docs/work/STUDY-005.md",
-      "status": "in_review",
-      "prior_states": ["ready", "in_progress", "in_review", "changes_requested", "in_progress"],
+      "status": "accepted",
+      "prior_states": ["ready", "in_progress", "in_review", "changes_requested", "in_progress", "in_review"],
       "developer": "Claude",
       "implementation_contexts": ["01a27635-9265-7c90-bbdd-3ca19b14e783", "01a2763a-f69a-70c3-9d43-496521a58ef8",
                                   "83d715a4-b3cb-448e-a1d3-5f9f0fdc2637", "a166c731-2502-4281-9322-4bbc23b3be36"],
       "reviewer": "Claude",
-      "review_record": null
+      "review_record": "docs/reviews/STUDY-005.json"
     }
   ]
 }
