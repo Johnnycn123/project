@@ -207,6 +207,17 @@ def analyze(protocol: dict, protocol_sha: str, records: dict, antecedent: dict) 
                               (ordered_sum(primary_values) - min(primary_values)) / (len(episodes) - 1)]}
 
 
+DESCRIPTIVE_ORDER = ("S - R", "R - Q", "F - Q", "S - A/fast", "S - A/progressive", "S - A/precise")
+
+
+def arm_order(results: dict) -> list[str]:
+    """Main arms first, then the other budget winners by p, then the anchors."""
+    main = [a for a in ("S", "Q", "F", "N", "R") if a in results["arms"]]
+    budgets = [f"Q{b}" for b in s6.BUDGETS if f"Q{b}" in results["arms"]]
+    anchors = [f"A/{a}" for a in ("fast", "progressive", "precise") if f"A/{a}" in results["arms"]]
+    return main + budgets + anchors
+
+
 # --- tables -----------------------------------------------------------------------------------------------------------
 
 
@@ -242,17 +253,19 @@ def render_tables(protocol: dict, results: dict) -> str:
               f"[{results['leave_one_out'][0]:+.5f}, {results['leave_one_out'][1]:+.5f}]。", "",
               f"## 3　次要量（同时推断，每个区间 {results['secondary_level']:.4f}）", "", "| 差 | 均值与区间 |", "| --- | --- |"]
     names = {"S - F": "S* − F*（免费同内容的族内收益）", "N - Q": "N* − Q†（同空口的内容）", "S - N": "S* − N*（空口与选策）"}
-    for key, entry in results["secondary"].items():
-        lines.append(f"| {names[key]} | {_fmt(entry)} |")
+    for a, b in r6.SECONDARY:
+        lines.append(f"| {names[f'{a} - {b}']} | {_fmt(results['secondary'][f'{a} - {b}'])} |")
     lines += ["", "## 4　描述性对照（名义 95%）", "", "| 差 | 均值与区间 |", "| --- | --- |"]
-    for key, entry in results["descriptive"].items():
-        lines.append(f"| {key} | {_fmt(entry)} |")
+    for key in DESCRIPTIVE_ORDER:
+        lines.append(f"| {key} | {_fmt(results['descriptive'][key])} |")
     lines += ["", "## 5　各预算的付费赢家", "", "| p | 臂 | J(S*) − J | 实际空口份额 |", "| --- | --- | --- | ---: |"]
-    for b, entry in results["budgets"].items():
+    for b in s6.BUDGETS:
+        entry = results["budgets"][b]
         lines.append(f"| {b} | {entry['arm']} | {_fmt(entry['S - arm'])} | {entry['airtime_share']:.4f} |")
     lines += ["", "## 6　各臂的动作与处理器", "",
               "| 臂 | 平均 J | 快 | 精 | 渐进 | 跳帧 | 精化离空口占忙碌 | 反馈空口份额 |", "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"]
-    for arm, a in results["arms"].items():
+    for arm in arm_order(results):
+        a = results["arms"][arm]
         share = a["shares"]
         off = a.get("processor", {}).get("off_air_share_of_busy")
         lines.append(f"| {LABELS.get(arm, arm)} | {a['mean_J']:.5f} | {share['fast']:.3f} | {share['precise']:.3f} | "
@@ -268,7 +281,8 @@ def contrast_figure(results: dict) -> str:
     rows = [{"label": "D = S* − Q†（主量）", "series": 0, **{k: results["primary"][k] for k in ("mean", "low", "high")},
              "tip": f"95%：{_fmt(results['primary'])}"}]
     names = {"S - F": "S* − F*", "N - Q": "N* − Q†", "S - N": "S* − N*"}
-    for key, entry in results["secondary"].items():
+    for a, b in r6.SECONDARY:
+        key, entry = f"{a} - {b}", results["secondary"][f"{a} - {b}"]
         rows.append({"label": f"{names[key]}（次要）", "series": 1, **{k: entry[k] for k in ("mean", "low", "high")},
                      "tip": f"{results['secondary_level']:.4f}：{_fmt(entry)}"})
     for key in ("S - R", "R - Q", "F - Q"):
@@ -284,7 +298,8 @@ def contrast_figure(results: dict) -> str:
 
 def budget_figure(results: dict) -> str:
     points = [{"x": 0.0, "y": 0.0, "tip": "静默 S*"}]
-    for b, entry in results["budgets"].items():
+    for b in sorted(s6.BUDGETS, key=s6.p_value):
+        entry = results["budgets"][b]
         e = entry["S - arm"]
         points.append({"x": entry["airtime_share"], "y": e["mean"], "emphasis": b == results["p_dagger"],
                        "label": "p†" if b == results["p_dagger"] else "",
@@ -302,8 +317,8 @@ def budget_figure(results: dict) -> str:
 
 def action_figure(results: dict) -> str:
     rows = []
-    for arm, a in results["arms"].items():
-        share = a["shares"]
+    for arm in arm_order(results):
+        share = results["arms"][arm]["shares"]
         values = [share["fast"], share["progressive"], share["precise"], share["skipped_cpu"]]
         rows.append({"label": LABELS.get(arm, arm), "values": values,
                      "tips": [f"{name} {v:.3f}" for name, v in zip(("快", "渐进", "精", "跳帧"), values)]})
