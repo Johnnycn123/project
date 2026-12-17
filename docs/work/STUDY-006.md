@@ -6,8 +6,11 @@
 
 ## 接续
 
-- 分支 `claude/study-006`，基线 `dcebf93`（PR #17 合并后的 main）。
-- 下一动作：提交设计协议后运行前件探针。
+- 分支 `claude/study-006`，基线 `dcebf93`（PR #17 合并后的 main），工作树 `C:\Users\Johnny\VSC\project-study-006`。设计协议 `4490347`，前件结果与留出、分析代码见本段所在提交。
+- 前件（[结果](../../studies/study_006/antecedent/antecedent.json)，1,800 次运行零失败）：×24 覆盖（竞赛比值 0.537，消息增益 0.01255，挤占 0.0118）；×32 覆盖（0.402，0.00827，0.0730），H2 可在 ×32 作条件判断；×40 竞赛比值 0.318 未覆盖。
+- `study6_run`（预演、冻结、留出）与 `study6_analysis`（分析、表格、图、重放）已写、未实跑。它们与 `study6` 一起决定运行摘要，校准开始后不能再改。
+- 下一动作：先在临时命名空间和临时目录用极小预算把 train → select → finalists（main、null）→ pilot → freeze → heldout → analyze/tables/figures/replay 冒烟走通，修完再提交；然后依次运行 `python -B tools/run_study6.py train`、`select`、`finalists`，再加 `--side null` 各一遍，接着 `pilot`、提交校准、`freeze`、提交协议、`heldout`。长任务用 Start-Process 后台启动，8 个进程。
+- 无阻塞。
 
 ## 研究问题与判断
 
