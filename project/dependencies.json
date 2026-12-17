@@ -7,6 +7,7 @@
   "conditional": ["calibration", "enumeration", "fleet", "numeric", "study"],
   "conditional_stats": ["numeric", "stats"],
   "contrast_model": ["enumeration", "fleet", "numeric"],
+  "crowding_reference": [],
   "enumeration": [],
   "experiment": ["reference"],
   "family_bounds": ["numeric", "stats"],
@@ -37,6 +38,8 @@
   "study5_analysis": ["calibration", "fleet", "ladder_profile", "marginal", "numeric", "stats", "study", "study3", "study5", "study5_run", "svgplot"],
   "study5_cli": ["study5", "study5_analysis", "study5_run"],
   "study5_run": ["calibration", "ladder_profile", "stats", "study", "study3", "study5"],
+  "study6": ["antecedent", "calibration", "conditional", "contrast_model", "enumeration", "fleet", "ladder_profile", "numeric", "staleness_model", "stats", "study", "study3", "study4", "study5"],
+  "study6_cli": ["crowding_reference", "study", "study6"],
   "svgplot": [],
   "vision": ["numeric"]
 }

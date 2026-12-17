@@ -9,6 +9,7 @@ from dataclasses import replace
 from autonomy_lab import antecedent as ante
 from autonomy_lab import study3 as s3
 from autonomy_lab import study4 as s4
+from autonomy_lab import study6 as s6
 from autonomy_lab.fleet import make_scenario, run_episode
 from autonomy_lab.study import method_from_dict
 
@@ -124,6 +125,46 @@ class ShadowTests(unittest.TestCase):
                 for key in totals:
                     totals[key] += counts[key]
         self.assertEqual(totals["charged"], 3 * config.groups * (config.ticks - config.warmup_ticks))
+
+
+class HorizonTests(unittest.TestCase):
+    """Decision 0010: a first job ending after the run's last instant never submitted its refinement."""
+
+    @staticmethod
+    def logged(fast=200, logged_refine=None):
+        jobs = [{"kind": "fast", "submit_us": 0, "start_us": 0, "duration_us": fast}]
+        if logged_refine is not None:
+            jobs.append({"kind": "refine", "submit_us": fast, "start_us": logged_refine, "duration_us": 500})
+        return [{**frame(0, 0, fast=fast), "action": "progressive", "jobs": jobs}]
+
+    def test_a_first_job_ending_after_the_horizon_needs_no_refinement(self):
+        frames = self.logged()
+        shadow = ante.shadow_schedule(frames, 10_000, True)
+        with self.assertRaises(AssertionError):
+            ante.check_shadow(frames, shadow)          # STUDY-004's check knows no horizon
+        ante.check_shadow(frames, shadow, horizon_us=199)
+
+    def test_a_first_job_ending_exactly_at_the_horizon_still_submits_it(self):
+        frames = self.logged()
+        shadow = ante.shadow_schedule(frames, 10_000, True)
+        with self.assertRaises(AssertionError):
+            ante.check_shadow(frames, shadow, horizon_us=200)
+        ante.check_shadow(self.logged(logged_refine=200), shadow, horizon_us=200)
+
+    def test_a_slow_processor_run_ending_inside_a_coarse_stage_replays(self):
+        config = replace(s6.condition_config_at(32), ticks=120)
+        method = method_from_dict(s4.fixed_method("always_progressive", True, "silent", "progressive"))
+        scenario = make_scenario(config, "test-study006-horizon", "c", 6)
+        result = run_episode(config, scenario, method, PROFILE, cpu_log=True)
+        frames = [f for f in result.cpu_log if f["group"] == 1]
+        horizon = config.ticks * config.period_us
+        shadow = ante.shadow_schedule(frames, config.period_us, True)
+        self.assertGreater(shadow[-1]["first_end_us"], horizon)
+        self.assertNotIn("refine", [job["kind"] for job in frames[-1]["jobs"]])
+        with self.assertRaises(AssertionError):
+            ante.crowding(frames, config.period_us, config.warmup_ticks)
+        counts = ante.crowding(frames, config.period_us, config.warmup_ticks, horizon)
+        self.assertEqual(counts["charged"], config.ticks - config.warmup_ticks)
 
 
 class ProbeTests(unittest.TestCase):

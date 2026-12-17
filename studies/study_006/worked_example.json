@@ -1,0 +1,200 @@
+{
+ "cases": {
+  "cancellable": {
+   "best_blind": "23/20",
+   "best_informed": "9/8",
+   "blind": {
+    "fast": "5/4",
+    "precise": "5/4",
+    "progressive": "23/20"
+   },
+   "cancellable": true,
+   "crowding": {
+    "B|fast": "0",
+    "B|precise": "0",
+    "B|progressive": "1/20",
+    "E|fast": "0",
+    "E|precise": "0",
+    "E|progressive": "0"
+   },
+   "delivery": {
+    "B|fast": "3/2",
+    "B|precise": "5/4",
+    "B|progressive": "5/4",
+    "E|fast": "1",
+    "E|precise": "5/4",
+    "E|progressive": "1"
+   },
+   "identity_0002": "1/40",
+   "identity_with_each_state_k": {
+    "B": "1/20",
+    "E": "0"
+   },
+   "informed": {
+    "fast/fast": "5/4",
+    "fast/precise": "9/8",
+    "fast/progressive": "23/20",
+    "precise/fast": "11/8",
+    "precise/precise": "5/4",
+    "precise/progressive": "51/40",
+    "progressive/fast": "5/4",
+    "progressive/precise": "9/8",
+    "progressive/progressive": "23/20"
+   },
+   "k_by_state": {
+    "B": "1/20",
+    "E": "0"
+   },
+   "losses": {
+    "B|fast": "3/2",
+    "B|precise": "5/4",
+    "B|progressive": "13/10",
+    "E|fast": "1",
+    "E|precise": "5/4",
+    "E|progressive": "1"
+   },
+   "p": "1/2",
+   "schedule": {
+    "coarse": 1,
+    "early_grant": 3,
+    "late_loss": "1/10",
+    "next_deadline": 11,
+    "next_job": 1,
+    "next_sample": 10,
+    "precise": 8,
+    "refine": [
+     6,
+     10
+    ]
+   },
+   "state_independent": false,
+   "value": "1/40"
+  },
+  "non-cancellable": {
+   "best_blind": "47/40",
+   "best_informed": "9/8",
+   "blind": {
+    "fast": "5/4",
+    "precise": "5/4",
+    "progressive": "47/40"
+   },
+   "bound": "1/20",
+   "cancellable": false,
+   "crowding": {
+    "B|fast": "0",
+    "B|precise": "0",
+    "B|progressive": "1/20",
+    "E|fast": "0",
+    "E|precise": "0",
+    "E|progressive": "1/20"
+   },
+   "delivery": {
+    "B|fast": "3/2",
+    "B|precise": "5/4",
+    "B|progressive": "5/4",
+    "E|fast": "1",
+    "E|precise": "5/4",
+    "E|progressive": "1"
+   },
+   "identity": "1/20",
+   "informed": {
+    "fast/fast": "5/4",
+    "fast/precise": "9/8",
+    "fast/progressive": "23/20",
+    "precise/fast": "11/8",
+    "precise/precise": "5/4",
+    "precise/progressive": "51/40",
+    "progressive/fast": "51/40",
+    "progressive/precise": "23/20",
+    "progressive/progressive": "47/40"
+   },
+   "losses": {
+    "B|fast": "3/2",
+    "B|precise": "5/4",
+    "B|progressive": "13/10",
+    "E|fast": "1",
+    "E|precise": "5/4",
+    "E|progressive": "21/20"
+   },
+   "p": "1/2",
+   "schedule": {
+    "coarse": 1,
+    "early_grant": 3,
+    "late_loss": "1/10",
+    "next_deadline": 11,
+    "next_job": 1,
+    "next_sample": 10,
+    "precise": 8,
+    "refine": [
+     6,
+     10
+    ]
+   },
+   "state_independent": true,
+   "value": "1/20"
+  },
+  "slow precise": {
+   "best_blind": "47/40",
+   "best_informed": "23/20",
+   "blind": {
+    "fast": "5/4",
+    "precise": "27/20",
+    "progressive": "47/40"
+   },
+   "bound": "1/40",
+   "cancellable": false,
+   "crowding": {
+    "B|fast": "0",
+    "B|precise": "1/10",
+    "B|progressive": "1/20",
+    "E|fast": "0",
+    "E|precise": "1/10",
+    "E|progressive": "1/20"
+   },
+   "delivery": {
+    "B|fast": "3/2",
+    "B|precise": "5/4",
+    "B|progressive": "5/4",
+    "E|fast": "1",
+    "E|precise": "5/4",
+    "E|progressive": "1"
+   },
+   "informed": {
+    "fast/fast": "5/4",
+    "fast/precise": "47/40",
+    "fast/progressive": "23/20",
+    "precise/fast": "57/40",
+    "precise/precise": "27/20",
+    "precise/progressive": "53/40",
+    "progressive/fast": "51/40",
+    "progressive/precise": "6/5",
+    "progressive/progressive": "47/40"
+   },
+   "losses": {
+    "B|fast": "3/2",
+    "B|precise": "27/20",
+    "B|progressive": "13/10",
+    "E|fast": "1",
+    "E|precise": "27/20",
+    "E|progressive": "21/20"
+   },
+   "p": "1/2",
+   "schedule": {
+    "coarse": 1,
+    "early_grant": 3,
+    "late_loss": "1/10",
+    "next_deadline": 11,
+    "next_job": 1,
+    "next_sample": 10,
+    "precise": 16,
+    "refine": [
+     6,
+     10
+    ]
+   },
+   "state_independent": true,
+   "value": "1/40"
+  }
+ },
+ "purpose": "decision 0010's bound checked by enumeration on schedules that make the crowding explicit"
+}

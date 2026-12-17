@@ -267,9 +267,16 @@ def shadow_schedule(frames: Sequence[dict], period_us: int, refine: bool) -> lis
     return out
 
 
-def check_shadow(frames: Sequence[dict], shadow: Sequence[dict]) -> None:
-    """The replay with refinement must reproduce the logged schedule exactly."""
+def check_shadow(frames: Sequence[dict], shadow: Sequence[dict], horizon_us: int | None = None) -> None:
+    """The replay with refinement must reproduce the logged schedule exactly.
+
+    With ``horizon_us`` (STUDY-006, decision 0010), a frame whose first job ends after the run's last instant never
+    submitted its refinement in the run, so the replay's refinement of that frame is not required; a first job ending
+    exactly at the horizon still submits it. Without it the check is STUDY-004's."""
     for frame, row in zip(frames, shadow):
+        if (horizon_us is not None and row["first_end_us"] is not None and row["first_end_us"] > horizon_us
+                and row["refine_start_us"] is not None):
+            row = {**row, "refine_start_us": None}
         jobs = frame["jobs"]
         logged_skip = frame["action"] is None
         if logged_skip != row["skipped"]:
@@ -284,10 +291,10 @@ def check_shadow(frames: Sequence[dict], shadow: Sequence[dict]) -> None:
             raise AssertionError(f"tick {frame['tick']}: refinement start differs")
 
 
-def crowding(frames: Sequence[dict], period_us: int, warmup_ticks: int) -> dict:
+def crowding(frames: Sequence[dict], period_us: int, warmup_ticks: int, horizon_us: int | None = None) -> dict:
     """Counts over one leader's charged frames, actual (with refinement) and against the shadow without it."""
     actual = shadow_schedule(frames, period_us, True)
-    check_shadow(frames, actual)
+    check_shadow(frames, actual, horizon_us)
     without = shadow_schedule(frames, period_us, False)
     counts = {"charged": 0, "delayed": 0, "skipped_only_with": 0, "missed_only_with": 0, "crowded": 0,
               "delay_sum_us": 0, "waited": 0, "skipped": 0, "missed": 0, "skipped_without": 0,
