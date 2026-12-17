@@ -1,6 +1,6 @@
 # Git 协作约定
 
-`main` 保存已集成的工作。每项完整交付从最新的 `origin/main` 开分支，多个模块和原子提交共用一个 PR。Codex 确定验收条件和接口约束，Claude 在 `claude/<topic>` 实现并补充测试。Codex 的决策文档和仓库维护使用 `codex/<topic>`。交付验收与已明确的下一任务登记可在同一 PR 完成，见[开发流程](../CONTRIBUTING.md)。
+`main` 保存已集成的工作。每项完整交付从最新的 `origin/main` 开分支，多个模块和原子提交共用一个 PR。Claude 的开发对话在 `claude/<topic>` 实现和测试，验收对话在 `claude/review-<topic>` 提交验收记录，由开发对话并入同一 PR。原有分支保留历史。交付验收与已明确的下一任务登记可在同一 PR 完成，见[开发流程](../CONTRIBUTING.md)。
 
 ## 从任务到提交
 
@@ -25,6 +25,6 @@
 
 从仓库根目录使用 Python 3.10 或更高版本运行 `python -B tools/verify.py`。本地验证会读取当前工作区，未暂存改动也可能影响结果。将完成的任务分支用 `git push -u origin HEAD` 推送，在目标为 `main` 的 PR 中写明任务、验收结果和待核查的风险。
 
-完整交付进入 `in_review` 后，Codex 用 `git log --oneline origin/main..HEAD` 检查提交边界，用 `git diff origin/main...HEAD` 核对实现与验收条件。审查记录包括 `git rev-parse HEAD` 得到的版本、验证结果、发现和结论。审查期间的新提交按累计差异复核，在同一 PR 更新被审版本。实现者和审查者共用 GitHub 身份时，由实际审查者在 PR 留下结论或链接验收记录。
+完整交付进入 `in_review` 后，独立审查者用 `git log --oneline origin/main..HEAD` 检查提交边界，用 `git diff origin/main...HEAD` 核对实现与验收条件。审查记录包括 `git rev-parse HEAD` 得到的版本、验证结果、发现和结论。审查期间的新提交按累计差异复核，在同一 PR 更新被审版本。实现者和审查者共用 GitHub 身份时，由实际审查者在 PR 留下结论或链接验收记录。
 
 验收通过、CI 成功且审查问题已解决后合并。对已整理好的原子提交，优先使用 GitHub 的 **Create a merge commit**，使审查记录引用的提交仍可在主线历史中定位。需要撤回已共享的改动时，通过修复分支使用 `git revert <sha>` 并重跑验证。

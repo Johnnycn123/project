@@ -61,7 +61,7 @@ Append `--output runs/two_tick.json` to save a record with input and source fing
 
 ## Findings
 
-Four studies connect individual sensing decisions to closed-loop fleet behaviour. The linked reports and review records are in Chinese.
+Five studies connect individual sensing decisions to closed-loop fleet behaviour. The linked reports and review records are in Chinese.
 
 | Report | Finding under the tested conditions | Review |
 | :--- | :--- | :--- |
@@ -69,8 +69,7 @@ Four studies connect individual sensing decisions to closed-loop fleet behaviour
 | [02 · Action choice](docs/reports/STUDY-002.md) | The fast path won on some trajectories. The precise path had lower mean cost in all 12 groups defined by information available at decision time. | [Record](docs/reviews/STUDY-002.json) |
 | [03 · Refinement](docs/reports/STUDY-003.md) | In the follow-up study, the interaction between refinement and feedback fell inside the predeclared equivalence margin. Its interval crossed zero, leaving the direction unresolved. | [Record](docs/reviews/STUDY-003.json) |
 | [04 · Heavy load](docs/reports/STUDY-004.md) | Across two processor speeds and two action sets, all four upper bounds on net benefit for the tested policy families fell below the engineering threshold of `0.05`. | [Record](docs/reviews/STUDY-004.json) |
-
-**Next question**　Can intermittent updates outperform both silence and broadcasting at every opportunity? [STUDY-005 design](docs/work/STUDY-005.md)
+| [05 · Feedback budget](docs/reports/STUDY-005.md) | Sending at a pre-selected one opportunity in eight cut broadcast airtime from 3.84% to 0.48% and beat broadcasting at every opportunity, but still lost to silence. | [Record](docs/reviews/STUDY-005.json) |
 
 <details markdown="1">
 <summary><strong>Replay individual studies and regenerate figures</strong></summary>
@@ -80,13 +79,15 @@ python -B tools/run_study.py offline --episodes 2
 python -B tools/run_study2.py replay
 python -B tools/run_study3.py replay --episodes 2
 python -B tools/run_study4.py replay --episodes 2
+python -B tools/run_study5.py replay
 ```
 
-The first command prints closed-loop costs for three robot pairs. The second forces the fast and precise paths from the same decision history. The last two replay held-out episodes and compare the results field by field with the saved records.
+The first command prints closed-loop costs for three robot pairs. The second forces the fast and precise paths from the same decision history. The last three replay held-out episodes and compare the results field by field with the saved records.
 
 - **STUDY-002** · Run `python -B tools/run_study2_revision.py analyze` to reproduce the revised analysis.
 - **STUDY-003** · Run `python -B tools/run_study3.py analyze` for the follow-up. Add `--original` for the first design.
 - **STUDY-004** · Run `python -B tools/run_study4.py analyze` for the policy-family bounds. Use `antecedent-analyze` to check the conditions or `bounds-example` for a worked example.
+- **STUDY-005** · Run `python -B tools/run_study5.py analyze` for the budget comparison and the per-opportunity marginal; `python -B tools/study5_budget.py check` first verifies the frozen inputs.
 - Replace `analyze` with `tables` or `figures` in each analysis command to regenerate the corresponding outputs.
 
 </details>
@@ -99,4 +100,4 @@ python -B tools/verify.py
 
 - **Research** · [Context](docs/context.md) · [Feedback budget decision](docs/decisions/0007-feedback-budget.md) · [Tasks and reviews](project/state.json)
 - **Development** · [Contributing](https://github.com/Johnnycn123/shared-channel-robot-control/blob/main/CONTRIBUTING.md) · [Git workflow](docs/GIT.md) · [Offline packaging check](https://github.com/Johnnycn123/shared-channel-robot-control/blob/main/CONTRIBUTING.md#发行检查)
-- **Contributor guides** · [Codex](AGENTS.md) · [Claude](CLAUDE.md)
+- **Contributor guides** · [Claude](CLAUDE.md) ([decision 0009](docs/decisions/0009-claude-takeover.md)) · [Codex (historical)](AGENTS.md)

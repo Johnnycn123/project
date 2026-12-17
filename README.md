@@ -61,7 +61,7 @@ python -B tools/run_reference.py examples/two_tick.json
 
 ## 研究结果
 
-四项研究从单次感知决策推进到多车闭环。报告给出适用条件和复现方法，复核记录说明如何检查结论。
+五项研究从单次感知决策推进到多车闭环。报告给出适用条件和复现方法，复核记录说明如何检查结论。
 
 | 报告 | 在所测条件下观察到什么 | 复核 |
 | :--- | :--- | :--- |
@@ -69,8 +69,7 @@ python -B tools/run_reference.py examples/two_tick.json
 | [02 · 动作选择](docs/reports/STUDY-002.md) | 个别轨迹上快路径更好，但按选路时可见的信息分组后，12 个分组中精路径的平均代价都更低。 | [记录](docs/reviews/STUDY-002.json) |
 | [03 · 渐进精化](docs/reports/STUDY-003.md) | 补充研究中，精化对反馈收益的影响落在预设等效范围内。区间跨零，方向仍未确定。 | [记录](docs/reviews/STUDY-003.json) |
 | [04 · 高负载](docs/reports/STUDY-004.md) | 在两种处理速度和两种动作集下，所测策略族的净收益上界均低于预设工程阈值 `0.05`。 | [记录](docs/reviews/STUDY-004.json) |
-
-**下一步**　如果只在部分机会广播，能否同时优于始终静默和每次广播？[STUDY-005 研究设计](docs/work/STUDY-005.md)
+| [05 · 反馈预算](docs/reports/STUDY-005.md) | 预选的 1/8 发送预算把广播占用从 3.84% 降到 0.48%，比每次广播好，但仍不如始终静默。 | [记录](docs/reviews/STUDY-005.json) |
 
 <details markdown="1">
 <summary><strong>逐项重放实验和再生图表</strong></summary>
@@ -80,14 +79,16 @@ python -B tools/run_study.py offline --episodes 2
 python -B tools/run_study2.py replay
 python -B tools/run_study3.py replay --episodes 2
 python -B tools/run_study4.py replay --episodes 2
+python -B tools/run_study5.py replay
 ```
 
-第一条打印三组车的闭环代价。第二条从同一决策前缀分别走快、精路径。后两条重放留出回合，并逐字段核对保存的记录。
+第一条打印三组车的闭环代价。第二条从同一决策前缀分别走快、精路径。后三条重放留出回合，并逐字段核对保存的记录。
 
 - **STUDY-002**　用 `python -B tools/run_study2_revision.py analyze` 重算修订结果。
 - **STUDY-003**　用 `python -B tools/run_study3.py analyze` 重算补充研究，加 `--original` 可查看原设计。
 - **STUDY-004**　用 `python -B tools/run_study4.py analyze` 重算策略族的界。换用 `antecedent-analyze` 检查条件，或用 `bounds-example` 查看手算例。
-- 将上述三个分析命令中的 `analyze` 分别换成 `tables` 或 `figures`，可再生表格或图。
+- **STUDY-005**　用 `python -B tools/run_study5.py analyze` 重算发送预算的比较与单机会边际，`python -B tools/study5_budget.py check` 先核对冻结输入。
+- 将上述分析命令中的 `analyze` 分别换成 `tables` 或 `figures`，可再生表格或图。
 
 </details>
 
@@ -99,4 +100,4 @@ python -B tools/verify.py
 
 - **研究依据**　[研究上下文](docs/context.md) · [反馈预算决策](docs/decisions/0007-feedback-budget.md) · [任务与验收状态](project/state.json)
 - **参与开发**　[贡献流程](https://github.com/Johnnycn123/shared-channel-robot-control/blob/main/CONTRIBUTING.md) · [Git 协作](docs/GIT.md) · [离线发行检查](https://github.com/Johnnycn123/shared-channel-robot-control/blob/main/CONTRIBUTING.md#发行检查)
-- **协作指引**　[Codex](AGENTS.md) · [Claude](CLAUDE.md)
+- **协作指引**　[Claude](CLAUDE.md)（[决策 0009](docs/decisions/0009-claude-takeover.md)）· [Codex（历史）](AGENTS.md)

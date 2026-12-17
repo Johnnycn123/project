@@ -1,8 +1,16 @@
 # STUDY-005　少发送反馈，能否让信息收益抵过广播代价？
 
-2026-12-14 · Claude 主开发 · Codex 验收 · 一项完整交付，一个 PR
+2026-12-14 · Codex 接管 · 独立上下文验收 · 一项完整交付，一个 PR
 
-先读[研究上下文](../context.md)、[上轮结果](../reports/STUDY-004.md)第 7–9 节、[复核](../reviews/STUDY-004-evidence.md)和决策 [0005](../decisions/0005-history-information.md)、[0006](../decisions/0006-feedback-comparisons.md)、[0007](../decisions/0007-feedback-budget.md)。本次授权从推导、系统实现到完整留出、机制检验、反例、图表和报告，按以下条件连续完成。
+必要时查[研究上下文](../context.md)、[上轮结果](../reports/STUDY-004.md)第 7–9 节、[复核](../reviews/STUDY-004-evidence.md)和决策 [0005](../decisions/0005-history-information.md)、[0006](../decisions/0006-feedback-comparisons.md)、[0007](../decisions/0007-feedback-budget.md)。本次授权从推导、系统实现到完整留出、机制检验、反例、图表和报告，按以下条件连续完成。
+
+## 接续
+
+- 依[决策 0009](../decisions/0009-claude-takeover.md)，Claude 自 `5689957` 起接手交付与送审。Codex 在 `4ed043a` 后接管实现（改写前记作 `012dfe1`），完整审查基线为 `c4ee2df`（改写前 `c4b3470`）。旧提交号的对照与共同树对象见 [history_rewrite.json](../../studies/study_005/history_rewrite.json)。
+- [设计](../protocols/STUDY-005-design.md) · [补充](../protocols/STUDY-005-supplement.md) · [冻结说明](../protocols/STUDY-005.md) · [机器协议](../../studies/study_005/protocol.json)。
+- `590d9df` 校准和补算，`37b2bcf` 冻结，`a9182b7` 留出，`8a4f00e` 机制，均已入库，36,648 次正式运行零失败，无需重启长任务。
+- 独立验收 `367b7bb` 退回，见[退回意见](../reviews/STUDY-005-evidence.md)。三项文字修改已完成，无重跑：报告补写空广播格的配平消融，分述名义 95% 与 8 格 Bonferroni 校正后的结论，并把“没有一致优势”限定于量化格；整段墙钟改为清单可核对的逐次运行墙钟之和；上下文的分工指向 0009。任务书头行与末段关于 Codex 验收的文字属冻结前的历史契约，以 0009 为准。
+- 复验 `e12f8b0` 后验收通过，见[验收记录](../reviews/STUDY-005.json)。下一动作：CI 成功后合并 PR #17。合并时把 README 和 README.en 中 STUDY-005 的“审查中”改为已验收。[表格](../../studies/study_005/tables.md) · [重放](../../studies/study_005/replay.json)。
 
 ## 研究问题与判断
 
@@ -32,4 +40,4 @@
 
 ## 继续和停止条件
 
-领取后置为 `in_progress`。从设计协议到正式冻结、留出、机制诊断和报告连续推进，无需逐段送审。负结果、最优点落在端点、内容无效、方差过大、不同日历结论相反或新方法未胜出，均按原计划完成。只有必须改变可见信息、物理服务、主损失、对照公平性或冻结证据用途，才附最小反例暂停受影响部分。其余工作继续。完整交付后置为 `in_review`，在同一 PR 一次提交 Codex 验收。
+领取后置为 `in_progress`。从设计协议到正式冻结、留出、机制诊断和报告连续推进，无需逐段送审。负结果、最优点落在端点、内容无效、方差过大、不同日历结论相反或新方法未胜出，均按原计划完成。只有必须改变可见信息、物理服务、主损失、对照公平性或冻结证据用途，才附最小反例暂停受影响部分。其余工作继续。完整交付后置为 `in_review`，由全新 Codex 上下文独立验收。

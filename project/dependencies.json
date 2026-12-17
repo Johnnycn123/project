@@ -15,10 +15,12 @@
   "kernel": [],
   "ladder": ["numeric", "vision"],
   "ladder_profile": ["calibration", "ladder", "numeric", "vision"],
+  "marginal": [],
   "numeric": [],
   "paid_feedback": ["channel", "enumeration", "information", "kernel"],
   "reference": [],
   "replay": ["channel", "experiment", "paid_feedback"],
+  "staleness_model": ["contrast_model", "enumeration", "fleet", "numeric"],
   "stats": ["numeric"],
   "study": ["calibration", "enumeration", "fleet", "stats", "svgplot"],
   "study2": ["conditional", "conditional_stats", "fleet", "numeric", "stats", "study", "svgplot"],
@@ -31,6 +33,10 @@
   "study4_analysis": ["calibration", "family_bounds", "fleet", "ladder_profile", "numeric", "stats", "study", "study3", "study4", "study4_family", "svgplot"],
   "study4_cli": ["study4", "study4_analysis", "study4_family"],
   "study4_family": ["conditional", "contrast_model", "enumeration", "family_bounds", "fleet", "ladder_profile", "numeric", "stats", "study", "study3", "study4"],
+  "study5": ["calibration", "conditional", "contrast_model", "enumeration", "fleet", "ladder_profile", "staleness_model", "study", "study3"],
+  "study5_analysis": ["calibration", "fleet", "ladder_profile", "marginal", "numeric", "stats", "study", "study3", "study5", "study5_run", "svgplot"],
+  "study5_cli": ["study5", "study5_analysis", "study5_run"],
+  "study5_run": ["calibration", "ladder_profile", "stats", "study", "study3", "study5"],
   "svgplot": [],
   "vision": ["numeric"]
 }

@@ -20,6 +20,13 @@ TRANSITIONS = {
     "deferred": {"ready"},
 }
 PACKAGE = "autonomy_lab"
+LEGACY_ACCEPTANCES = frozenset({"REF-001", "NET-001", "STUDY-001", "STUDY-002", "STUDY-003", "STUDY-004"})
+# Decision 0009: either agent may develop or review; independence rests on distinct conversation contexts.
+AGENTS = ("Claude", "Codex")
+
+
+def context_id(value):
+    return isinstance(value, str) and re.fullmatch("[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", value)
 
 
 def read_json(path: Path):
@@ -41,6 +48,12 @@ def check_review(path: Path, task: dict) -> None:
         review.get("task"), review.get("reviewer"), review.get("verdict")
     ) != (task["id"], task["reviewer"], "accepted"):
         raise ValueError(f"{path.name}: acceptance must identify the task, reviewer and verdict")
+    if not (task["id"] in LEGACY_ACCEPTANCES and (task["developer"], task["reviewer"]) == ("Claude", "Codex")):
+        reviewer = review.get("review_context")
+        if not context_id(reviewer) or reviewer in task["implementation_contexts"]:
+            raise ValueError(f"{path.name}: independent review context required")
+        if not isinstance(review.get("counterexample"), str) or not review["counterexample"].strip():
+            raise ValueError(f"{path.name}: record an attempted counterexample and its outcome")
     revision = review.get("revision")
     if not isinstance(revision, str) or not re.fullmatch(r"[a-f0-9]{40}|[a-f0-9]{64}", revision):
         raise ValueError(f"{path.name}: record the full reviewed revision")
@@ -55,7 +68,7 @@ def check_review(path: Path, task: dict) -> None:
 
 
 def check_registry(root: Path, state: dict) -> None:
-    if type(state.get("schema_version")) is not int or state["schema_version"] != 1:
+    if type(state.get("schema_version")) is not int or state["schema_version"] != 2:
         raise ValueError("unsupported task registry version")
     for key in ("research_plan", "context", "architecture"):
         project_file(root, state[key])
@@ -77,9 +90,15 @@ def check_registry(root: Path, state: dict) -> None:
         if task["spec"] != f"docs/work/{task_id}.md":
             raise ValueError(f"{task_id}: expected a matching task specification")
         project_file(root, task["spec"])
-        if (task["developer"], task["reviewer"]) != ("Claude", "Codex"):
-            raise ValueError(f"{task_id}: expected Claude as developer and Codex as reviewer")
         status = task["status"]
+        legacy = task_id in LEGACY_ACCEPTANCES and (task["developer"], task["reviewer"]) == ("Claude", "Codex")
+        if task["developer"] not in AGENTS or task["reviewer"] not in AGENTS:
+            raise ValueError(f"{task_id}: invalid project roles")
+        if not legacy:
+            ids = task.get("implementation_contexts")
+            if (not isinstance(ids, list) or not all(map(context_id, ids)) or len(set(ids)) != len(ids)
+                    or (status not in ("ready", "deferred") and not ids)):
+                raise ValueError(f"{task_id}: register distinct implementation contexts")
         prior = task["prior_states"]
         if not isinstance(prior, list):
             raise ValueError(f"{task_id}: prior_states must be a list")

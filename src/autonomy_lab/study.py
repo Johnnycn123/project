@@ -170,7 +170,8 @@ def method_from_dict(data: dict) -> Method:
                          tuple((name, intercept, tuple((token, weight) for token, weight in table))
                                for name, intercept, table in policy.get("weights", ())),
                          tuple(policy.get("interactions", ()))),
-                  tuple(data["thresholds_us"]), data["margin_us"], data["oracle"])
+                  tuple(data["thresholds_us"]), data["margin_us"], data["oracle"],
+                  tuple(data["calendar"]) if data.get("calendar") else ())
 
 
 # --- running episodes in parallel ----------------------------------------------------------------

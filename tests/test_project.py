@@ -3,6 +3,8 @@ import json
 import re
 import tempfile
 import unittest
+
+from resume import handoff
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
@@ -33,22 +35,27 @@ class ProjectContractTests(unittest.TestCase):
         # Use a fixture independent of the active ticket in future checkouts.
         fixture = {
             "id": "QA-1", "spec": "docs/work/QA-1.md", "status": "ready",
-            "prior_states": [], "developer": "Claude", "reviewer": "Codex", "review_record": None,
+            "prior_states": [], "developer": "Codex", "reviewer": "Codex", "review_record": None,
+            "implementation_contexts": ["01234567-89ab-cdef-0123-456789abcdef"],
         }
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             spec = root / fixture["spec"]
             spec.parent.mkdir(parents=True)
-            spec.touch()
+            spec.write_text("# Title\n## 接续\nnext step\n## History\nold", encoding="utf-8")
             state.update(research_plan=fixture["spec"], context=fixture["spec"], architecture=fixture["spec"],
                          decisions=[fixture["spec"]], tasks=[fixture], current_task="QA-1")
             check_registry(root, state)
             task = {**fixture, "status": "in_review",
                     "prior_states": ["ready", "in_progress", "in_review", "changes_requested", "in_progress"]}
-            check_registry(root, {**state, "tasks": [task]})
+            message = handoff(root, {**state, "tasks": [task]})
+            self.assertIn("独立审查", message)
+            self.assertIn("next step", message)
+            self.assertNotIn("old", message)
             with self.assertRaisesRegex(ValueError, "illegal task transition"):
                 check_registry(root, {**state, "tasks": [{**task, "prior_states": ["ready"]}]})
-            for field, value in (("status", "done"), ("reviewer", "Claude"), ("spec", "unknown.md"),
+            for field, value in (("status", "done"), ("reviewer", "Someone"), ("developer", "Someone"),
+                                 ("implementation_contexts", ["invalid"]), ("spec", "unknown.md"),
                                  ("status", "accepted"), ("review_record", "invented.json")):
                 bad = copy.deepcopy(state)
                 bad["tasks"][0][field] = value
@@ -64,18 +71,27 @@ class ProjectContractTests(unittest.TestCase):
             root = Path(folder)
             task = {"id": "QA-1", "spec": "docs/work/QA-1.md", "status": "accepted",
                     "prior_states": ["ready", "in_progress", "in_review"],
-                    "developer": "Claude", "reviewer": "Codex", "review_record": "docs/reviews/QA-1.json"}
+                    "developer": "Codex", "reviewer": "Codex", "review_record": "docs/reviews/QA-1.json",
+                    "implementation_contexts": ["01234567-89ab-cdef-0123-456789abcdef",
+                                                "01234567-89ab-cdef-0123-456789abcdee"]}
             spec, review = root / task["spec"], root / task["review_record"]
             for path in (spec, review):
                 path.parent.mkdir(parents=True)
             spec.touch()
-            state = dict(schema_version=1, research_plan=task["spec"], architecture=task["spec"],
+            state = dict(schema_version=2, research_plan=task["spec"], architecture=task["spec"],
                          context=task["spec"], decisions=[task["spec"]], current_task=None, tasks=[task])
             with self.assertRaisesRegex(ValueError, "missing"):
                 check_registry(root, state)
             witness = dict(task="QA-1", reviewer="Codex", verdict="accepted", revision="a" * 40,
+                           review_context="abcdef12-3456-789a-bcde-f0123456789a", counterexample="rejected bad input",
                            checks=[dict(command="example verification", outcome="observed expected result")])
-            for change in ({"revision": "abc"}, {"reviewer": "Claude"}, {"task": "QA-2"},
+            review.write_text(json.dumps(witness), encoding="utf-8")
+            for ids in ([], None, task["implementation_contexts"] * 2):
+                with self.assertRaisesRegex(ValueError, "implementation contexts"):
+                    check_registry(root, {**state, "tasks": [{**task, "implementation_contexts": ids}]})
+            for change in ({"review_context": None}, {"counterexample": " "},
+                           *({"review_context": uid} for uid in task["implementation_contexts"]),
+                           {"revision": "abc"}, {"reviewer": "Someone"}, {"task": "QA-2"},
                            {"checks": []}, {"checks": [{"command": "verify", "outcome": " "}]}, {}):
                 review.write_text(json.dumps({**witness, **change}), encoding="utf-8")
                 with self.subTest(change=change):
@@ -84,6 +100,30 @@ class ProjectContractTests(unittest.TestCase):
                             check_registry(root, state)
                     else:
                         check_registry(root, state)
+            # Decision 0009: a Claude delivery reviewed by another Claude conversation passes only with a distinct context.
+            claude = {**task, "developer": "Claude", "reviewer": "Claude"}
+            claude_state = {**state, "tasks": [claude]}
+            review.write_text(json.dumps({**witness, "reviewer": "Claude"}), encoding="utf-8")
+            check_registry(root, claude_state)
+            for change in ({"review_context": task["implementation_contexts"][0]}, {"reviewer": "Codex"},
+                           {"counterexample": ""}):
+                review.write_text(json.dumps({**witness, "reviewer": "Claude", **change}), encoding="utf-8")
+                with self.subTest(claude=change), self.assertRaises(ValueError):
+                    check_registry(root, claude_state)
+
+    def test_rewritten_commit_references_keep_their_trees(self):
+        """Decision 0009: every rewritten STUDY-005 commit keeps its tree; checked where the history is present."""
+        import subprocess
+        mapping = json.loads((ROOT / "studies/study_005/history_rewrite.json").read_text(encoding="utf-8"))
+        self.assertTrue(mapping["commits"])
+        for row in mapping["commits"]:
+            present = subprocess.run(["git", "cat-file", "-e", f"{row['new']}^{{commit}}"], cwd=ROOT,
+                                     capture_output=True).returncode == 0
+            if not present:
+                continue        # a shallow clone, as in continuous integration
+            tree = subprocess.run(["git", "rev-parse", f"{row['new']}^{{tree}}"], cwd=ROOT, capture_output=True,
+                                  text=True, check=True).stdout.strip()
+            self.assertEqual(tree, row["tree"])
 
     def test_project_references_cannot_escape_checkout(self):
         with tempfile.TemporaryDirectory() as folder:
